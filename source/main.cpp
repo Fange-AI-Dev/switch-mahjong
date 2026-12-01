@@ -1,4 +1,6 @@
+#ifdef __SWITCH__
 #include <switch.h>
+#endif
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include <SDL2/SDL_mixer.h>
@@ -14,6 +16,30 @@
 #include <vector>
 #include <cmath>
 #include <functional>
+
+std::string getAssetPath(const std::string& rel) {
+#ifdef __SWITCH__
+    return "romfs:/" + rel;
+#elif defined(__ANDROID__)
+    return rel;
+#else
+    return "romfs/" + rel;
+#endif
+}
+
+std::string getSavePath(const std::string& filename) {
+#ifdef __SWITCH__
+    return "sdmc:/" + filename;
+#else
+    static std::string base = "";
+    if (base.empty()) {
+        char* p = SDL_GetPrefPath("TonightNoWin", "Mahjong");
+        if (p) { base = p; SDL_free(p); }
+        else base = "./";
+    }
+    return base + filename;
+#endif
+}
 
 struct Tile {
     int suit;
@@ -76,7 +102,7 @@ int gVolVoice = 100;
 int gVolSfx = 80;
 
 void loadVolumeConfig() {
-    FILE* f = fopen("sdmc:/mahjong_cfg.txt", "r");
+    FILE* f = fopen(getSavePath("mahjong_cfg.txt").c_str(), "r");
     if (f) {
         int b = 45, v = 100, s = 80;
         if (fscanf(f, "%d %d %d", &b, &v, &s) == 3) {
@@ -89,7 +115,7 @@ void loadVolumeConfig() {
 }
 
 void saveVolumeConfig() {
-    FILE* f = fopen("sdmc:/mahjong_cfg.txt", "w");
+    FILE* f = fopen(getSavePath("mahjong_cfg.txt").c_str(), "w");
     if (f) {
         fprintf(f, "%d %d %d\n", gVolBgm, gVolVoice, gVolSfx);
         fclose(f);
@@ -159,10 +185,14 @@ std::vector<Tile> buildWall(bool noHonors = false) {
             for (int c = 0; c < 4; ++c) deck.push_back({3, v, makeTileLabel(3, v)});
         }
     }
-    u64 hwRand = 0;
-    randomGet(&hwRand, sizeof(hwRand));
-    static std::mt19937_64 g(svcGetSystemTick() ^ hwRand ^ (u64)std::time(nullptr));
-    std::shuffle(deck.begin(), deck.end(), g);
+std::random_device rd;
+uint64_t seed = ((uint64_t)rd() << 32) ^ (uint64_t)rd() ^ (uint64_t)std::time(nullptr);
+#ifdef __SWITCH__
+u64 hwRand = 0; randomGet(&hwRand, sizeof(hwRand));
+seed ^= svcGetSystemTick() ^ hwRand;
+#endif
+static std::mt19937_64 g(seed);
+std::shuffle(deck.begin(), deck.end(), g);
     return deck;
 }
 
@@ -754,7 +784,7 @@ void drawTileBack3D(SDL_Renderer* ren, SDL_Rect r, int side) {
     }
 }
 int main(int argc, char* argv[]) {
-    FILE* fLog = fopen("sdmc:/mahjong_log.txt", "w");
+    FILE* fLog = fopen(getSavePath("mahjong_log.txt").c_str(), "w");
     auto logStep = [&](const char* msg) {
         if (fLog) { fprintf(fLog, "%s\n", msg); fflush(fLog); }
     };
@@ -762,14 +792,17 @@ int main(int argc, char* argv[]) {
 
     loadVolumeConfig();
 
+#ifdef __SWITCH__
     std::srand((unsigned int)(svcGetSystemTick() ^ std::time(nullptr)));
     romfsInit();
-    logStep("2: romfs ok");
-
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     PadState pad;
     padInitializeDefault(&pad);
     hidInitializeTouchScreen();
+    HidTouchScreenState prevTouch = {0};
+#else
+    std::srand((unsigned int)std::time(nullptr));
+#endif
     HidTouchScreenState prevTouch = {0};
 
     struct Confetti {
@@ -809,21 +842,26 @@ int main(int argc, char* argv[]) {
     Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
     logStep("4: sdl libs ok");
 
+#ifdef __SWITCH__
     SDL_Window* win = SDL_CreateWindow("Mahjong", 0, 0, 1280, 720, 0);
+#elif defined(__ANDROID__)
+    SDL_Window* win = SDL_CreateWindow("今晚别想胡", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_FULLSCREEN);
+#else
+    SDL_Window* win = SDL_CreateWindow("今晚别想胡 - PC版", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+#endif
     SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    SDL_RenderSetLogicalSize(ren, 1280, 720);
     logStep("5: renderer ok");
 
-    TTF_Font* fontTitle = TTF_OpenFont("romfs:/font.ttf", 34);
-    TTF_Font* fontBig = TTF_OpenFont("romfs:/font.ttf", 24);
-    TTF_Font* fontSmall = TTF_OpenFont("romfs:/font.ttf", 19);
+    TTF_Font* fontTitle = TTF_OpenFont(getAssetPath("font.ttf").c_str(), 34);
+    TTF_Font* fontBig = TTF_OpenFont(getAssetPath("font.ttf").c_str(), 24);
+    TTF_Font* fontSmall = TTF_OpenFont(getAssetPath("font.ttf").c_str(), 19);
     logStep("6: font ok");
 
-    // 片头启动画面渲染函数（消除黑屏，边加载资源边推进金色进度条）
     auto renderSplash = [&](int progressPct, const std::string& tipText) {
         SDL_SetRenderDrawColor(ren, 12, 48, 28, 255);
         SDL_RenderClear(ren);
 
-        // 外围双层金色牌桌装饰框
         SDL_Rect outerFrame = {36, 36, 1208, 648};
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
         SDL_RenderDrawRect(ren, &outerFrame);
@@ -831,13 +869,11 @@ int main(int argc, char* argv[]) {
         SDL_SetRenderDrawColor(ren, 34, 130, 80, 255);
         SDL_RenderDrawRect(ren, &innerFrame);
 
-        // 四角装饰麻将牌（東、南、西、北 / 中、發、白）
         drawMahjongTile(ren, fontBig, fontSmall, {3, 1, "东"}, {90, 85, 68, 105}, false);
         drawMahjongTile(ren, fontBig, fontSmall, {3, 5, "中"}, {1122, 85, 68, 105}, true);
         drawMahjongTile(ren, fontBig, fontSmall, {3, 6, "发"}, {90, 530, 68, 105}, false);
         drawMahjongTile(ren, fontBig, fontSmall, {3, 7, "白"}, {1122, 530, 68, 105}, false);
 
-        // 中央红金主视觉牌匾
         SDL_Rect emblem = {360, 175, 560, 195};
         SDL_SetRenderDrawColor(ren, 125, 24, 28, 255);
         SDL_RenderFillRect(ren, &emblem);
@@ -851,7 +887,6 @@ int main(int argc, char* argv[]) {
         drawText(ren, fontBig, "TONIGHT NO WIN・六大麻将合集", 460, 280, cWhite);
         drawText(ren, fontSmall, "真人角色语音 × 美女荷官报牌 × 全屏触控", 455, 326, cCyan);
 
-        // 底部加载进度条
         SDL_Rect barBg = {340, 445, 600, 26};
         SDL_SetRenderDrawColor(ren, 8, 28, 18, 255);
         SDL_RenderFillRect(ren, &barBg);
@@ -870,8 +905,8 @@ int main(int argc, char* argv[]) {
     renderSplash(15, "正在唤醒牌桌与字体引擎...");
 
     std::vector<std::string> bgmPaths = {
-        "romfs:/bgm.ogg", "romfs:/bgm1.ogg", "romfs:/bgm2.ogg",
-        "romfs:/bgm3.ogg", "romfs:/bgm4.ogg", "romfs:/bgm5.ogg"
+        getAssetPath("bgm.ogg"), getAssetPath("bgm1.ogg"), getAssetPath("bgm2.ogg"),
+        getAssetPath("bgm3.ogg"), getAssetPath("bgm4.ogg"), getAssetPath("bgm5.ogg")
     };
     for (const auto& path : bgmPaths) {
         Mix_Music* m = Mix_LoadMUS(path.c_str());
@@ -880,33 +915,33 @@ int main(int argc, char* argv[]) {
     renderSplash(35, "正在加载背景音乐曲库...");
     playRandomBgm();
 
-    gSfxPlay = Mix_LoadWAV("romfs:/voices/play.wav");
-    gSfxChi = Mix_LoadWAV("romfs:/voices/chi.wav");
-    gSfxPeng = Mix_LoadWAV("romfs:/voices/peng.wav");
-    gSfxGang = Mix_LoadWAV("romfs:/voices/gang.wav");
-    gSfxHu = Mix_LoadWAV("romfs:/voices/hu.wav");
-    gSfxTaunt = Mix_LoadWAV("romfs:/voices/taunt.wav");
+    gSfxPlay = Mix_LoadWAV(getAssetPath("voices/play.wav").c_str());
+    gSfxChi = Mix_LoadWAV(getAssetPath("voices/chi.wav").c_str());
+    gSfxPeng = Mix_LoadWAV(getAssetPath("voices/peng.wav").c_str());
+    gSfxGang = Mix_LoadWAV(getAssetPath("voices/gang.wav").c_str());
+    gSfxHu = Mix_LoadWAV(getAssetPath("voices/hu.wav").c_str());
+    gSfxTaunt = Mix_LoadWAV(getAssetPath("voices/taunt.wav").c_str());
     renderSplash(55, "正在调试吃碰杠胡立体音效...");
     logStep("7: base audio ok");
 
     std::vector<SDL_Texture*> aiNormal = {
-        IMG_LoadTexture(ren, "romfs:/ai0.png"),
-        IMG_LoadTexture(ren, "romfs:/ai1.png"),
-        IMG_LoadTexture(ren, "romfs:/ai2.png")
+        IMG_LoadTexture(ren, getAssetPath("ai0.png").c_str()),
+        IMG_LoadTexture(ren, getAssetPath("ai1.png").c_str()),
+        IMG_LoadTexture(ren, getAssetPath("ai2.png").c_str())
     };
     std::vector<SDL_Texture*> aiWin = {
-        IMG_LoadTexture(ren, "romfs:/ai0_win.png"),
-        IMG_LoadTexture(ren, "romfs:/ai1_win.png"),
-        IMG_LoadTexture(ren, "romfs:/ai2_win.png")
+        IMG_LoadTexture(ren, getAssetPath("ai0_win.png").c_str()),
+        IMG_LoadTexture(ren, getAssetPath("ai1_win.png").c_str()),
+        IMG_LoadTexture(ren, getAssetPath("ai2_win.png").c_str())
     };
     std::vector<SDL_Texture*> aiLose = {
-        IMG_LoadTexture(ren, "romfs:/ai0_lose.png"),
-        IMG_LoadTexture(ren, "romfs:/ai1_lose.png"),
-        IMG_LoadTexture(ren, "romfs:/ai2_lose.png")
+        IMG_LoadTexture(ren, getAssetPath("ai0_lose.png").c_str()),
+        IMG_LoadTexture(ren, getAssetPath("ai1_lose.png").c_str()),
+        IMG_LoadTexture(ren, getAssetPath("ai2_lose.png").c_str())
     };
     renderSplash(75, "正在邀请三位雀神牌友入座...");
     logStep("8: avatars ok");
-    
+
     bool inMenu = true;
     bool hasPausedGame = false;
     int menuCursor = 0;
@@ -956,23 +991,23 @@ int main(int argc, char* argv[]) {
     };
 
     for (int i = 0; i < 3; ++i) {
-        std::string prefix = "romfs:/voices/ai" + std::to_string(i) + "_";
+        std::string prefix = "voices/ai" + std::to_string(i) + "_";
         ais[i].lineVoices = {
-            Mix_LoadWAV((prefix + "1.wav").c_str()),
-            Mix_LoadWAV((prefix + "2.wav").c_str()),
-            Mix_LoadWAV((prefix + "3.wav").c_str())
+            Mix_LoadWAV(getAssetPath(prefix + "1.wav").c_str()),
+            Mix_LoadWAV(getAssetPath(prefix + "2.wav").c_str()),
+            Mix_LoadWAV(getAssetPath(prefix + "3.wav").c_str())
         };
-        ais[i].huVoice = Mix_LoadWAV((prefix + "hu.wav").c_str());
-        ais[i].loseVoice = Mix_LoadWAV((prefix + "lose.wav").c_str());
-        ais[i].chiVoice = Mix_LoadWAV((prefix + "chi.wav").c_str());
-        ais[i].pengVoice = Mix_LoadWAV((prefix + "peng.wav").c_str());
-        ais[i].gangVoice = Mix_LoadWAV((prefix + "gang.wav").c_str());
+        ais[i].huVoice = Mix_LoadWAV(getAssetPath(prefix + "hu.wav").c_str());
+        ais[i].loseVoice = Mix_LoadWAV(getAssetPath(prefix + "lose.wav").c_str());
+        ais[i].chiVoice = Mix_LoadWAV(getAssetPath(prefix + "chi.wav").c_str());
+        ais[i].pengVoice = Mix_LoadWAV(getAssetPath(prefix + "peng.wav").c_str());
+        ais[i].gangVoice = Mix_LoadWAV(getAssetPath(prefix + "gang.wav").c_str());
         for (int s = 0; s < 4; ++s) {
             int maxV = (s < 3) ? 9 : 7;
             for (int v = 1; v <= maxV; ++v) {
                 std::string sv = std::to_string(s) + "_" + std::to_string(v) + ".wav";
-                Mix_Chunk* tv = Mix_LoadWAV((prefix + "tile_" + sv).c_str());
-                if (!tv) tv = Mix_LoadWAV(("romfs:/voices/tile_" + sv).c_str());
+                Mix_Chunk* tv = Mix_LoadWAV(getAssetPath(prefix + "tile_" + sv).c_str());
+                if (!tv) tv = Mix_LoadWAV(getAssetPath("voices/tile_" + sv).c_str());
                 ais[i].tileVoices[s][v] = tv;
             }
         }
@@ -981,6 +1016,7 @@ int main(int argc, char* argv[]) {
     playSfx(gSfxPlay);
     SDL_Delay(450);
     logStep("8.5: character voices ok");
+
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 185);
@@ -1419,19 +1455,34 @@ int main(int argc, char* argv[]) {
     logStep("9: entering main loop");
     bool loggedFirstFrame = false;
 
-    while (appletMainLoop()) {
+#ifndef __SWITCH__
+    enum {
+        HidNpadButton_A = 1 << 0, HidNpadButton_B = 1 << 1, HidNpadButton_X = 1 << 2, HidNpadButton_Y = 1 << 3,
+        HidNpadButton_L = 1 << 4, HidNpadButton_R = 1 << 5, HidNpadButton_ZL = 1 << 6, HidNpadButton_ZR = 1 << 7,
+        HidNpadButton_Plus = 1 << 8, HidNpadButton_Minus = 1 << 9
+    };
+    bool appRunning = true;
+    auto isLoopActive = [&]() -> bool { return appRunning; };
+#else
+    auto isLoopActive = [&]() -> bool { return appletMainLoop(); };
+#endif
+
+    while (isLoopActive()) {
         if (!loggedFirstFrame) { logStep("10: loop running"); loggedFirstFrame = true; }
-        padUpdate(&pad);
-        u64 kDown = padGetButtonsDown(&pad);
-        u64 kHeld = padGetButtons(&pad);
-
-        bool btnUp    = (kDown & (HidNpadButton_Up    | HidNpadButton_StickLUp)) != 0;
-        bool btnDown  = (kDown & (HidNpadButton_Down  | HidNpadButton_StickLDown)) != 0;
-        bool btnLeft  = (kDown & (HidNpadButton_Left  | HidNpadButton_StickLLeft)) != 0;
-        bool btnRight = (kDown & (HidNpadButton_Right | HidNpadButton_StickLRight)) != 0;
-
+        uint64_t kDown = 0, kHeld = 0;
+        bool btnUp = false, btnDown = false, btnLeft = false, btnRight = false;
         bool touchTapped = false;
         int touchX = -1, touchY = -1;
+
+#ifdef __SWITCH__
+        padUpdate(&pad);
+        kDown = padGetButtonsDown(&pad);
+        kHeld = padGetButtons(&pad);
+        btnUp    = (kDown & (HidNpadButton_Up    | HidNpadButton_StickLUp)) != 0;
+        btnDown  = (kDown & (HidNpadButton_Down  | HidNpadButton_StickLDown)) != 0;
+        btnLeft  = (kDown & (HidNpadButton_Left  | HidNpadButton_StickLLeft)) != 0;
+        btnRight = (kDown & (HidNpadButton_Right | HidNpadButton_StickLRight)) != 0;
+
         HidTouchScreenState touchState = {0};
         hidGetTouchScreenStates(&touchState, 1);
         if (touchState.count > 0 && prevTouch.count == 0) {
@@ -1440,6 +1491,40 @@ int main(int argc, char* argv[]) {
             touchY = (int)touchState.touches[0].y;
         }
         prevTouch = touchState;
+#else
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT) appRunning = false;
+            else if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
+                switch (ev.key.keysym.sym) {
+                    case SDLK_UP: case SDLK_w: btnUp = true; break;
+                    case SDLK_DOWN: case SDLK_s: btnDown = true; break;
+                    case SDLK_LEFT: case SDLK_a: btnLeft = true; break;
+                    case SDLK_RIGHT: case SDLK_d: btnRight = true; break;
+                    case SDLK_RETURN: case SDLK_SPACE: case SDLK_z: kDown |= HidNpadButton_A; break;
+                    case SDLK_ESCAPE: case SDLK_x: kDown |= HidNpadButton_B; break;
+                    case SDLK_c: kDown |= HidNpadButton_X; break;
+                    case SDLK_v: kDown |= HidNpadButton_Y; break;
+                    case SDLK_q: kDown |= HidNpadButton_L; break;
+                    case SDLK_e: kDown |= HidNpadButton_R; break;
+                    case SDLK_TAB: kDown |= HidNpadButton_ZL; break;
+                    case SDLK_r: kDown |= HidNpadButton_ZR; break;
+                    case SDLK_F1: kDown |= HidNpadButton_Plus; break;
+                    case SDLK_BACKSPACE: kDown |= HidNpadButton_Minus; break;
+                }
+            } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
+                touchTapped = true;
+                touchX = ev.button.x;
+                touchY = ev.button.y;
+            }
+        }
+        // 顶部快捷触控热区（适配手机/PC点击右上角设置/大厅及大厅左上角换歌）
+        if (touchTapped && touchY >= 0 && touchY <= 44) {
+            if (inMenu && touchX >= 980 && touchX <= 1120) { kDown |= HidNpadButton_ZL; touchTapped = false; }
+            else if (touchX >= 1090 && touchX <= 1185) { kDown |= HidNpadButton_Plus; touchTapped = false; }
+            else if (!inMenu && touchX >= 1186 && touchX <= 1275) { kDown |= HidNpadButton_Minus; touchTapped = false; }
+        }
+#endif
 
         if (!gBgmList.empty() && (!Mix_PlayingMusic() || (kDown & HidNpadButton_ZL))) playRandomBgm();
 
