@@ -2307,6 +2307,11 @@ int main(int argc, char* argv[]) {
     Mix_HaltMusic();
     Mix_CloseAudio();
     SDL_Quit();
+    #ifdef __SWITCH__
     romfsExit();
+#endif
+    return 0;
+}
+
     return 0;
 }
