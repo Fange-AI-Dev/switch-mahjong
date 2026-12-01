@@ -2,10 +2,17 @@
 #define __SWITCH__ 1
 #include <switch.h>
 #endif
+#ifdef __ANDROID__
+#include <SDL.h>
+#include <SDL_image.h>
+#include <SDL_mixer.h>
+#include <SDL_ttf.h>
+#else
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include <SDL2/SDL_mixer.h>
 #include <SDL2/SDL_ttf.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
