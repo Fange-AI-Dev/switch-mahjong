@@ -1,0 +1,52 @@
+name: Build Windows PC
+on: [push, workflow_dispatch]
+jobs:
+  build-win:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW & SDL2 Windows Dev Libraries
+        run: |
+          sudo apt-get update && sudo apt-get install -y mingw-w64 fonts-wqy-microhei imagemagick python3-pip ffmpeg wget unzip zip
+          pip3 install --break-system-packages edge-tts || pip3 install edge-tts
+          mkdir -p romfs/voices win_libs
+          cp /usr/share/fonts/truetype/wqy/wqy-microhei.ttc romfs/font.ttf
+          mogrify -resize 160x160 romfs/*.png || true
+          for f in romfs/voices/*.wav romfs/voices/*.mp3; do [ -f "$f" ] && ffmpeg -y -i "$f" -acodec pcm_s16le -ar 44100 -ac 2 "${f%.*}_fixed.wav" && rm -f "$f" && mv "${f%.*}_fixed.wav" "${f%.*}.wav"; done
+          python3 - << 'EOF'
+          import asyncio, os, subprocess, edge_tts
+          nums = ["一","二","三","四","五","六","七","八","九"]
+          tiles = [(f"tile_{s}_{v}", nums[v-1]+n) for s,n in enumerate(["万","筒","条"]) for v in range(1,10)] + [(f"tile_3_{v}", n) for v,n in enumerate(["东风","南风","西风","北风","红中","发财","白板"],1)]
+          async def main():
+              for fn, tx in tiles:
+                  wp = f"romfs/voices/{fn}.wav"
+                  if os.path.exists(wp): continue
+                  mp = f"/tmp/{fn}.mp3"
+                  await edge_tts.Communicate(tx, "zh-CN-XiaoxiaoNeural", rate="+15%").save(mp)
+                  subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          asyncio.run(main())
+          EOF
+          cd win_libs
+          wget -q https://github.com
+          wget -q https://github.com
+          wget -q https://github.com
+          wget -q https://github.com
+          for t in *.tar.gz; do tar -xzf "$t"; done
+          mkdir -p merged/include merged/lib merged/bin
+          cp -r SDL2*/x86_64-w64-mingw32/include/* merged/include/
+          cp -r SDL2*/x86_64-w64-mingw32/lib/* merged/lib/
+          cp -r SDL2*/x86_64-w64-mingw32/bin/*.dll merged/bin/
+      - name: Compile Windows EXE
+        run: |
+          mkdir -p dist_win
+          x86_64-w64-mingw32-g++ -O2 -std=c++17 source/main.cpp -o dist_win/TonightNoWin.exe \
+            -Iwin_libs/merged/include -Iwin_libs/merged/include/SDL2 -Lwin_libs/merged/lib \
+            -lmingw32 -lSDL2main -lSDL2 -lSDL2_image -lSDL2_mixer -lSDL2_ttf -mwindows -static-libgcc -static-libstdc++
+          cp win_libs/merged/bin/*.dll dist_win/
+          cp -r romfs dist_win/
+          cd dist_win && zip -r ../TonightNoWin-Windows-PC.zip ./*
+      - name: Upload Windows Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-mahjong-pc
+          path: TonightNoWin-Windows-PC.zip
