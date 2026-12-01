@@ -1,4 +1,5 @@
-#ifdef __SWITCH__
+#if !defined(_WIN32) && !defined(__ANDROID__)
+#define __SWITCH__ 1
 #include <switch.h>
 #endif
 #include <SDL2/SDL.h>
@@ -2310,8 +2311,5 @@ int main(int argc, char* argv[]) {
     #ifdef __SWITCH__
     romfsExit();
 #endif
-    return 0;
-}
-
     return 0;
 }
