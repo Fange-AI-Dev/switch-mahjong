@@ -1523,6 +1523,10 @@ int main(int argc, char* argv[]) {
                 touchTapped = true;
                 touchX = ev.button.x;
                 touchY = ev.button.y;
+            } else if (ev.type == SDL_FINGERDOWN) {
+                touchTapped = true;
+                touchX = (int)(ev.tfinger.x * 1280.0f);
+                touchY = (int)(ev.tfinger.y * 720.0f);
             }
         }
         // 顶部快捷触控热区（适配手机/PC点击右上角设置/大厅及大厅左上角换歌）
