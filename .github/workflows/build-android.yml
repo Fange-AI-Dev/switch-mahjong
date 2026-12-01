@@ -63,6 +63,7 @@ jobs:
           cp source/main.cpp android_build/app/jni/src/
           cp -r romfs/* android_build/app/src/main/assets/
           cat << 'EOF' > android_build/app/jni/src/Android.mk
+          printf "APP_STL := c++_static\nAPP_PLATFORM := android-21\n" > android_build/app/jni/Application.mk
           LOCAL_PATH := $(call my-dir)
           include $(CLEAR_VARS)
           LOCAL_MODULE := main
