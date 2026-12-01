@@ -7,6 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Prepare Assets & SDL2 Android Project
         run: |
+          set -e
           sudo apt-get update && sudo apt-get install -y fonts-wqy-microhei imagemagick python3-pip ffmpeg wget unzip
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
           mkdir -p romfs/voices
@@ -26,13 +27,13 @@ jobs:
                   subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
           asyncio.run(main())
           EOF
-          wget -q https://github.com -O sdl.zip && unzip -q sdl.zip
-          cp -r SDL-release-2.30.2/android-project android_build
+          wget https://github.com -O sdl.zip && unzip -q sdl.zip
+          cp -r SDL-release-2.30.11/android-project android_build
           mkdir -p android_build/app/jni/SDL android_build/app/jni/SDL_image android_build/app/jni/SDL_mixer android_build/app/jni/SDL_ttf android_build/app/src/main/assets
-          cp -r SDL-release-2.30.2/* android_build/app/jni/SDL/
-          wget -q https://github.com && tar -xzf SDL2_image-2.8.2.tar.gz && cp -r SDL2_image-2.8.2/* android_build/app/jni/SDL_image/
-          wget -q https://github.com && tar -xzf SDL2_mixer-2.8.0.tar.gz && cp -r SDL2_mixer-2.8.0/* android_build/app/jni/SDL_mixer/
-          wget -q https://github.com && tar -xzf SDL2_ttf-2.22.0.tar.gz && cp -r SDL2_ttf-2.22.0/* android_build/app/jni/SDL_ttf/
+          cp -r SDL-release-2.30.11/* android_build/app/jni/SDL/
+          wget https://github.com && tar -xzf SDL2_image-2.8.8.tar.gz && cp -r SDL2_image-2.8.8/* android_build/app/jni/SDL_image/
+          wget https://github.com && tar -xzf SDL2_mixer-2.8.1.tar.gz && cp -r SDL2_mixer-2.8.1/* android_build/app/jni/SDL_mixer/
+          wget https://github.com && tar -xzf SDL2_ttf-2.24.0.tar.gz && cp -r SDL2_ttf-2.24.0/* android_build/app/jni/SDL_ttf/
           cp source/main.cpp android_build/app/jni/src/
           cp -r romfs/* android_build/app/src/main/assets/
           sed -i 's/YourSourceHere.c/main.cpp/g' android_build/app/jni/src/Android.mk
