@@ -5,12 +5,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install MinGW & SDL2 Windows Dev Libraries
+      - name: Install MinGW & Build SDL2 Windows Libraries
         run: |
           set -e
-          sudo apt-get update && sudo apt-get install -y mingw-w64 fonts-wqy-microhei imagemagick python3-pip ffmpeg wget unzip zip
+          sudo apt-get update && sudo apt-get install -y mingw-w64 cmake ninja-build fonts-wqy-microhei imagemagick python3-pip ffmpeg zip
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
-          mkdir -p romfs/voices win_libs
+          mkdir -p romfs/voices win_src dist_win
           cp /usr/share/fonts/truetype/wqy/wqy-microhei.ttc romfs/font.ttf
           mogrify -resize 160x160 romfs/*.png || true
           for f in romfs/voices/*.wav romfs/voices/*.mp3; do [ -f "$f" ] && ffmpeg -y -i "$f" -acodec pcm_s16le -ar 44100 -ac 2 "${f%.*}_fixed.wav" && rm -f "$f" && mv "${f%.*}_fixed.wav" "${f%.*}.wav"; done
@@ -27,23 +27,32 @@ jobs:
                   subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
           asyncio.run(main())
           EOF
-          cd win_libs
-          wget https://github.com
-          wget https://github.com
-          wget https://github.com
-          wget https://github.com
-          for t in *.tar.gz; do tar -xzf "$t"; done
-          mkdir -p merged/include merged/lib merged/bin
-          cp -r SDL2*/x86_64-w64-mingw32/include/* merged/include/
-          cp -r SDL2*/x86_64-w64-mingw32/lib/* merged/lib/
-          cp -r SDL2*/x86_64-w64-mingw32/bin/*.dll merged/bin/
-      - name: Compile Windows EXE
+          cd win_src
+          git clone --depth 1 --branch SDL2 https://github.com
+          git clone --depth 1 --branch SDL2 https://github.com
+          git clone --depth 1 --branch SDL2 https://github.com
+          git clone --depth 1 --branch SDL2 https://github.com
+          cat << 'EOF' > toolchain.cmake
+          set(CMAKE_SYSTEM_NAME Windows)
+          set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
+          set(CMAKE_CXX_COMPILER x86_64-w64-mingw32-g++)
+          set(CMAKE_RC_COMPILER x86_64-w64-mingw32-windres)
+          EOF
+          cmake -S SDL -B b_sdl -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_INSTALL_PREFIX=$PWD/inst -DSDL_SHARED=OFF -DSDL_STATIC=ON
+          cmake --build b_sdl && cmake --install b_sdl
+          cmake -S SDL_image -B b_img -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2IMAGE_VENDORED=ON
+          cmake --build b_img && cmake --install b_img
+          cmake -S SDL_mixer -B b_mix -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2MIXER_VENDORED=ON -DSDL2MIXER_OPUS=OFF -DSDL2MIXER_FLAC=OFF -DSDL2MIXER_MOD=OFF -DSDL2MIXER_MIDI=OFF
+          cmake --build b_mix && cmake --install b_mix
+          cmake -S SDL_ttf -B b_ttf -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2TTF_VENDORED=ON
+          cmake --build b_ttf && cmake --install b_ttf
+      - name: Compile Standalone Windows EXE
         run: |
-          mkdir -p dist_win
           x86_64-w64-mingw32-g++ -O2 -std=c++17 source/main.cpp -o dist_win/TonightNoWin.exe \
-            -Iwin_libs/merged/include -Iwin_libs/merged/include/SDL2 -Lwin_libs/merged/lib \
-            -lmingw32 -lSDL2main -lSDL2 -lSDL2_image -lSDL2_mixer -lSDL2_ttf -mwindows -static-libgcc -static-libstdc++
-          cp win_libs/merged/bin/*.dll dist_win/
+            -Iwin_src/inst/include -Iwin_src/inst/include/SDL2 -Lwin_src/inst/lib \
+            -lmingw32 -lSDL2main -lSDL2_image -lSDL2_mixer -lSDL2_ttf -lSDL2 \
+            -lwinmm -limm32 -lversion -lsetupapi -lole32 -loleaut32 -luuid -lgdi32 -luser32 -lkernel32 -lshell32 \
+            -mwindows -static
           cp -r romfs dist_win/
           cd dist_win && zip -r ../TonightNoWin-Windows-PC.zip ./*
       - name: Upload Windows Release
