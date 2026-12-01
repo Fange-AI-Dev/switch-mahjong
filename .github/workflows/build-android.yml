@@ -64,6 +64,7 @@ jobs:
           cp -r romfs/* android_build/app/src/main/assets/
           sed -i 's/YourSourceHere.c/main.cpp/g' android_build/app/jni/src/Android.mk
           sed -i 's/-lSDL2/-lSDL2 -lSDL2_image -lSDL2_mixer -lSDL2_ttf/g' android_build/app/jni/src/Android.mk
+          echo "LOCAL_CPPFLAGS += -std=c++17" >> android_build/app/jni/src/Android.mk
           sed -i 's/org.libsdl.app/com.tonightnowin.mahjong/g' android_build/app/build.gradle android_build/app/src/main/AndroidManifest.xml
           sed -i 's/Game/今晚别想胡/g' android_build/app/src/main/res/values/strings.xml
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
