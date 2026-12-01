@@ -804,7 +804,6 @@ int main(int argc, char* argv[]) {
 #else
     std::srand((unsigned int)std::time(nullptr));
 #endif
-    HidTouchScreenState prevTouch = {0};
 
     struct Confetti {
         float x, y, vx, vy;
