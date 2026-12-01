@@ -31,7 +31,7 @@ jobs:
       - name: Install MinGW & Build SDL2 Windows Libraries
         run: |
           set -e
-          sudo apt-get update && sudo apt-get install -y mingw-w64 cmake ninja-build fonts-wqy-microhei imagemagick python3-pip ffmpeg zip
+          sudo apt-get update && sudo apt-get install -y mingw-w64 cmake make fonts-wqy-microhei imagemagick python3-pip ffmpeg zip
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
           mkdir -p romfs/voices dist_win
           cp /usr/share/fonts/truetype/wqy/wqy-microhei.ttc romfs/font.ttf
@@ -51,20 +51,15 @@ jobs:
           asyncio.run(main())
           EOF
           cd win_src
-          cat << 'EOF' > toolchain.cmake
-          set(CMAKE_SYSTEM_NAME Windows)
-          set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
-          set(CMAKE_CXX_COMPILER x86_64-w64-mingw32-g++)
-          set(CMAKE_RC_COMPILER x86_64-w64-mingw32-windres)
-          EOF
-          cmake -S SDL -B b_sdl -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_INSTALL_PREFIX=$PWD/inst -DSDL_SHARED=OFF -DSDL_STATIC=ON
-          cmake --build b_sdl && cmake --install b_sdl
-          cmake -S SDL_image -B b_img -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2IMAGE_VENDORED=ON
-          cmake --build b_img && cmake --install b_img
-          cmake -S SDL_mixer -B b_mix -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2MIXER_VENDORED=ON -DSDL2MIXER_OPUS=OFF -DSDL2MIXER_FLAC=OFF -DSDL2MIXER_MOD=OFF -DSDL2MIXER_MIDI=OFF
-          cmake --build b_mix && cmake --install b_mix
-          cmake -S SDL_ttf -B b_ttf -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2TTF_VENDORED=ON
-          cmake --build b_ttf && cmake --install b_ttf
+          printf "set(CMAKE_SYSTEM_NAME Windows)\nset(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)\nset(CMAKE_CXX_COMPILER x86_64-w64-mingw32-g++)\nset(CMAKE_RC_COMPILER x86_64-w64-mingw32-windres)\n" > toolchain.cmake
+          cmake -S SDL -B b_sdl -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain.cmake -DCMAKE_INSTALL_PREFIX=$PWD/inst -DSDL_SHARED=OFF -DSDL_STATIC=ON
+          cmake --build b_sdl -j$(nproc) && cmake --install b_sdl
+          cmake -S SDL_image -B b_img -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2IMAGE_VENDORED=ON
+          cmake --build b_img -j$(nproc) && cmake --install b_img
+          cmake -S SDL_mixer -B b_mix -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2MIXER_VENDORED=ON -DSDL2MIXER_OPUS=OFF -DSDL2MIXER_FLAC=OFF -DSDL2MIXER_MOD=OFF -DSDL2MIXER_MIDI=OFF
+          cmake --build b_mix -j$(nproc) && cmake --install b_mix
+          cmake -S SDL_ttf -B b_ttf -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2TTF_VENDORED=ON
+          cmake --build b_ttf -j$(nproc) && cmake --install b_ttf
       - name: Compile Standalone Windows EXE
         run: |
           x86_64-w64-mingw32-g++ -O2 -std=c++17 source/main.cpp -o dist_win/TonightNoWin.exe \
