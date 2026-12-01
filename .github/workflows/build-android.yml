@@ -5,6 +5,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          ref: SDL2
+          path: sdl_src/SDL
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_image
+          ref: SDL2
+          submodules: recursive
+          path: sdl_src/SDL_image
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_mixer
+          ref: SDL2
+          submodules: recursive
+          path: sdl_src/SDL_mixer
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_ttf
+          ref: SDL2
+          submodules: recursive
+          path: sdl_src/SDL_ttf
       - name: Prepare Assets & SDL2 Android Project
         run: |
           set -e
@@ -27,13 +50,12 @@ jobs:
                   subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
           asyncio.run(main())
           EOF
-          git clone --depth 1 --branch SDL2 https://github.com
-          cp -r SDL/android-project android_build
+          cp -r sdl_src/SDL/android-project android_build
           mkdir -p android_build/app/jni/SDL android_build/app/jni/SDL_image android_build/app/jni/SDL_mixer android_build/app/jni/SDL_ttf android_build/app/src/main/assets
-          cp -r SDL/* android_build/app/jni/SDL/
-          git clone --depth 1 --branch SDL2 --recurse-submodules https://github.com android_build/app/jni/SDL_image
-          git clone --depth 1 --branch SDL2 --recurse-submodules https://github.com android_build/app/jni/SDL_mixer
-          git clone --depth 1 --branch SDL2 --recurse-submodules https://github.com android_build/app/jni/SDL_ttf
+          cp -r sdl_src/SDL/* android_build/app/jni/SDL/
+          cp -r sdl_src/SDL_image/* android_build/app/jni/SDL_image/
+          cp -r sdl_src/SDL_mixer/* android_build/app/jni/SDL_mixer/
+          cp -r sdl_src/SDL_ttf/* android_build/app/jni/SDL_ttf/
           cp source/main.cpp android_build/app/jni/src/
           cp -r romfs/* android_build/app/src/main/assets/
           sed -i 's/YourSourceHere.c/main.cpp/g' android_build/app/jni/src/Android.mk
