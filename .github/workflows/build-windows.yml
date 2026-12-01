@@ -5,12 +5,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          ref: SDL2
+          path: win_src/SDL
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_image
+          ref: SDL2
+          submodules: recursive
+          path: win_src/SDL_image
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_mixer
+          ref: SDL2
+          submodules: recursive
+          path: win_src/SDL_mixer
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_ttf
+          ref: SDL2
+          submodules: recursive
+          path: win_src/SDL_ttf
       - name: Install MinGW & Build SDL2 Windows Libraries
         run: |
           set -e
           sudo apt-get update && sudo apt-get install -y mingw-w64 cmake ninja-build fonts-wqy-microhei imagemagick python3-pip ffmpeg zip
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
-          mkdir -p romfs/voices win_src dist_win
+          mkdir -p romfs/voices dist_win
           cp /usr/share/fonts/truetype/wqy/wqy-microhei.ttc romfs/font.ttf
           mogrify -resize 160x160 romfs/*.png || true
           for f in romfs/voices/*.wav romfs/voices/*.mp3; do [ -f "$f" ] && ffmpeg -y -i "$f" -acodec pcm_s16le -ar 44100 -ac 2 "${f%.*}_fixed.wav" && rm -f "$f" && mv "${f%.*}_fixed.wav" "${f%.*}.wav"; done
@@ -28,10 +51,6 @@ jobs:
           asyncio.run(main())
           EOF
           cd win_src
-          git clone --depth 1 --branch SDL2 https://github.com
-          git clone --depth 1 --branch SDL2 https://github.com
-          git clone --depth 1 --branch SDL2 https://github.com
-          git clone --depth 1 --branch SDL2 https://github.com
           cat << 'EOF' > toolchain.cmake
           set(CMAKE_SYSTEM_NAME Windows)
           set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
