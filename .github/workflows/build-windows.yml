@@ -7,6 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install MinGW & SDL2 Windows Dev Libraries
         run: |
+          set -e
           sudo apt-get update && sudo apt-get install -y mingw-w64 fonts-wqy-microhei imagemagick python3-pip ffmpeg wget unzip zip
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
           mkdir -p romfs/voices win_libs
@@ -27,10 +28,10 @@ jobs:
           asyncio.run(main())
           EOF
           cd win_libs
-          wget -q https://github.com
-          wget -q https://github.com
-          wget -q https://github.com
-          wget -q https://github.com
+          wget https://github.com
+          wget https://github.com
+          wget https://github.com
+          wget https://github.com
           for t in *.tar.gz; do tar -xzf "$t"; done
           mkdir -p merged/include merged/lib merged/bin
           cp -r SDL2*/x86_64-w64-mingw32/include/* merged/include/
