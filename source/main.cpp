@@ -547,15 +547,9 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
     auto it = gTextCache.find(key);
     if (it == gTextCache.end()) {
         if (gTextCache.size() > 6000) return;
-#ifdef __ANDROID__
-        SDL_Surface* surf = (maxW > 0 && text.size() > 36)
-            ? TTF_RenderUTF8_Blended_Wrapped(font, text.c_str(), color, (Uint32)maxW)
-            : TTF_RenderUTF8_Solid(font, text.c_str(), color);
-#else
         SDL_Surface* surf = (maxW > 0 && text.size() > 36)
             ? TTF_RenderUTF8_Blended_Wrapped(font, text.c_str(), color, (Uint32)maxW)
             : TTF_RenderUTF8_Blended(font, text.c_str(), color);
-#endif
         if (!surf) return;
         SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, surf);
         CachedText ct{tex, surf->w, surf->h};
@@ -825,7 +819,7 @@ int main(int argc, char* argv[]) {
             {253, 224, 71, 255}, {248, 113, 113, 255}, {96, 165, 250, 255},
             {74, 222, 128, 255}, {251, 146, 60, 255}, {244, 114, 182, 255}
         };
-        for (int i = 0; i < 65; ++i) {
+        for (int i = 0; i < 150; ++i) {
             float angle = -3.14159f * (0.15f + 0.70f * (std::rand() % 100) / 100.0f);
             float speed = 4.0f + (std::rand() % 90) / 10.0f;
             gParticles.push_back({
@@ -862,9 +856,30 @@ int main(int argc, char* argv[]) {
     SDL_RenderSetLogicalSize(ren, 1280, 720);
     logStep("5: renderer ok");
 
-    TTF_Font* fontTitle = TTF_OpenFont(getAssetPath("font.ttf").c_str(), 34);
-    TTF_Font* fontBig = TTF_OpenFont(getAssetPath("font.ttf").c_str(), 24);
-    TTF_Font* fontSmall = TTF_OpenFont(getAssetPath("font.ttf").c_str(), 19);
+    std::string fontPath = getAssetPath("font.ttf");
+#ifdef __ANDROID__
+    std::string localFont = getSavePath("font_cache.ttf");
+    FILE* fChk = fopen(localFont.c_str(), "rb");
+    if (!fChk) {
+        SDL_RWops* src = SDL_RWFromFile("font.ttf", "rb");
+        if (src) {
+            FILE* dst = fopen(localFont.c_str(), "wb");
+            if (dst) {
+                char buf[32768];
+                size_t n;
+                while ((n = SDL_RWread(src, buf, 1, sizeof(buf))) > 0) fwrite(buf, 1, n, dst);
+                fclose(dst);
+            }
+            SDL_RWclose(src);
+        }
+    } else {
+        fclose(fChk);
+    }
+    fontPath = localFont;
+#endif
+    TTF_Font* fontTitle = TTF_OpenFont(fontPath.c_str(), 34);
+    TTF_Font* fontBig = TTF_OpenFont(fontPath.c_str(), 24);
+    TTF_Font* fontSmall = TTF_OpenFont(fontPath.c_str(), 19);
     logStep("6: font ok");
 
     auto renderSplash = [&](int progressPct, const std::string& tipText) {
@@ -1765,11 +1780,20 @@ int main(int argc, char* argv[]) {
 
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         if (phase == 0 && !playerHand.empty()) {
-            if (touchTapped && touchX >= 430 && touchX <= 870 && touchY >= 455 && touchY <= 502) {
-                kDown |= HidNpadButton_L;
+            if (touchTapped && touchY >= 460 && touchY <= 510) {
+                if (touchX >= 420 && touchX <= 615) {
+                    bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
+                    if (noVoid && canWinShape(playerHand, allow7, true)) kDown |= HidNpadButton_Y;
+                    else kDown |= HidNpadButton_L;
+                    touchTapped = false;
+                } else if (touchX >= 645 && touchX <= 810) {
+                    playSfx(gSfxPlay);
+                    touchTapped = false;
+                }
             }
             if (touchTapped && touchY >= 495 && touchY <= 690) {
-                int calcX = 30 + (int)playerMelds.size() * 170;
+                                int calcX = 30;
+                for (const auto& m : playerMelds) calcX += (int)m.tiles.size() * 53 + 12;
                 bool hasDrawn = (playerHand.size() % 3 == 2);
                 int avW = 1240 - calcX - (hasDrawn ? 18 : 0);
                 int cW = std::min(64, avW / std::max(1, (int)playerHand.size()) - 4);
@@ -1976,12 +2000,17 @@ int main(int argc, char* argv[]) {
                 }
             }
         } else if (phase == 2) {
-            if (touchTapped && touchY >= 240 && touchY <= 370) {
-                if (touchX >= 820) kDown |= HidNpadButton_B;
-                else if (optHu) kDown |= HidNpadButton_Y;
-                else if (optGang) kDown |= HidNpadButton_L;
-                else if (optPeng) kDown |= HidNpadButton_X;
-                else if (!optChis.empty()) kDown |= HidNpadButton_A;
+            if (touchTapped && touchY >= 460 && touchY <= 510) {
+                if (touchX >= 420 && touchX <= 615) {
+                    if (optHu) kDown |= HidNpadButton_Y;
+                    else if (optGang) kDown |= HidNpadButton_L;
+                    else if (optPeng) kDown |= HidNpadButton_X;
+                    else if (!optChis.empty()) kDown |= HidNpadButton_A;
+                    touchTapped = false;
+                } else if (touchX >= 645 && touchX <= 810) {
+                    kDown |= HidNpadButton_B;
+                    touchTapped = false;
+                }
             }
             if ((kDown & HidNpadButton_Y) && optHu) {
                 playerHand.push_back(lastDiscard);
@@ -2334,7 +2363,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             drawMahjongTile(ren, fontBig, fontSmall, playerHand.at(i), card, selected);
         }
 
-        if (gWinFlashTimer > 0 && SDL_GetTicks() - gWinFlashTimer < 350) {
+        if (gWinFlashTimer > 0 && SDL_GetTicks() - gWinFlashTimer < 900) {
             Uint8 alpha = (Uint8)(140 * (350 - (SDL_GetTicks() - gWinFlashTimer)) / 350);
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 253, 224, 71, alpha);
@@ -2346,7 +2375,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             auto& p = gParticles[i];
             p.x += p.vx;
             p.y += p.vy;
-            p.vy += 0.25f;
+            p.vy += 0.12f;
             if (p.y > 740.0f) {
                 gParticles.erase(gParticles.begin() + i);
             } else {
@@ -2376,6 +2405,38 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnRiichi);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnRiichi);
             drawText(ren, fontBig, "宣言立直 (-1000点)", gBtnRiichi.x + 22, gBtnRiichi.y + 8, cWhite);
+        }
+            // 手牌上方双按钮交互栏（左：吃/碰/杠/胡，右：取消/过）
+        std::string actBtnLabel = "";
+        if (phase == 2) {
+            if (optHu) actBtnLabel = "胡牌！";
+            else if (optGang) actBtnLabel = "明杠！";
+            else if (optPeng) actBtnLabel = "碰牌！";
+            else if (!optChis.empty()) actBtnLabel = "吃牌！";
+        } else if (phase == 0 && !playerRiichiDeclared) {
+            bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
+            if (noVoid && canWinShape(playerHand, allow7, true)) actBtnLabel = "自摸胡！";
+            else {
+                for (const auto& t : playerHand) {
+                    if ((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3)) continue;
+                    if (countTile(playerHand, t) == 4) { actBtnLabel = "暗杠！"; break; }
+                }
+                if (actBtnLabel.empty()) {
+                    for (const auto& m : playerMelds) {
+                        if (m.type == 1 && hasTileVal(playerHand, m.tiles.at(0).suit, m.tiles.at(0).val)) { actBtnLabel = "加杠！"; break; }
+                    }
+                }
+            }
+        }
+        if (!actBtnLabel.empty()) {
+            SDL_Rect btnAct = {420, 462, 195, 44}, btnCancel = {645, 462, 165, 44};
+            SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &btnAct);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnAct);
+            drawText(ren, fontBig, actBtnLabel, btnAct.x + 56, btnAct.y + 8, cWhite);
+
+            SDL_SetRenderDrawColor(ren, 55, 65, 81, 255); SDL_RenderFillRect(ren, &btnCancel);
+            SDL_SetRenderDrawColor(ren, 209, 213, 219, 255); SDL_RenderDrawRect(ren, &btnCancel);
+            drawText(ren, fontBig, "取消 / 过", btnCancel.x + 32, btnCancel.y + 8, cWhite);
         }
 #endif
         SDL_RenderPresent(ren);
