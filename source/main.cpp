@@ -2362,7 +2362,7 @@ int main(int argc, char* argv[]) {
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnNext);
             drawText(ren, fontBig, "下一局 / 继续", gBtnNext.x + 32, gBtnNext.y + 8, cWhite);
         }
-        if (gameMode == 1 && !playerRiichi && phase == 0 && canDeclareRiichi(playerHand, playerMelds)) {
+        if (gameMode == 1 && phase == 0 && playerMelds.empty()) {
             SDL_Rect gBtnRiichi = {520, 485, 240, 44};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnRiichi);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnRiichi);
