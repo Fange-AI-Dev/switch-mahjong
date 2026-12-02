@@ -63,9 +63,8 @@ jobs:
           cp source/main.cpp android_build/app/jni/src/
           cp -r romfs/* android_build/app/src/main/assets/
           printf "APP_STL := c++_static\nAPP_PLATFORM := android-21\nAPP_ABI := arm64-v8a\n" > android_build/app/jni/Application.mk
-          printf "LOCAL_PATH := \$(call my-dir)\ninclude \$(CLEAR_VARS)\nLOCAL_MODULE := main\nLOCAL_C_INCLUDES := \$(LOCAL_PATH)/../SDL/include \$(LOCAL_PATH)/../SDL_image/include \$(LOCAL_PATH)/../SDL_mixer/include \$(LOCAL_PATH)/../SDL_ttf\nLOCAL_SRC_FILES := main.cpp ../SDL/src/main/android/SDL_android_main.c\nLOCAL_SHARED_LIBRARIES := SDL2 SDL2_image SDL2_mixer SDL2_ttf\nLOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid\nLOCAL_CPPFLAGS += -std=c++17\ninclude \$(BUILD_SHARED_LIBRARY)\n" > android_build/app/jni/src/Android.mk
-          sed -i 's/"SDL2",/"SDL2", "SDL2_image", "SDL2_mixer", "SDL2_ttf",/g' android_build/app/src/main/java/org/libsdl/app/SDLActivity.java
-          sed -i 's/org.libsdl.app/com.tonightnowin.mahjong/g' android_build/app/build.gradle android_build/app/src/main/AndroidManifest.xml
+          printf "LOCAL_PATH := \$(call my-dir)\ninclude \$(CLEAR_VARS)\nLOCAL_MODULE := main\nLOCAL_C_INCLUDES := \$(LOCAL_PATH)/../SDL/include \$(LOCAL_PATH)/../SDL_image/include \$(LOCAL_PATH)/../SDL_mixer/include \$(LOCAL_PATH)/../SDL_ttf\nLOCAL_SRC_FILES := main.cpp\nLOCAL_SHARED_LIBRARIES := SDL2 SDL2_image SDL2_mixer SDL2_ttf\nLOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid\nLOCAL_CPPFLAGS += -std=c++17\ninclude \$(BUILD_SHARED_LIBRARY)\n" > android_build/app/jni/src/Android.mk
+          sed -i 's|// "SDL2_image"|"SDL2_image"|g; s|// "SDL2_mixer"|"SDL2_mixer"|g; s|// "SDL2_ttf"|"SDL2_ttf"|g' android_build/app/src/main/java/org/libsdl/app/SDLActivity.java
           sed -i 's/Game/今晚别想胡/g' android_build/app/src/main/res/values/strings.xml
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
       - name: Build APK with Gradle
