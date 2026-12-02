@@ -556,8 +556,8 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
             gTextCache.clear();
         }
         SDL_Surface* surf = (maxW > 0 && text.size() > 36)
-            ? TTF_RenderUTF8_Blended_Wrapped(font, text.c_str(), col, (Uint32)maxW)
-            : TTF_RenderUTF8_Blended(font, text.c_str(), col);
+            ? TTF_RenderUTF8_Blended_Wrapped(font, text.c_str(), color, (Uint32)maxW)
+            : TTF_RenderUTF8_Blended(font, text.c_str(), color);
         if (!surf) return;
         SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, surf);
         CachedText ct{tex, surf->w, surf->h};
@@ -1905,7 +1905,7 @@ int main(int argc, char* argv[]) {
                     bool aiNoVoid = !hasVoidTiles(ai.hand, voidSuit.at(turn));
                     if (aiNoVoid && canWinShape(ai.hand, allow7, true)) {
                         ai.bubble = ai.huLine;
-                    if (!ais.at(seat).huVoice) ais.at(seat).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_hu.wav").c_str());
+                    if (!ais.at(turn).huVoice) ais.at(turn).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_hu.wav").c_str());
                         playVoice(ai.huVoice, gSfxHu, true);
                         handleSeatWin(evaluateWinFull(turn, ai.name, ai.hand, ai.melds, gameMode, true, aiDidSelfGang,
                                                       false, false, actualDora, -1, 0, wall), true, -1);
@@ -2381,5 +2381,6 @@ int main(int argc, char* argv[]) {
     #ifdef __SWITCH__
     romfsExit();
 #endif
+    }
     return 0;
 }
