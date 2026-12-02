@@ -1,4 +1,4 @@
-ƒ#if !defined(_WIN32) && !defined(__ANDROID__)
+#if !defined(_WIN32) && !defined(__ANDROID__)
 #define __SWITCH__ 1
 #include <switch.h>
 #endif
