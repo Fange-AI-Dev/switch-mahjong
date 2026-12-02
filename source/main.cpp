@@ -1488,8 +1488,8 @@ int main(int argc, char* argv[]) {
     auto isLoopActive = [&]() -> bool { return appletMainLoop(); };
 #endif
 
+    try {
     while (isLoopActive()) {
-        try {
         if (!loggedFirstFrame) { logStep("10: loop running"); loggedFirstFrame = true; }
         uint64_t kDown = 0, kHeld = 0;
         bool btnUp = false, btnDown = false, btnLeft = false, btnRight = false;
@@ -2404,12 +2404,11 @@ int main(int argc, char* argv[]) {
         }
 
 #endif
-                SDL_RenderPresent(ren);
-        } catch (const std::exception& e) {
-            statusMsg = std::string("已拦截异常: ") + e.what();
-        } catch (...) {
-            statusMsg = "已拦截未知异常";
-        }
+        SDL_RenderPresent(ren);
+    }
+    } catch (const std::exception& e) {
+        if (fLog) fprintf(fLog, "Exception: %s\n", e.what());
+    } catch (...) {
     }
     saveVolumeConfig();
     if (fLog) fclose(fLog);
