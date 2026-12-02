@@ -551,7 +551,7 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
                       std::to_string(color.r) + "_" + std::to_string(color.g) + "_" + std::to_string(color.b) + "|" + text;
     auto it = gTextCache.find(key);
     if (it == gTextCache.end()) {
-        if (gTextCache.size() > 600) {
+        if (gTextCache.size() > 2000) {
             for (auto& kv : gTextCache) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
             gTextCache.clear();
         }
@@ -947,6 +947,11 @@ int main(int argc, char* argv[]) {
         IMG_LoadTexture(ren, getAssetPath("ai2_lose.png").c_str())
     };
     renderSplash(75, "正在邀请三位雀神牌友入座...");
+        const char* prewarmChars[] = {"1","2","3","4","5","6","7","8","9","0","万","筒","条","东","南","西","北","中","发","白","+","-"};
+    for (const char* ch : prewarmChars) {
+        drawText(ren, fontBig, ch, -200, -200, {255,255,255,255});
+        drawText(ren, fontSmall, ch, -200, -200, {255,255,255,255});
+    }
     logStep("8: avatars ok");
 
     bool inMenu = true;
@@ -1527,11 +1532,13 @@ int main(int argc, char* argv[]) {
 
         // 顶部快捷触控热区（精准对应大厅与牌局右上角按钮）
         if (touchTapped && touchY >= 0 && touchY <= 48) {
-            if (inMenu && touchX >= 980 && touchX <= 1090) { kDown |= HidNpadButton_ZL; touchTapped = false; }
+            if (inMenu && hasPausedGame && touchX >= 850 && touchX <= 965) { kDown |= HidNpadButton_B; touchTapped = false; }
+            else if (inMenu && touchX >= 980 && touchX <= 1090) { kDown |= HidNpadButton_ZL; touchTapped = false; }
             else if (inMenu && touchX >= 1105 && touchX <= 1215) { kDown |= HidNpadButton_Plus; touchTapped = false; }
             else if (!inMenu && touchX >= 1055 && touchX <= 1153) { kDown |= HidNpadButton_Plus; touchTapped = false; }
             else if (!inMenu && touchX >= 1165 && touchX <= 1265) { kDown |= HidNpadButton_Minus; touchTapped = false; }
         }
+
         if (touchTapped && !inMenu && gameMode == 1 && touchX >= 520 && touchX <= 760 && touchY >= 485 && touchY <= 529) {
             kDown |= HidNpadButton_ZR;
             touchTapped = false;
@@ -1581,11 +1588,11 @@ int main(int argc, char* argv[]) {
                 if (settingsCursor == 2) playSfx(gSfxPlay);
                 else if (settingsCursor == 1 && gSfxHu) Mix_PlayChannel(1, gSfxHu, 0);
             }
-            if (kDown & (HidNpadButton_B | HidNpadButton_Plus)) {
-                showSettings = false;
-                saveVolumeConfig();
-                playSfx(gSfxPlay);
-            }
+         if (kDown & HidNpadButton_B) {
+             showSettings = false;
+             saveVolumeConfig();
+             playSfx(gSfxPlay);
+         }
             drawSettingsOverlay();
             SDL_Rect btnCloseSet = {510, 475, 260, 46};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255);
@@ -1665,6 +1672,13 @@ int main(int argc, char* argv[]) {
             std::string menuSub = hasPausedGame
                 ? "方向键/摇杆/触控选玩法 | (A)开启新对局 | (B)秒回刚才的牌局 | (ZL)换BGM | (+)设置"
                 : "方向键/摇杆/触控选玩法 | (A)进入对局 | (ZL)切换BGM | (+)音量设置 | 局中(-)回大厅";
+            if (hasPausedGame) {
+                SDL_Rect btnResume = {850, 12, 115, 34};
+                SDL_SetRenderDrawColor(ren, 21, 128, 61, 255); SDL_RenderFillRect(ren, &btnResume);
+                SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnResume);
+                drawText(ren, fontSmall, "继续牌局", btnResume.x + 18, btnResume.y + 6, {255, 255, 255, 255});
+            }
+
             drawText(ren, fontSmall, menuSub, 285, 82, hasPausedGame ? cGold : cCyan);
 
             struct ModeCard { std::string title, tag, l1, l2, l3; SDL_Color tagCol; };
