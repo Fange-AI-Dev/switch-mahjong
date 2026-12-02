@@ -1488,7 +1488,7 @@ int main(int argc, char* argv[]) {
     auto isLoopActive = [&]() -> bool { return appletMainLoop(); };
 #endif
 
-        while (isLoopActive()) {
+    while (isLoopActive()) {
         try {
         if (!loggedFirstFrame) { logStep("10: loop running"); loggedFirstFrame = true; }
         uint64_t kDown = 0, kHeld = 0;
