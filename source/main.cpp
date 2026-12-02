@@ -1488,7 +1488,6 @@ int main(int argc, char* argv[]) {
     auto isLoopActive = [&]() -> bool { return appletMainLoop(); };
 #endif
 
-    try {
     while (isLoopActive()) {
         if (!loggedFirstFrame) { logStep("10: loop running"); loggedFirstFrame = true; }
         uint64_t kDown = 0, kHeld = 0;
@@ -2406,19 +2405,13 @@ int main(int argc, char* argv[]) {
 #endif
         SDL_RenderPresent(ren);
     }
-    } catch (const std::exception& e) {
-        if (fLog) fprintf(fLog, "Exception: %s\n", e.what());
-    } catch (...) {
-    }
     saveVolumeConfig();
     if (fLog) fclose(fLog);
-    Mix_HaltChannel(-1);
     Mix_HaltMusic();
     Mix_CloseAudio();
     SDL_Quit();
-    #ifdef __SWITCH__
+#ifdef __SWITCH__
     romfsExit();
 #endif
-    }
     return 0;
 }
