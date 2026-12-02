@@ -1498,11 +1498,11 @@ int main(int argc, char* argv[]) {
             touchY = (int)touchState.touches[0].y;
         }
         prevTouch = touchState;
-#else
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
-            if (ev.type == SDL_QUIT) appRunning = false;
-            else if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
+            if (ev.type == SDL_QUIT) {
+                appRunning = false;
+            } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
                 switch (ev.key.keysym.sym) {
                     case SDLK_UP: case SDLK_w: btnUp = true; break;
                     case SDLK_DOWN: case SDLK_s: btnDown = true; break;
@@ -1519,26 +1519,17 @@ int main(int argc, char* argv[]) {
                     case SDLK_F1: kDown |= HidNpadButton_Plus; break;
                     case SDLK_BACKSPACE: kDown |= HidNpadButton_Minus; break;
                 }
-         } else if (ev.type == SDL_FINGERDOWN) {
-             touchTapped = true;
-             touchX = (int)(ev.tfinger.x * 1280.0f);
-             touchY = (int)(ev.tfinger.y * 720.0f);
-         } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT && ev.button.which != SDL_TOUCH_MOUSEID) {
-             touchTapped = true;
-             touchX = ev.button.x;
-             touchY = ev.button.y;
-         }
-
-                touchTapped = true;
-                touchX = ev.button.x;
-                touchY = ev.button.y;
             } else if (ev.type == SDL_FINGERDOWN) {
                 touchTapped = true;
                 touchX = (int)(ev.tfinger.x * 1280.0f);
                 touchY = (int)(ev.tfinger.y * 720.0f);
+            } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT && ev.button.which != SDL_TOUCH_MOUSEID) {
+                touchTapped = true;
+                touchX = ev.button.x;
+                touchY = ev.button.y;
             }
         }
-        // 顶部快捷触控热区（适配手机/PC点击右上角设置/大厅及大厅左上角换歌）
+
         // 顶部快捷触控热区（精准对应大厅与牌局右上角按钮）
         if (touchTapped && touchY >= 0 && touchY <= 48) {
             if (inMenu && touchX >= 980 && touchX <= 1090) { kDown |= HidNpadButton_ZL; touchTapped = false; }
