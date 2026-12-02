@@ -1577,7 +1577,7 @@ int main(int argc, char* argv[]) {
                 if (settingsCursor == 0) gVolBgm = std::max(0, std::min(128, gVolBgm + delta));
                 else if (settingsCursor == 1) gVolVoice = std::max(0, std::min(128, gVolVoice + delta));
                 else gVolSfx = std::max(0, std::min(128, gVolSfx + delta));
-                applyVolumes();
+                applyBgmVolume();
                 saveVolumeConfig();
                 if (settingsCursor == 2) playSfx(gSfxPlay);
                 else if (settingsCursor == 1 && gSfxHu) Mix_PlayChannel(1, gSfxHu, 0);
