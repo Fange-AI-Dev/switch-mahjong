@@ -1548,35 +1548,52 @@ int main(int argc, char* argv[]) {
         }
 
         if (showSettings) {
-            if (btnUp) settingsCursor = (settingsCursor + 3) % 4;
-            if (btnDown) settingsCursor = (settingsCursor + 1) % 4;
-            int delta = 0;
-            if (btnLeft) delta = -10;
-            if (btnRight) delta = 10;
+            if (btnUp) { settingsCursor = (settingsCursor + 2) % 3; playSfx(gSfxPlay); }
+            if (btnDown) { settingsCursor = (settingsCursor + 1) % 3; playSfx(gSfxPlay); }
 
-            if (delta != 0) {
-                if (settingsCursor == 0) {
-                    gVolBgm = std::max(0, std::min(100, gVolBgm + delta));
-                    applyBgmVolume();
-                } else if (settingsCursor == 1) {
-                    gVolVoice = std::max(0, std::min(100, gVolVoice + delta));
-                    playVoice(ais[0].lineVoices[0], gSfxTaunt);
-                } else if (settingsCursor == 2) {
-                    gVolSfx = std::max(0, std::min(100, gVolSfx + delta));
-                    playSfx(gSfxPlay);
+            // 触控/鼠标操作设置弹窗：点击行左右调音量，点击底部大按钮或弹窗外区域关闭返回
+            if (touchTapped) {
+                if (touchX >= 510 && touchX <= 770 && touchY >= 475 && touchY <= 525) {
+                    kDown |= HidNpadButton_B; // 点击【保存并返回】大按钮
+                } else if (touchX < 320 || touchX > 960 || touchY < 160 || touchY > 560) {
+                    kDown |= HidNpadButton_B; // 点击弹窗外部空白区域直接关闭
+                } else {
+                    for (int i = 0; i < 3; ++i) {
+                        int ry = 260 + i * 70;
+                        if (touchY >= ry - 10 && touchY <= ry + 42) {
+                            settingsCursor = i;
+                            if (touchX < 640) btnLeft = true;
+                            else btnRight = true;
+                            break;
+                        }
+                    }
                 }
-                saveVolumeConfig();
             }
-            if ((kDown & HidNpadButton_A) && settingsCursor == 3) {
+
+            int delta = 0;
+            if (btnLeft) delta = -8;
+            if (btnRight) delta = 8;
+            if (delta != 0) {
+                if (settingsCursor == 0) gVolBgm = std::max(0, std::min(128, gVolBgm + delta));
+                else if (settingsCursor == 1) gVolVoice = std::max(0, std::min(128, gVolVoice + delta));
+                else gVolSfx = std::max(0, std::min(128, gVolSfx + delta));
+                applyVolumes();
+                saveVolumeConfig();
+                if (settingsCursor == 2) playSfx(gSfxPlay);
+                else if (settingsCursor == 1 && gSfxHu) Mix_PlayChannel(1, gSfxHu, 0);
+            }
+            if (kDown & (HidNpadButton_B | HidNpadButton_Plus)) {
+                showSettings = false;
                 saveVolumeConfig();
                 playSfx(gSfxPlay);
-                showSettings = false;
             }
-            if (kDown & HidNpadButton_B) { saveVolumeConfig(); showSettings = false; }
-
-            SDL_SetRenderDrawColor(ren, 15, 55, 32, 255);
-            SDL_RenderClear(ren);
             drawSettingsOverlay();
+            SDL_Rect btnCloseSet = {510, 475, 260, 46};
+            SDL_SetRenderDrawColor(ren, 185, 28, 28, 255);
+            SDL_RenderFillRect(ren, &btnCloseSet);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
+            SDL_RenderDrawRect(ren, &btnCloseSet);
+            drawText(ren, fontBig, "保存并返回", btnCloseSet.x + 68, btnCloseSet.y + 8, {255, 255, 255, 255});
             SDL_RenderPresent(ren);
             continue;
         }
@@ -1599,8 +1616,13 @@ int main(int argc, char* argv[]) {
                     int col = i % 3, row = i / 3;
                     SDL_Rect cRect = {45 + col * 405, 148 + row * 265, 380, 238};
                     if (touchX >= cRect.x && touchX <= cRect.x + cRect.w && touchY >= cRect.y && touchY <= cRect.y + cRect.h) {
-                        menuCursor = i;
-                        kDown |= HidNpadButton_A;
+                        if (menuCursor == i) {
+                            kDown |= HidNpadButton_A;
+                        } else {
+                            menuCursor = i;
+                            playSfx(gSfxPlay);
+                        }
+                        break;
                     }
                 }
             }
