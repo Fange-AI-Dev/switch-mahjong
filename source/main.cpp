@@ -92,7 +92,6 @@ struct WinResult {
     std::vector<Tile> horseTiles;
     int hitHorseCount = 0;
 };
-
 std::vector<Mix_Music*> gBgmList;
 int gCurrentBgm = -1;
 Mix_Chunk* gSfxPlay = nullptr;
@@ -161,6 +160,7 @@ void playVoice(Mix_Chunk* voice, Mix_Chunk* fallback = nullptr, bool interrupt =
         Mix_PlayChannel(0, target, 0);
     }
 }
+
 std::string makeTileLabel(int suit, int val) {
     std::vector<std::string> zNames = {"东", "南", "西", "北", "中", "发", "白"};
     if (suit == 0) return std::to_string(val) + "万";
@@ -194,17 +194,16 @@ std::vector<Tile> buildWall(bool noHonors = false) {
             for (int c = 0; c < 4; ++c) deck.push_back({3, v, makeTileLabel(3, v)});
         }
     }
-std::random_device rd;
-uint64_t seed = ((uint64_t)rd() << 32) ^ (uint64_t)rd() ^ (uint64_t)std::time(nullptr);
+    std::random_device rd;
+    uint64_t seed = ((uint64_t)rd() << 32) ^ (uint64_t)rd() ^ (uint64_t)std::time(nullptr);
 #ifdef __SWITCH__
-u64 hwRand = 0; randomGet(&hwRand, sizeof(hwRand));
-seed ^= svcGetSystemTick() ^ hwRand;
+    u64 hwRand = 0; randomGet(&hwRand, sizeof(hwRand));
+    seed ^= svcGetSystemTick() ^ hwRand;
 #endif
-static std::mt19937_64 g(seed);
-std::shuffle(deck.begin(), deck.end(), g);
+    static std::mt19937_64 g(seed);
+    std::shuffle(deck.begin(), deck.end(), g);
     return deck;
 }
-
 int getMapVal(const std::map<int, int>& m, int key) {
     auto it = m.find(key);
     return (it != m.end()) ? it->second : 0;
@@ -261,6 +260,7 @@ bool canWinShape(const std::vector<Tile>& tiles, bool isRiichiMode, bool allowCh
     }
     return false;
 }
+
 void analyzeTraits(const std::vector<Tile>& hand, const std::vector<Meld>& melds,
                    bool& hasDragon, bool& isTanyao, bool& isFlush, bool& isHalfFlush) {
     std::map<int, int> cnt;
@@ -283,11 +283,9 @@ void analyzeTraits(const std::vector<Tile>& hand, const std::vector<Meld>& melds
     isFlush = (numSuits == 1 && !suitUsed.at(3));
     isHalfFlush = (numSuits == 1 && suitUsed.at(3));
 }
-
 WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const std::vector<Tile>& hand, const std::vector<Meld>& melds,
                           int gameMode, bool isSelfDraw, bool isGangBloom, bool declaredRiichi, bool isIppatsu,
                           const Tile& doraTile, int loserSeat, int streakCount, std::vector<Tile>& wall) {
-    // gameMode: 0=台湾16张, 1=日本立直, 2=四川血战(第二步完善), 3=广东推倒胡
     WinResult res;
     res.winnerSeat = winnerSeat;
     res.scoreDeltas = {0, 0, 0, 0};
@@ -378,8 +376,7 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
             res.scoreDeltas.at(winnerSeat) = totalPay;
         }
         res.details = desc;
-        } else if (gameMode == 2 || gameMode == 4) {
-        // 模式三：四川血战到底正宗番型算分（底分 500，番数翻倍）
+    } else if (gameMode == 2 || gameMode == 4) {
         int fan = 0;
         std::string desc = "平胡(1倍)";
         if (isSelfDraw) { fan += 1; desc += " + 自摸(1番)"; }
@@ -388,7 +385,6 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
         else if (isToitoi) { fan += 1; desc += " + 对对胡(1番)"; }
         if (isFlush) { fan += 2; desc += " + 清一色(2番)"; }
 
-        // 计算“根”（手牌或明牌里有 4 张一样的牌，每根 +1 番）
         std::map<int, int> allCnt;
         for (const auto& t : hand) allCnt[t.suit * 100 + t.val]++;
         for (const auto& m : melds) for (const auto& t : m.tiles) allCnt[t.suit * 100 + t.val]++;
@@ -399,7 +395,7 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
             desc += " + 带" + std::to_string(roots) + "根(+" + std::to_string(roots) + "番)";
         }
 
-        int mult = 1 << std::min(fan, 5); // 最高 32 倍封顶
+        int mult = 1 << std::min(fan, 5);
         int basePay = 500 * mult;
         if (isSelfDraw) {
             res.title = "(四川血战) " + winnerName + " 自摸胡牌！共 " + std::to_string(mult) + " 倍";
@@ -412,7 +408,6 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
         }
         res.details = desc;
     } else if (gameMode == 3) {
-        // 模式四：广东推倒胡 + 4张买马开奖
         int mult = 1;
         std::string desc = "推倒平胡(1倍)";
         if (isSelfDraw) { mult += 1; desc += " + 自摸(+1倍)"; }
@@ -448,8 +443,7 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
             res.scoreDeltas.at(winnerSeat) = pay;
         }
         res.details = desc;
-       } else if (gameMode == 5) {
-        // 模式六：经典大众麻将（无起胡门槛，精简国标经典番型）
+    } else if (gameMode == 5) {
         int fan = 1;
         std::string desc = "平胡(1番)";
         if (isSelfDraw) { fan += 2; desc += " + 自摸(2番)"; }
@@ -552,13 +546,16 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
                       std::to_string(color.r) + "_" + std::to_string(color.g) + "_" + std::to_string(color.b) + "|" + text;
     auto it = gTextCache.find(key);
     if (it == gTextCache.end()) {
-        if (gTextCache.size() > 8000) {
-            for (auto& kv : gTextCache) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
-            gTextCache.clear();
-        }
+        if (gTextCache.size() > 6000) return;
+#ifdef __ANDROID__
+        SDL_Surface* surf = (maxW > 0 && text.size() > 36)
+            ? TTF_RenderUTF8_Blended_Wrapped(font, text.c_str(), color, (Uint32)maxW)
+            : TTF_RenderUTF8_Solid(font, text.c_str(), color);
+#else
         SDL_Surface* surf = (maxW > 0 && text.size() > 36)
             ? TTF_RenderUTF8_Blended_Wrapped(font, text.c_str(), color, (Uint32)maxW)
             : TTF_RenderUTF8_Blended(font, text.c_str(), color);
+#endif
         if (!surf) return;
         SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, surf);
         CachedText ct{tex, surf->w, surf->h};
@@ -843,9 +840,9 @@ int main(int argc, char* argv[]) {
         }
     };
     logStep("3: pad ok");
+
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "1");
-    SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");
 #endif
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
     TTF_Init();
@@ -861,6 +858,7 @@ int main(int argc, char* argv[]) {
     SDL_Window* win = SDL_CreateWindow("今晚别想胡 - PC版", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
 #endif
     SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
     SDL_RenderSetLogicalSize(ren, 1280, 720);
     logStep("5: renderer ok");
 
@@ -912,7 +910,6 @@ int main(int argc, char* argv[]) {
         drawText(ren, fontSmall, tipText + " (" + std::to_string(progressPct) + "%)", 480, 485, cGold);
         SDL_RenderPresent(ren);
     };
-
     renderSplash(15, "正在唤醒牌桌与字体引擎...");
 
     std::vector<std::string> bgmPaths = {
@@ -951,7 +948,7 @@ int main(int argc, char* argv[]) {
         IMG_LoadTexture(ren, getAssetPath("ai2_lose.png").c_str())
     };
     renderSplash(75, "正在邀请三位雀神牌友入座...");
-        const char* prewarmChars[] = {"1","2","3","4","5","6","7","8","9","0","万","筒","条","东","南","西","北","中","发","白","+","-"};
+    const char* prewarmChars[] = {"1","2","3","4","5","6","7","8","9","0","万","筒","条","东","南","西","北","中","发","白","+","-"};
     for (const char* ch : prewarmChars) {
         drawText(ren, fontBig, ch, -200, -200, {255,255,255,255});
         drawText(ren, fontSmall, ch, -200, -200, {255,255,255,255});
@@ -1019,20 +1016,20 @@ int main(int argc, char* argv[]) {
     }
     renderSplash(100, "牌局准备就绪，祝您大杀四方！");
     playSfx(gSfxPlay);
-    SDL_Delay(450);
+    SDL_Delay(350);
     logStep("8.5: character voices ok");
-    // 预热大厅与常用 UI 文字纹理（消除首次点击卡顿）
+
     const char* warmTexts[] = {
         "1. 台湾 16 张麻将", "2. 日本 13 张立直", "3. 四川血战到底",
-        "4. 广东推倒胡", "5. 国标 81 番竞技", "6. 两人快速血战",
+        "4. 广东推倒胡", "5. 四川血流成河", "6. 经典大众麻将",
         "继续牌局", "切换BGM", "音量设置", "返回大厅", "保存并返回", "宣言立直 (-1000点)"
     };
     for (const char* wt : warmTexts) {
         drawText(ren, fontBig, wt, -500, -500, {251, 191, 36, 255});
         drawText(ren, fontBig, wt, -500, -500, {255, 255, 255, 255});
+        drawText(ren, fontBig, wt, -500, -500, {20, 20, 20, 255});
         drawText(ren, fontSmall, wt, -500, -500, {255, 255, 255, 255});
     }
-
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 185);
@@ -1049,9 +1046,9 @@ int main(int argc, char* argv[]) {
         SDL_Color cCyan = {103, 232, 249, 255}, cDark = {20, 20, 20, 255};
 
         drawText(ren, fontTitle, "音量与游戏设置", box.x + 195, box.y + 22, cGold);
-        drawText(ren, fontSmall, "上下选项目 | 左右调音量(自动保存) | 按(+)或(B)返回", box.x + 85, box.y + 72, cCyan);
+        drawText(ren, fontSmall, "上下选项目 | 左右调音量(自动保存) | 点下方按钮或空白处返回", box.x + 65, box.y + 72, cCyan);
 
-        std::vector<std::string> labels = {"背景音乐 (BGM)", "角色语音 (AI配音)", "打牌音效 (吃碰杠)", "保存设置 (按HOME回桌面)"};
+        std::vector<std::string> labels = {"背景音乐 (BGM)", "角色语音 (AI配音)", "打牌音效 (吃碰杠)", "点击条左侧减小 / 右侧增大"};
         std::vector<int> vals = {gVolBgm, gVolVoice, gVolSfx, -1};
 
         for (int i = 0; i < 4; ++i) {
@@ -1072,19 +1069,18 @@ int main(int argc, char* argv[]) {
                 SDL_RenderFillRect(ren, &barFg);
 
                 drawText(ren, fontBig, std::to_string(vals[i]) + "%", barBg.x + 192, rowRect.y + 12, sel ? cDark : cGold);
-            } else {
-                drawText(ren, fontSmall, "按 (A) 确认退出", rowRect.x + 360, rowRect.y + 15, sel ? cDark : cCyan);
             }
         }
     };
+
     int cursor = 0, turn = 3, phase = 0; // phase: 0=玩家出牌 1=AI思考 2=玩家抢牌 3=本局总结算 4=四川开局定缺选择
     Tile lastDiscard{0, 1, ""};
     int lastDiscardFrom = -1;
     bool justDidGang = false, playerRiichiDeclared = false, playerIppatsu = false, hasWinPanel = false;
     WinResult lastWinResult{3, "本局流局结算", "牌墙已摸完", {0, 0, 0, 0}, {}, 0};
-    std::vector<std::string> xuezhanLogs; // 记录血战模式本局多次胡牌与刮风下雨明细
-    std::vector<int> voidSuit = {-1, -1, -1, -1};     // 0=缺万 1=缺筒 2=缺条 -1=无
-    std::vector<bool> hasWonSeat = {false, false, false, false}; // 血战模式：该座位是否已经胡牌
+    std::vector<std::string> xuezhanLogs;
+    std::vector<int> voidSuit = {-1, -1, -1, -1};
+    std::vector<bool> hasWonSeat = {false, false, false, false};
     int dingQueCursor = 0;
 
     bool optHu = false, optGang = false, optPeng = false;
@@ -1119,7 +1115,6 @@ int main(int argc, char* argv[]) {
         return (cur + 1) % 4;
     };
 
-    // 四川血战：刮风下雨（明杠/暗杠立刻向未胡牌玩家收取杠钱）
     auto applySichuanGangMoney = [&](int seat, bool isAnGang) {
         if (gameMode != 2 && gameMode != 4) return;
         int unit = isAnGang ? 600 : 300;
@@ -1142,8 +1137,6 @@ int main(int argc, char* argv[]) {
             if (it->suit == suit && it->val == val) { h.erase(it); return; }
         }
     };
-
-    // 统一胡牌处理：普通模式直接结束，四川血战模式允许多人连续胡牌直到剩下 1 家未胡！
     auto handleSeatWin = [&](WinResult res, bool isSelfDraw, int loserSeat) {
         spawnWinParticles();
         if (gameMode != 2 && gameMode != 4) {
@@ -1166,7 +1159,6 @@ int main(int argc, char* argv[]) {
             return;
         }
 
-        // 四川血战模式：只向尚未胡牌的输家收分
         int w = res.winnerSeat;
         int totalWin = 0;
         if (isSelfDraw) {
@@ -1190,7 +1182,6 @@ int main(int argc, char* argv[]) {
         if (gameMode == 2) hasWonSeat.at(w) = true;
         xuezhanLogs.push_back(res.title + " (+" + std::to_string(totalWin) + ") [" + res.details + "]");
 
-        // 血战剩<=1人结束；血流成河必须打到牌墙摸光才结束！
         if ((gameMode == 2 && activeUnwonCount() <= 1) || wall.empty()) {
             lastWinResult = res;
             std::string mTag = (gameMode == 4) ? "四川血流成河" : "四川血战到底";
@@ -1209,7 +1200,6 @@ int main(int argc, char* argv[]) {
             hasWinPanel = true;
             phase = 3;
         } else {
-            // 如果是别人点炮胡的，把刚点炮进手的那张牌从胡牌者手里移出，保持手牌张数正常继续打！
             if (!isSelfDraw) {
                 if (w == 3) {
                     removeOneTile(playerHand, lastDiscard.suit, lastDiscard.val);
@@ -1229,12 +1219,13 @@ int main(int argc, char* argv[]) {
             }
         }
     };
-        auto playerDrawAndEnterTurn = [&](bool fromGang) {
-                if (wall.empty()) {
+
+    auto playerDrawAndEnterTurn = [&](bool fromGang) {
+        if (wall.empty()) {
             phase = 3;
             hasWinPanel = ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty());
             if (hasWinPanel) {
-            lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
+                lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
             }
             statusMsg = "流局！牌堆已摸完，按(R)继续下一局";
             return;
@@ -1251,14 +1242,14 @@ int main(int argc, char* argv[]) {
         } else if ((gameMode == 2 || gameMode == 4) && !noVoidLeft) {
             statusMsg = "(四川定缺:缺" + suitNameCN(voidSuit.at(3)) + ") 请优先打出【" + suitNameCN(voidSuit.at(3)) + "】字牌！";
         } else {
-            statusMsg = "你的回合：左右选牌，(A)出牌";
+            statusMsg = "你的回合：点击选牌，再点打出";
             for (const auto& m : playerMelds) {
                 if (m.type == 1 && hasTileVal(playerHand, m.tiles.at(0).suit, m.tiles.at(0).val)) {
-                    statusMsg += " | ★可加杠【" + m.tiles.at(0).label + "】按(L)开杠！";
+                    statusMsg += " | ★可加杠【" + m.tiles.at(0).label + "】";
                     break;
                 }
             }
-            if (noVoidLeft && canWinShape(playerHand, allow7, true)) statusMsg += " | 按(Y)自摸胡牌！";
+            if (noVoidLeft && canWinShape(playerHand, allow7, true)) statusMsg += " | ★可自摸胡牌！";
         }
     };
 
@@ -1274,7 +1265,7 @@ int main(int argc, char* argv[]) {
         } else {
             roundNum++;
         }
-        wall = buildWall(gameMode == 2 || gameMode == 4); // 四川模式去掉字牌，只用 108 张万筒条
+        wall = buildWall(gameMode == 2 || gameMode == 4);
         if (gameMode == 1) {
             doraIndicator = wall.back(); wall.pop_back();
             actualDora = getNextDoraTile(doraIndicator);
@@ -1312,17 +1303,17 @@ int main(int argc, char* argv[]) {
             dingQueCursor = 0;
             if (pSc.at(1) < pSc.at(dingQueCursor)) dingQueCursor = 1;
             if (pSc.at(2) < pSc.at(dingQueCursor)) dingQueCursor = 2;
-            phase = 4; // 进入开局定缺选择弹窗
+            phase = 4;
             statusMsg = std::string(gameMode == 4 ? "(四川血流成河)" : "(四川血战到底)") + " 请先选择本局定缺花色！";
         } else {
             phase = 0;
-            if (gameMode == 0) statusMsg = "(台湾16张麻将) 选牌按(A)出牌";
-            else if (gameMode == 1) statusMsg = "(日本立直麻将) 选牌按(A)出牌";
-            else if (gameMode == 3) statusMsg = "(广东推倒胡・带买马) 选牌按(A)出牌";
-            else statusMsg = "(经典大众麻将・全国通用) 选牌按(A)出牌";
+            if (gameMode == 0) statusMsg = "(台湾16张麻将) 点击选牌，再点打出";
+            else if (gameMode == 1) statusMsg = "(日本立直麻将) 点击选牌，再点打出";
+            else if (gameMode == 3) statusMsg = "(广东推倒胡・带买马) 点击选牌，再点打出";
+            else statusMsg = "(经典大众麻将・全国通用) 点击选牌，再点打出";
 
             bool allow7 = (gameMode == 1 || gameMode == 3 || gameMode == 5);
-            if (canWinShape(playerHand, allow7, true)) statusMsg += " | 天胡！按(Y)胡牌！";
+            if (canWinShape(playerHand, allow7, true)) statusMsg += " | ★天胡！点击胡牌！";
         }
     };
     std::function<bool(const Tile&, int)> checkPlayerReactions;
@@ -1472,7 +1463,6 @@ int main(int argc, char* argv[]) {
         }
         return false;
     };
-
     logStep("9: entering main loop");
     bool loggedFirstFrame = false;
 
@@ -1537,19 +1527,19 @@ int main(int argc, char* argv[]) {
             } else if (ev.type == SDL_FINGERDOWN) {
                 static Uint32 lastFingerTick = 0;
                 Uint32 nowTick = SDL_GetTicks();
-                if (nowTick - lastFingerTick >= 120) {
+                if (nowTick - lastFingerTick >= 100) {
                     lastFingerTick = nowTick;
                     touchTapped = true;
                     touchX = (int)(ev.tfinger.x * 1280.0f);
                     touchY = (int)(ev.tfinger.y * 720.0f);
                 }
-                    } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT && ev.button.which != SDL_TOUCH_MOUSEID) {
+            } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT && ev.button.which != SDL_TOUCH_MOUSEID) {
                 touchTapped = true;
                 touchX = ev.button.x;
                 touchY = ev.button.y;
             }
         }
-        // 顶部快捷触控热区（精准对应大厅与牌局右上角按钮）
+
         if (touchTapped && touchY >= 0 && touchY <= 48) {
             if (inMenu && hasPausedGame && touchX >= 850 && touchX <= 965) { kDown |= HidNpadButton_B; touchTapped = false; }
             else if (inMenu && touchX >= 980 && touchX <= 1090) { kDown |= HidNpadButton_ZL; touchTapped = false; }
@@ -1557,12 +1547,10 @@ int main(int argc, char* argv[]) {
             else if (!inMenu && touchX >= 1055 && touchX <= 1153) { kDown |= HidNpadButton_Plus; touchTapped = false; }
             else if (!inMenu && touchX >= 1165 && touchX <= 1265) { kDown |= HidNpadButton_Minus; touchTapped = false; }
         }
-
         if (touchTapped && !inMenu && gameMode == 1 && touchX >= 520 && touchX <= 760 && touchY >= 485 && touchY <= 529) {
             kDown |= HidNpadButton_ZR;
             touchTapped = false;
         }
-
 #endif
 
         if (!gBgmList.empty() && (!Mix_PlayingMusic() || (kDown & HidNpadButton_ZL))) playRandomBgm();
@@ -1576,16 +1564,15 @@ int main(int argc, char* argv[]) {
             if (btnUp) { settingsCursor = (settingsCursor + 2) % 3; playSfx(gSfxPlay); }
             if (btnDown) { settingsCursor = (settingsCursor + 1) % 3; playSfx(gSfxPlay); }
 
-            // 触控/鼠标操作设置弹窗：点击行左右调音量，点击底部大按钮或弹窗外区域关闭返回
             if (touchTapped) {
                 if (touchX >= 510 && touchX <= 770 && touchY >= 475 && touchY <= 525) {
-                    kDown |= HidNpadButton_B; // 点击【保存并返回】大按钮
-                } else if (touchX < 320 || touchX > 960 || touchY < 160 || touchY > 560) {
-                    kDown |= HidNpadButton_B; // 点击弹窗外部空白区域直接关闭
+                    kDown |= HidNpadButton_B;
+                } else if (touchX < 320 || touchX > 960 || touchY < 145 || touchY > 575) {
+                    kDown |= HidNpadButton_B;
                 } else {
                     for (int i = 0; i < 3; ++i) {
-                        int ry = 260 + i * 70;
-                        if (touchY >= ry - 10 && touchY <= ry + 42) {
+                        int ry = 270 + i * 68;
+                        if (touchY >= ry - 10 && touchY <= ry + 45) {
                             settingsCursor = i;
                             if (touchX < 640) btnLeft = true;
                             else btnRight = true;
@@ -1599,19 +1586,19 @@ int main(int argc, char* argv[]) {
             if (btnLeft) delta = -8;
             if (btnRight) delta = 8;
             if (delta != 0) {
-                if (settingsCursor == 0) gVolBgm = std::max(0, std::min(128, gVolBgm + delta));
-                else if (settingsCursor == 1) gVolVoice = std::max(0, std::min(128, gVolVoice + delta));
-                else gVolSfx = std::max(0, std::min(128, gVolSfx + delta));
+                if (settingsCursor == 0) gVolBgm = std::max(0, std::min(100, gVolBgm + delta));
+                else if (settingsCursor == 1) gVolVoice = std::max(0, std::min(100, gVolVoice + delta));
+                else gVolSfx = std::max(0, std::min(100, gVolSfx + delta));
                 applyBgmVolume();
                 saveVolumeConfig();
                 if (settingsCursor == 2) playSfx(gSfxPlay);
                 else if (settingsCursor == 1 && gSfxHu) Mix_PlayChannel(1, gSfxHu, 0);
             }
-         if (kDown & HidNpadButton_B) {
-             showSettings = false;
-             saveVolumeConfig();
-             playSfx(gSfxPlay);
-         }
+            if (kDown & HidNpadButton_B) {
+                showSettings = false;
+                saveVolumeConfig();
+                playSfx(gSfxPlay);
+            }
             drawSettingsOverlay();
             SDL_Rect btnCloseSet = {510, 475, 260, 46};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255);
@@ -1622,7 +1609,6 @@ int main(int argc, char* argv[]) {
             SDL_RenderPresent(ren);
             continue;
         }
-
         if (inMenu) {
             if (btnLeft) {
                 menuCursor = (menuCursor % 3 == 0) ? (menuCursor + 2) : (menuCursor - 1);
@@ -1663,7 +1649,6 @@ int main(int argc, char* argv[]) {
                 startNewGame(true);
             }
 
-            // 深邃翡翠丝绒渐变感背景 + 双层金边
             SDL_SetRenderDrawColor(ren, 12, 46, 28, 255);
             SDL_RenderClear(ren);
             SDL_Rect bgInner = {18, 14, 1244, 692};
@@ -1675,30 +1660,35 @@ int main(int argc, char* argv[]) {
             SDL_Color cGold = {251, 191, 36, 255}, cWhite = {255, 255, 255, 255};
             SDL_Color cDark = {20, 20, 20, 255}, cCyan = {103, 232, 249, 255};
 
-            // 顶部左右三位牌友头像助阵
-            if (aiNormal.at(2)) { SDL_Rect rL = {42, 26, 86, 86}; SDL_RenderCopy(ren, aiNormal.at(2), nullptr, &rL); }
-            if (aiNormal.at(1)) { SDL_Rect rL2 = {140, 26, 86, 86}; SDL_RenderCopy(ren, aiNormal.at(1), nullptr, &rL2); }
-            if (aiNormal.at(0)) { SDL_Rect rR = {1152, 26, 86, 86}; SDL_RenderCopy(ren, aiNormal.at(0), nullptr, &rR); }
+            if (aiNormal.at(2)) { SDL_Rect rL = {42, 52, 76, 76}; SDL_RenderCopy(ren, aiNormal.at(2), nullptr, &rL); }
+            if (aiNormal.at(1)) { SDL_Rect rL2 = {130, 52, 76, 76}; SDL_RenderCopy(ren, aiNormal.at(1), nullptr, &rL2); }
+            if (aiNormal.at(0)) { SDL_Rect rR = {1162, 52, 76, 76}; SDL_RenderCopy(ren, aiNormal.at(0), nullptr, &rR); }
 
-            // 顶部中央红金豪华牌匾
-            SDL_Rect headerBox = {245, 22, 888, 96};
+            SDL_Rect headerBox = {225, 50, 915, 84};
             SDL_SetRenderDrawColor(ren, 115, 22, 26, 255);
             SDL_RenderFillRect(ren, &headerBox);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
             SDL_RenderDrawRect(ren, &headerBox);
 
-            drawText(ren, fontTitle, "今晚别想胡・六大麻将全能大厅", 455, 32, cGold);
+            drawText(ren, fontTitle, "今晚别想胡・六大麻将全能大厅", 440, 56, cGold);
             std::string menuSub = hasPausedGame
-                ? "方向键/摇杆/触控选玩法 | (A)开启新对局 | (B)秒回刚才的牌局 | (ZL)换BGM | (+)设置"
-                : "方向键/摇杆/触控选玩法 | (A)进入对局 | (ZL)切换BGM | (+)音量设置 | 局中(-)回大厅";
+                ? "点一次选中预览，再点一次开局 | 点右上角【继续牌局】秒回刚才对局"
+                : "点一次选中预览，再点一次进入对局 | 支持全屏触控与手柄按键";
+            drawText(ren, fontSmall, menuSub, 340, 102, hasPausedGame ? cGold : cCyan);
+
             if (hasPausedGame) {
                 SDL_Rect btnResume = {850, 12, 115, 34};
                 SDL_SetRenderDrawColor(ren, 21, 128, 61, 255); SDL_RenderFillRect(ren, &btnResume);
                 SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnResume);
-                drawText(ren, fontSmall, "继续牌局", btnResume.x + 18, btnResume.y + 6, {255, 255, 255, 255});
+                drawText(ren, fontSmall, "继续牌局", btnResume.x + 18, btnResume.y + 6, cWhite);
             }
-
-            drawText(ren, fontSmall, menuSub, 285, 82, hasPausedGame ? cGold : cCyan);
+            SDL_Rect btnBgm = {980, 12, 110, 34}, btnSet = {1105, 12, 110, 34};
+            SDL_SetRenderDrawColor(ren, 30, 58, 138, 255); SDL_RenderFillRect(ren, &btnBgm);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnBgm);
+            drawText(ren, fontSmall, "切换BGM", btnBgm.x + 18, btnBgm.y + 6, cWhite);
+            SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &btnSet);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnSet);
+            drawText(ren, fontSmall, "音量设置", btnSet.x + 16, btnSet.y + 6, cGold);
 
             struct ModeCard { std::string title, tag, l1, l2, l3; SDL_Color tagCol; };
             std::vector<ModeCard> cards = {
@@ -1715,12 +1705,10 @@ int main(int argc, char* argv[]) {
                 SDL_Rect cRect = {45 + col * 405, 148 + row * 265, 380, 238};
                 bool sel = (menuCursor == i);
 
-                // 3D 立体投影底座
                 SDL_Rect shadow = {cRect.x + 6, cRect.y + 7, cRect.w, cRect.h};
                 SDL_SetRenderDrawColor(ren, 8, 28, 16, 255);
                 SDL_RenderFillRect(ren, &shadow);
 
-                // 卡片主体（选中时亮金高光，未选中时深翠质感）
                 SDL_SetRenderDrawColor(ren, sel ? 254 : 22, sel ? 243 : 78, sel ? 158 : 48, 255);
                 SDL_RenderFillRect(ren, &cRect);
                 SDL_SetRenderDrawColor(ren, sel ? 251 : 52, sel ? 191 : 145, sel ? 36 : 92, 255);
@@ -1730,14 +1718,12 @@ int main(int argc, char* argv[]) {
                     SDL_RenderDrawRect(ren, &selIn);
                 }
 
-                // 卡片顶部标题栏 + 右上角彩色玩法徽章
                 drawText(ren, fontBig, cards[i].title, cRect.x + 18, cRect.y + 18, sel ? cDark : cGold);
                 SDL_Rect tagBox = {cRect.x + cRect.w - 114, cRect.y + 16, 98, 28};
                 SDL_SetRenderDrawColor(ren, cards[i].tagCol.r, cards[i].tagCol.g, cards[i].tagCol.b, 255);
                 SDL_RenderFillRect(ren, &tagBox);
                 drawText(ren, fontSmall, cards[i].tag, tagBox.x + 10, tagBox.y + 4, cWhite);
 
-                // 分割细线
                 SDL_SetRenderDrawColor(ren, sel ? 217 : 45, sel ? 155 : 125, sel ? 38 : 78, 255);
                 SDL_RenderDrawLine(ren, cRect.x + 18, cRect.y + 56, cRect.x + cRect.w - 18, cRect.y + 56);
 
@@ -1748,18 +1734,16 @@ int main(int argc, char* argv[]) {
             SDL_RenderPresent(ren);
             continue;
         }
-
         if (kDown & HidNpadButton_Minus) { hasPausedGame = true; inMenu = true; playSfx(gSfxPlay); continue; }
         if ((kDown & HidNpadButton_R) || (phase == 3 && touchTapped && touchY > 120)) startNewGame((kHeld & HidNpadButton_L) != 0);
 
-        // phase == 4: 四川麻将开局定缺选择阶段
         if (phase == 4) {
-        if (touchTapped) {
-            for (int s = 0; s < 3; ++s) {
-            SDL_Rect btn = {290 + 45 + s * 210, 210 + 108, 190, 82};
-        if (touchX >= btn.x && touchX <= btn.x + btn.w && touchY >= btn.y && touchY <= btn.y + btn.h) {
-            dingQueCursor = s;
-            kDown |= HidNpadButton_A;
+            if (touchTapped) {
+                for (int s = 0; s < 3; ++s) {
+                    SDL_Rect btn = {290 + 45 + s * 210, 210 + 108, 190, 82};
+                    if (touchX >= btn.x && touchX <= btn.x + btn.w && touchY >= btn.y && touchY <= btn.y + btn.h) {
+                        dingQueCursor = s;
+                        kDown |= HidNpadButton_A;
                     }
                 }
             }
@@ -1773,17 +1757,18 @@ int main(int argc, char* argv[]) {
                 if (!noVoidLeft) {
                     statusMsg = "(已定缺" + suitNameCN(voidSuit.at(3)) + ") 请优先打出【" + suitNameCN(voidSuit.at(3)) + "】字牌！";
                 } else {
-                    statusMsg = "(已定缺" + suitNameCN(voidSuit.at(3)) + ") 手里无缺牌，选牌按(A)出牌！";
-                    if (canWinShape(playerHand, true, true)) statusMsg += " | 天胡！按(Y)胡牌！";
+                    statusMsg = "(已定缺" + suitNameCN(voidSuit.at(3)) + ") 点击选牌，再点打出！";
+                    if (canWinShape(playerHand, true, true)) statusMsg += " | ★天胡！点击胡牌！";
                 }
             }
         }
+
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         if (phase == 0 && !playerHand.empty()) {
-            if (touchTapped && touchX >= 430 && touchX <= 870 && touchY >= 458 && touchY <= 502) {
+            if (touchTapped && touchX >= 430 && touchX <= 870 && touchY >= 455 && touchY <= 502) {
                 kDown |= HidNpadButton_L;
             }
-            if (touchTapped && touchY >= 505 && touchY <= 665) {
+            if (touchTapped && touchY >= 495 && touchY <= 690) {
                 int calcX = 30 + (int)playerMelds.size() * 170;
                 bool hasDrawn = (playerHand.size() % 3 == 2);
                 int avW = 1240 - calcX - (hasDrawn ? 18 : 0);
@@ -1805,7 +1790,6 @@ int main(int argc, char* argv[]) {
             } else {
                 cursor = (int)playerHand.size() - 1;
             }
-
             bool noVoidLeft = !hasVoidTiles(playerHand, voidSuit.at(3));
 
             if (gameMode == 1 && !playerRiichiDeclared && (kDown & HidNpadButton_ZR)) {
@@ -1889,14 +1873,14 @@ int main(int argc, char* argv[]) {
                 turn = nextActiveSeat(turn);
                 if (turn == 3) playerDrawAndEnterTurn(false);
                 else aiTimer = SDL_GetTicks();
-            } else if (SDL_GetTicks() - aiTimer >= 1500) {
-            if (wall.empty()) {
-            phase = 3;
-            hasWinPanel = ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty());
-            if (hasWinPanel) {
-            lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
-               }
-            statusMsg = "流局！牌堆已摸完，按(R)继续下一局";
+            } else if (SDL_GetTicks() - aiTimer >= 1200) {
+                if (wall.empty()) {
+                    phase = 3;
+                    hasWinPanel = ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty());
+                    if (hasWinPanel) {
+                        lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
+                    }
+                    statusMsg = "流局！牌堆已摸完，按(R)继续下一局";
                 } else {
                     AIPlayer& ai = ais.at(turn);
                     ai.hand.push_back(wall.back()); wall.pop_back();
@@ -1915,6 +1899,7 @@ int main(int argc, char* argv[]) {
                         for (int k = 0; k < 4; ++k) removeOneTile(ai.hand, aiGangTile.suit, aiGangTile.val);
                         ai.melds.push_back({3, {aiGangTile, aiGangTile, aiGangTile, aiGangTile}});
                         ai.bubble = ai.gangLine;
+                        if (!ai.gangVoice) ai.gangVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_gang.wav").c_str());
                         playVoice(ai.gangVoice, gSfxGang ? gSfxGang : gSfxPlay, true);
                         applySichuanGangMoney(turn, true);
                         ai.hand.push_back(wall.back()); wall.pop_back();
@@ -1926,7 +1911,7 @@ int main(int argc, char* argv[]) {
                                 removeOneTile(ai.hand, ft.suit, ft.val);
                                 m.type = 2; m.tiles = {ft, ft, ft, ft};
                                 ai.bubble = ai.gangLine;
-                if (!ai.gangVoice) ai.gangVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_gang.wav").c_str());
+                                if (!ai.gangVoice) ai.gangVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_gang.wav").c_str());
                                 playVoice(ai.gangVoice, gSfxGang ? gSfxGang : gSfxPlay, true);
                                 applySichuanGangMoney(turn, false);
                                 ai.hand.push_back(wall.back()); wall.pop_back();
@@ -1938,7 +1923,7 @@ int main(int argc, char* argv[]) {
                     bool aiNoVoid = !hasVoidTiles(ai.hand, voidSuit.at(turn));
                     if (aiNoVoid && canWinShape(ai.hand, allow7, true)) {
                         ai.bubble = ai.huLine;
-                    if (!ais.at(turn).huVoice) ais.at(turn).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_hu.wav").c_str());
+                        if (!ais.at(turn).huVoice) ais.at(turn).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_hu.wav").c_str());
                         playVoice(ai.huVoice, gSfxHu, true);
                         handleSeatWin(evaluateWinFull(turn, ai.name, ai.hand, ai.melds, gameMode, true, aiDidSelfGang,
                                                       false, false, actualDora, -1, 0, wall), true, -1);
@@ -1949,34 +1934,30 @@ int main(int argc, char* argv[]) {
                         discards.push_back(out);
 
                         if (!aiDidSelfGang) {
-                            // 1. 荷官 100% 必报出打出的牌名（走独立音效通道，绝不与角色语音冲突）
-            if (!aiDidSelfGang) {
-                // 1. 荷官 100% 必报出打出的牌名（走独立音效通道，按需秒加载）
-                if (!ai.tileVoices[out.suit][out.val]) {
-                    std::string sv = std::to_string(out.suit) + "_" + std::to_string(out.val) + ".wav";
-                    std::string pfx = "voices/ai" + std::to_string(turn) + "_tile_" + sv;
-                    Mix_Chunk* loaded = Mix_LoadWAV(getAssetPath(pfx).c_str());
-                    if (!loaded) loaded = Mix_LoadWAV(getAssetPath("voices/tile_" + sv).c_str());
-                    ai.tileVoices[out.suit][out.val] = loaded;
-                }
-                Mix_Chunk* tv = ai.tileVoices[out.suit][out.val];
-                if (tv) {
-                    Mix_VolumeChunk(tv, (gVolVoice * MIX_MAX_VOLUME) / 100);
-                    Mix_PlayChannel(1, tv, 0);
-                } else {
-                    playSfx(gSfxPlay);
-                }
+                            if (!ai.tileVoices[out.suit][out.val]) {
+                                std::string sv = std::to_string(out.suit) + "_" + std::to_string(out.val) + ".wav";
+                                std::string pfx = "voices/ai" + std::to_string(turn) + "_tile_" + sv;
+                                Mix_Chunk* loaded = Mix_LoadWAV(getAssetPath(pfx).c_str());
+                                if (!loaded) loaded = Mix_LoadWAV(getAssetPath("voices/tile_" + sv).c_str());
+                                ai.tileVoices[out.suit][out.val] = loaded;
+                            }
+                            Mix_Chunk* tv = ai.tileVoices[out.suit][out.val];
+                            if (tv) {
+                                Mix_VolumeChunk(tv, (gVolVoice * MIX_MAX_VOLUME) / 100);
+                                Mix_PlayChannel(1, tv, 0);
+                            } else {
+                                playSfx(gSfxPlay);
+                            }
 
-                // 2. 气泡与性格吐槽：70% 报牌名，30% 顺带吐槽一句
-                if (std::rand() % 10 < 3) {
-                    int lineIdx = std::rand() % (int)ai.lines.size();
-                    ai.bubble = ai.lines.at(lineIdx);
-                    if (!ai.lineVoices.at(lineIdx)) {
-                        std::string lp = "voices/ai" + std::to_string(turn) + "_" + std::to_string(lineIdx + 1) + ".wav";
-                        ai.lineVoices.at(lineIdx) = Mix_LoadWAV(getAssetPath(lp).c_str());
-                    }
-                    playVoice(ai.lineVoices.at(lineIdx), nullptr, false);
-                } else {
+                            if (std::rand() % 10 < 3) {
+                                int lineIdx = std::rand() % (int)ai.lines.size();
+                                ai.bubble = ai.lines.at(lineIdx);
+                                if (!ai.lineVoices.at(lineIdx)) {
+                                    std::string lp = "voices/ai" + std::to_string(turn) + "_" + std::to_string(lineIdx + 1) + ".wav";
+                                    ai.lineVoices.at(lineIdx) = Mix_LoadWAV(getAssetPath(lp).c_str());
+                                }
+                                playVoice(ai.lineVoices.at(lineIdx), nullptr, false);
+                            } else {
                                 if (turn == 0) ai.bubble = "打一张【" + out.label + "】~";
                                 else if (turn == 1) ai.bubble = "出牌，【" + out.label + "】。";
                                 else ai.bubble = "接招吧，【" + out.label + "】！";
@@ -2007,7 +1988,7 @@ int main(int argc, char* argv[]) {
                 std::sort(playerHand.begin(), playerHand.end());
                 if (lastDiscardFrom >= 0 && lastDiscardFrom < 3) {
                     ais.at(lastDiscardFrom).bubble = ais.at(lastDiscardFrom).loseLine;
-                if (!ais.at(lastDiscardFrom).loseVoice) ais.at(lastDiscardFrom).loseVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(lastDiscardFrom) + "_lose.wav").c_str());
+                    if (!ais.at(lastDiscardFrom).loseVoice) ais.at(lastDiscardFrom).loseVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(lastDiscardFrom) + "_lose.wav").c_str());
                     playVoice(ais.at(lastDiscardFrom).loseVoice, gSfxHu);
                 } else {
                     playVoice(gSfxHu, nullptr, true);
@@ -2046,21 +2027,20 @@ int main(int argc, char* argv[]) {
                 playVoice(gSfxChi, gSfxPlay, true);
                 std::sort(playerHand.begin(), playerHand.end());
                 cursor = 0; turn = 3; phase = 0; justDidGang = false;
-                statusMsg = "吃牌成功！请选择一张牌打出";
-            } else if (kDown & HidNpadButton_B) {
-                if (!tryAIReactions(lastDiscard, lastDiscardFrom)) {
-                    if (turn == 3) playerDrawAndEnterTurn(false);
-                    else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌..."; }
-                }
-            }
-        }
-
+statusMsg = "吃牌成功！请选择一张牌打出";
+} else if (kDown & HidNpadButton_B) {
+if (!tryAIReactions(lastDiscard, lastDiscardFrom)) {
+if (turn == 3) playerDrawAndEnterTurn(false);
+else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌..."; }
+}
+}
+}
         SDL_Color bgCol = {20, 83, 45, 255};
         if (gameMode == 1) bgCol = {18, 65, 75, 255};
         else if (gameMode == 2) bgCol = {75, 28, 32, 255};
         else if (gameMode == 3) bgCol = {28, 52, 88, 255};
-        else if (gameMode == 4) bgCol = {62, 24, 68, 255}; // 四川血流成河：高贵紫红牌桌
-        else if (gameMode == 5) bgCol = {22, 74, 58, 255}; // 经典大众麻将：典雅翡翠牌桌
+        else if (gameMode == 4) bgCol = {62, 24, 68, 255};
+        else if (gameMode == 5) bgCol = {22, 74, 58, 255};
         SDL_SetRenderDrawColor(ren, bgCol.r, bgCol.g, bgCol.b, 255);
         SDL_RenderClear(ren);
 
@@ -2069,7 +2049,7 @@ int main(int argc, char* argv[]) {
 
         drawText(ren, fontSmall, statusMsg, 25, 8, cYellow);
         std::string topRight = "第" + std::to_string(roundNum) + "局(胜" + std::to_string(totalWins) + "/负" + std::to_string(totalLosses) +
-                               ") | 点数:" + std::to_string(playerScore) + " | 余牌:" + std::to_string(wall.size()) + " | (+)设置 | (-)大厅";
+                               ") | 点数:" + std::to_string(playerScore) + " | 余牌:" + std::to_string(wall.size());
         drawText(ren, fontSmall, topRight, 540, 8, cGold);
 
         auto getAiAvatar = [&](int aiIdx) -> SDL_Texture* {
@@ -2197,7 +2177,6 @@ int main(int argc, char* argv[]) {
         }
         drawText(ren, fontSmall, riverTitle, river.x + 16, river.y + 8, cWhite);
 
-        // 四川血战模式：若已有玩家胡牌，在中央牌河右上角亮出金色“[已胡牌]”播报徽章
         if (gameMode == 2 || gameMode == 4) {
             std::string wonBanner = "";
             if (hasWonSeat.at(0)) wonBanner += "[下家已胡] ";
@@ -2215,7 +2194,6 @@ int main(int argc, char* argv[]) {
             drawMahjongTile(ren, fontSmall, fontSmall, discards.at(i), tRect, false);
         }
 
-        // phase == 4: 四川血战开局定缺选择弹窗
         if (phase == 4) {
             SDL_Rect dqBox = {290, 210, 700, 220};
             SDL_SetRenderDrawColor(ren, 65, 18, 22, 248);
@@ -2224,7 +2202,7 @@ int main(int argc, char* argv[]) {
             SDL_RenderDrawRect(ren, &dqBox);
 
             drawText(ren, fontBig, (gameMode == 4 ? "四川血流成河" : "四川血战到底") + std::string("：请选择本局【定缺花色】"), dqBox.x + 115, dqBox.y + 20, cGold);
-            drawText(ren, fontSmall, "左右方向键选择要弃用的花色，按 (A) 确认开始打牌", dqBox.x + 125, dqBox.y + 62, cCyan);
+            drawText(ren, fontSmall, "点击选择要弃用的花色开始打牌", dqBox.x + 215, dqBox.y + 62, cCyan);
 
             std::vector<std::string> dqNames = {"定缺【万子】", "定缺【筒子】", "定缺【条子】"};
             for (int s = 0; s < 3; ++s) {
@@ -2286,11 +2264,10 @@ int main(int argc, char* argv[]) {
             }
 
             std::string panelHint = matchOverByBankrupt
-                ? "【有人负分破产・比赛已结束】按(R)或点屏幕重置50,000分新开比赛 | 按(-)回大厅"
-                : "按(R)或点屏幕继续下一局 | 按住(L+R)重置筹码 | 按(-)返回六模式大厅";
+                ? "【有人负分破产・比赛已结束】点击屏幕重置50,000分新开比赛"
+                : "点击屏幕继续下一局 | 点右上角【返回大厅】切换玩法";
             drawText(ren, fontSmall, panelHint, panel.x + 30, panel.y + panelH - 42, cYellow);
         }
-
         std::string infoLine = "";
         if (playerRiichiDeclared) infoLine += "(已立直) ";
         if (phase == 0 && !playerRiichiDeclared) {
@@ -2298,14 +2275,14 @@ int main(int argc, char* argv[]) {
             for (const auto& t : playerHand) {
                 if ((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3)) continue;
                 if (countTile(playerHand, t) == 4) {
-                    gangNotice = "★ 手牌有四张【" + t.label + "】可暗杠！按(L)或点此开杠 ★";
+                    gangNotice = "★ 手牌有四张【" + t.label + "】可暗杠！点此开杠 ★";
                     break;
                 }
             }
             for (const auto& m : playerMelds) {
                 Tile firstTile = m.tiles.at(0);
                 if (m.type == 1 && hasTileVal(playerHand, firstTile.suit, firstTile.val)) {
-                    gangNotice = "★ 摸到碰牌【" + firstTile.label + "】可加杠！按(L)或点此开杠 ★";
+                    gangNotice = "★ 摸到碰牌【" + firstTile.label + "】可加杠！点此开杠 ★";
                     break;
                 }
             }
@@ -2323,7 +2300,7 @@ int main(int argc, char* argv[]) {
                 auto tempHand = playerHand;
                 if (!tempHand.empty()) tempHand.erase(tempHand.begin() + cursor);
                 if (menQing && playerScore >= 1000 && !getTenpaiTiles(tempHand, true).empty()) {
-                    infoLine += "(打出此牌听牌！可按ZR拍棒立直) ";
+                    infoLine += "(打出此牌听牌！可点上方按钮立直) ";
                 }
             }
         } else if (phase == 1 || phase == 2) {
@@ -2357,7 +2334,6 @@ int main(int argc, char* argv[]) {
             drawMahjongTile(ren, fontBig, fontSmall, playerHand.at(i), card, selected);
         }
 
-        // 胡牌金色闪屏光效（前 350 毫秒）
         if (gWinFlashTimer > 0 && SDL_GetTicks() - gWinFlashTimer < 350) {
             Uint8 alpha = (Uint8)(140 * (350 - (SDL_GetTicks() - gWinFlashTimer)) / 350);
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
@@ -2366,7 +2342,6 @@ int main(int argc, char* argv[]) {
             SDL_RenderFillRect(ren, &flashRect);
         }
 
-        // 更新并绘制胡牌漫天彩带金币粒子
         for (size_t i = 0; i < gParticles.size(); ) {
             auto& p = gParticles[i];
             p.x += p.vx;
@@ -2381,6 +2356,7 @@ int main(int argc, char* argv[]) {
                 ++i;
             }
         }
+
 #ifndef __SWITCH__
         SDL_Rect gBtnSet = {1055, 6, 98, 32}, gBtnHome = {1165, 6, 98, 32};
         SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &gBtnSet);
@@ -2395,17 +2371,18 @@ int main(int argc, char* argv[]) {
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnNext);
             drawText(ren, fontBig, "下一局 / 继续", gBtnNext.x + 32, gBtnNext.y + 8, cWhite);
         }
-        if (gameMode == 1 && phase == 0 && playerMelds.empty()) {
+        if (gameMode == 1 && phase == 0 && playerMelds.empty() && !playerRiichiDeclared) {
             SDL_Rect gBtnRiichi = {520, 485, 240, 44};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnRiichi);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnRiichi);
-            drawText(ren, fontBig, "宣言立直 (-1000点)", gBtnRiichi.x + 22, gBtnRiichi.y + 8, {255, 255, 255, 255});
+            drawText(ren, fontBig, "宣言立直 (-1000点)", gBtnRiichi.x + 22, gBtnRiichi.y + 8, cWhite);
         }
-
 #endif
         SDL_RenderPresent(ren);
     }
-    }
+
+    for (auto& kv : gTextCache) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
+    gTextCache.clear();
     saveVolumeConfig();
     if (fLog) fclose(fLog);
     Mix_HaltMusic();
