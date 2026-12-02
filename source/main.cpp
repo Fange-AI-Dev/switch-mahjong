@@ -22,6 +22,7 @@
 #include <random>
 #include <string>
 #include <vector>
+#include <stdexcept>
 #include <cmath>
 #include <functional>
 
@@ -551,7 +552,7 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
                       std::to_string(color.r) + "_" + std::to_string(color.g) + "_" + std::to_string(color.b) + "|" + text;
     auto it = gTextCache.find(key);
     if (it == gTextCache.end()) {
-        if (gTextCache.size() > 2000) {
+        if (gTextCache.size() > 8000) {
             for (auto& kv : gTextCache) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
             gTextCache.clear();
         }
@@ -842,7 +843,10 @@ int main(int argc, char* argv[]) {
         }
     };
     logStep("3: pad ok");
-
+#ifdef __ANDROID__
+    SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "1");
+    SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");
+#endif
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
     TTF_Init();
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
@@ -1017,6 +1021,17 @@ int main(int argc, char* argv[]) {
     playSfx(gSfxPlay);
     SDL_Delay(450);
     logStep("8.5: character voices ok");
+    // 预热大厅与常用 UI 文字纹理（消除首次点击卡顿）
+    const char* warmTexts[] = {
+        "1. 台湾 16 张麻将", "2. 日本 13 张立直", "3. 四川血战到底",
+        "4. 广东推倒胡", "5. 国标 81 番竞技", "6. 两人快速血战",
+        "继续牌局", "切换BGM", "音量设置", "返回大厅", "保存并返回", "宣言立直 (-1000点)"
+    };
+    for (const char* wt : warmTexts) {
+        drawText(ren, fontBig, wt, -500, -500, {251, 191, 36, 255});
+        drawText(ren, fontBig, wt, -500, -500, {255, 255, 255, 255});
+        drawText(ren, fontSmall, wt, -500, -500, {255, 255, 255, 255});
+    }
 
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
@@ -1473,7 +1488,8 @@ int main(int argc, char* argv[]) {
     auto isLoopActive = [&]() -> bool { return appletMainLoop(); };
 #endif
 
-    while (isLoopActive()) {
+        while (isLoopActive()) {
+        try {
         if (!loggedFirstFrame) { logStep("10: loop running"); loggedFirstFrame = true; }
         uint64_t kDown = 0, kHeld = 0;
         bool btnUp = false, btnDown = false, btnLeft = false, btnRight = false;
@@ -1520,16 +1536,20 @@ int main(int argc, char* argv[]) {
                     case SDLK_BACKSPACE: kDown |= HidNpadButton_Minus; break;
                 }
             } else if (ev.type == SDL_FINGERDOWN) {
-                touchTapped = true;
-                touchX = (int)(ev.tfinger.x * 1280.0f);
-                touchY = (int)(ev.tfinger.y * 720.0f);
-            } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT && ev.button.which != SDL_TOUCH_MOUSEID) {
+                static Uint32 lastFingerTick = 0;
+                Uint32 nowTick = SDL_GetTicks();
+                if (nowTick - lastFingerTick >= 120) {
+                    lastFingerTick = nowTick;
+                    touchTapped = true;
+                    touchX = (int)(ev.tfinger.x * 1280.0f);
+                    touchY = (int)(ev.tfinger.y * 720.0f);
+                }
+                    } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT && ev.button.which != SDL_TOUCH_MOUSEID) {
                 touchTapped = true;
                 touchX = ev.button.x;
                 touchY = ev.button.y;
             }
         }
-
         // 顶部快捷触控热区（精准对应大厅与牌局右上角按钮）
         if (touchTapped && touchY >= 0 && touchY <= 48) {
             if (inMenu && hasPausedGame && touchX >= 850 && touchX <= 965) { kDown |= HidNpadButton_B; touchTapped = false; }
@@ -2384,7 +2404,12 @@ int main(int argc, char* argv[]) {
         }
 
 #endif
-        SDL_RenderPresent(ren);
+                SDL_RenderPresent(ren);
+        } catch (const std::exception& e) {
+            statusMsg = std::string("已拦截异常: ") + e.what();
+        } catch (...) {
+            statusMsg = "已拦截未知异常";
+        }
     }
     saveVolumeConfig();
     if (fLog) fclose(fLog);
