@@ -1498,6 +1498,7 @@ int main(int argc, char* argv[]) {
             touchY = (int)touchState.touches[0].y;
         }
         prevTouch = touchState;
+#else
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT) {
