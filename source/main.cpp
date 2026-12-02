@@ -1,4 +1,4 @@
-#if !defined(_WIN32) && !defined(__ANDROID__)
+ƒ#if !defined(_WIN32) && !defined(__ANDROID__)
 #define __SWITCH__ 1
 #include <switch.h>
 #endif
@@ -1519,7 +1519,16 @@ int main(int argc, char* argv[]) {
                     case SDLK_F1: kDown |= HidNpadButton_Plus; break;
                     case SDLK_BACKSPACE: kDown |= HidNpadButton_Minus; break;
                 }
-            } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
+         } else if (ev.type == SDL_FINGERDOWN) {
+             touchTapped = true;
+             touchX = (int)(ev.tfinger.x * 1280.0f);
+             touchY = (int)(ev.tfinger.y * 720.0f);
+         } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT && ev.button.which != SDL_TOUCH_MOUSEID) {
+             touchTapped = true;
+             touchX = ev.button.x;
+             touchY = ev.button.y;
+         }
+
                 touchTapped = true;
                 touchX = ev.button.x;
                 touchY = ev.button.y;
@@ -1530,10 +1539,12 @@ int main(int argc, char* argv[]) {
             }
         }
         // 顶部快捷触控热区（适配手机/PC点击右上角设置/大厅及大厅左上角换歌）
-        if (touchTapped && touchY >= 0 && touchY <= 44) {
-            if (inMenu && touchX >= 980 && touchX <= 1120) { kDown |= HidNpadButton_ZL; touchTapped = false; }
-            else if (touchX >= 1090 && touchX <= 1185) { kDown |= HidNpadButton_Plus; touchTapped = false; }
-            else if (!inMenu && touchX >= 1186 && touchX <= 1275) { kDown |= HidNpadButton_Minus; touchTapped = false; }
+        // 顶部快捷触控热区（精准对应大厅与牌局右上角按钮）
+        if (touchTapped && touchY >= 0 && touchY <= 48) {
+            if (inMenu && touchX >= 980 && touchX <= 1090) { kDown |= HidNpadButton_ZL; touchTapped = false; }
+            else if (inMenu && touchX >= 1105 && touchX <= 1215) { kDown |= HidNpadButton_Plus; touchTapped = false; }
+            else if (!inMenu && touchX >= 1055 && touchX <= 1153) { kDown |= HidNpadButton_Plus; touchTapped = false; }
+            else if (!inMenu && touchX >= 1165 && touchX <= 1265) { kDown |= HidNpadButton_Minus; touchTapped = false; }
         }
 #endif
 
@@ -1688,7 +1699,6 @@ int main(int argc, char* argv[]) {
                 drawText(ren, fontSmall, cards[i].l2, cRect.x + 18, cRect.y + 112, sel ? cDark : cWhite);
                 drawText(ren, fontSmall, cards[i].l3, cRect.x + 18, cRect.y + 172, sel ? cDark : cCyan);
             }
-
             SDL_RenderPresent(ren);
             continue;
         }
@@ -2309,7 +2319,21 @@ int main(int argc, char* argv[]) {
                 ++i;
             }
         }
-
+#ifndef __SWITCH__
+        SDL_Rect gBtnSet = {1055, 6, 98, 32}, gBtnHome = {1165, 6, 98, 32};
+        SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &gBtnSet);
+        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnSet);
+        drawText(ren, fontSmall, "音量设置", gBtnSet.x + 12, gBtnSet.y + 5, cGold);
+        SDL_SetRenderDrawColor(ren, 127, 29, 29, 255); SDL_RenderFillRect(ren, &gBtnHome);
+        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnHome);
+        drawText(ren, fontSmall, "返回大厅", gBtnHome.x + 12, gBtnHome.y + 5, cWhite);
+        if (phase == 3) {
+            SDL_Rect gBtnNext = {530, 545, 220, 44};
+            SDL_SetRenderDrawColor(ren, 180, 83, 9, 255); SDL_RenderFillRect(ren, &gBtnNext);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnNext);
+            drawText(ren, fontBig, "下一局 / 继续", gBtnNext.x + 32, gBtnNext.y + 8, cWhite);
+        }
+#endif
         SDL_RenderPresent(ren);
     }
     saveVolumeConfig();
