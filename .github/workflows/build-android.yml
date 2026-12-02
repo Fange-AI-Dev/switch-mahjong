@@ -62,6 +62,16 @@ jobs:
           cp -r sdl_src/SDL_ttf/* android_build/app/jni/SDL_ttf/
           cp source/main.cpp android_build/app/jni/src/
           cp -r romfs/* android_build/app/src/main/assets/
+                    SRC_ICON="icon.jpg"; [ ! -f "$SRC_ICON" ] && SRC_ICON="romfs/ai0.png"
+          if [ -f "$SRC_ICON" ]; then
+            for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+              dir="android_build/app/src/main/res/mipmap-${d%%:*}"
+              sz="${d##*:}"
+              mkdir -p "$dir"
+              convert "$SRC_ICON" -resize "${sz}x${sz}!" "$dir/ic_launcher.png"
+              cp "$dir/ic_launcher.png" "$dir/ic_launcher_round.png"
+            done
+          fi
           printf "APP_STL := c++_static\nAPP_PLATFORM := android-21\nAPP_ABI := arm64-v8a\n" > android_build/app/jni/Application.mk
           printf "LOCAL_PATH := \$(call my-dir)\ninclude \$(CLEAR_VARS)\nLOCAL_MODULE := main\nLOCAL_C_INCLUDES := \$(LOCAL_PATH)/../SDL/include \$(LOCAL_PATH)/../SDL_image/include \$(LOCAL_PATH)/../SDL_mixer/include \$(LOCAL_PATH)/../SDL_ttf\nLOCAL_SRC_FILES := main.cpp\nLOCAL_SHARED_LIBRARIES := SDL2 SDL2_image SDL2_mixer SDL2_ttf\nLOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid\nLOCAL_CPPFLAGS += -std=c++17\ninclude \$(BUILD_SHARED_LIBRARY)\n" > android_build/app/jni/src/Android.mk
           sed -i 's|// "SDL2_image"|"SDL2_image"|g; s|// "SDL2_mixer"|"SDL2_mixer"|g; s|// "SDL2_ttf"|"SDL2_ttf"|g' android_build/app/src/main/java/org/libsdl/app/SDLActivity.java
