@@ -2405,6 +2405,7 @@ int main(int argc, char* argv[]) {
 #endif
         SDL_RenderPresent(ren);
     }
+    }
     saveVolumeConfig();
     if (fLog) fclose(fLog);
     Mix_HaltMusic();
