@@ -1362,6 +1362,7 @@ int main(int argc, char* argv[]) {
             diceAnimStart = SDL_GetTicks();
             statusMsg = "正在掷骰子定庄开门...";
         }
+   };
     std::function<bool(const Tile&, int)> checkPlayerReactions;
     auto tryAIReactions = [&](const Tile& t, int fromSeat) -> bool {
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
@@ -2319,6 +2320,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             int col = idx % 13, row = idx / 13;
             SDL_Rect tRect = {river.x + 16 + col * 55, river.y + 36 + row * 64, 50, 56};
             drawMahjongTile(ren, fontSmall, fontSmall, discards.at(i), tRect, false);
+            }
         if (phase == 5) {
             SDL_Rect dBox = {430, 220, 420, 195};
             SDL_SetRenderDrawColor(ren, 110, 22, 26, 248); SDL_RenderFillRect(ren, &dBox);
