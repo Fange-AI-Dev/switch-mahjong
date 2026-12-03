@@ -1357,10 +1357,11 @@ int main(int argc, char* argv[]) {
             phase = 5;
             diceAnimStart = SDL_GetTicks();
             statusMsg = "正在掷骰子定庄开门...";
+        } else {
+            phase = 5;
+            diceAnimStart = SDL_GetTicks();
+            statusMsg = "正在掷骰子定庄开门...";
         }
-            if (canWinShape(playerHand, allow7, true)) statusMsg += " | ★天胡！点击胡牌！";
-        }
-    };
     std::function<bool(const Tile&, int)> checkPlayerReactions;
     auto tryAIReactions = [&](const Tile& t, int fromSeat) -> bool {
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
@@ -1805,13 +1806,28 @@ int main(int argc, char* argv[]) {
         else if (dealerSeat == 3) drawDealerBadge(30, 515);
 
         if (phase == 5) {
-            SDL_Rect dBox = {430, 220, 420, 195};
-            SDL_SetRenderDrawColor(ren, 110, 22, 26, 248); SDL_RenderFillRect(ren, &dBox);
-            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &dBox);
-            drawText(ren, fontBig, diceNeedPickDealer ? "开局掷骰定庄中..." : "庄家掷骰开门中...", dBox.x + 115, dBox.y + 18, cGold);
-            drawSingleDie(ren, dBox.x + 115, dBox.y + 68, 76, dice1);
-            drawSingleDie(ren, dBox.x + 230, dBox.y + 68, 76, dice2);
-            drawText(ren, fontSmall, "点数合计: " + std::to_string(dice1 + dice2) + " 点", dBox.x + 145, dBox.y + 160, cWhite);
+            Uint32 el = SDL_GetTicks() - diceAnimStart;
+            if (el < 1100) {
+                if ((el / 70) % 2 == 0) {
+                    dice1 = 1 + (std::rand() % 6);
+                    dice2 = 1 + (std::rand() % 6);
+                }
+            } else {
+                if (diceNeedPickDealer) {
+                    dealerSeat = (dice1 + dice2) % 4;
+                    diceNeedPickDealer = false;
+                }
+                if (gameMode == 2 || gameMode == 4) {
+                    phase = 4;
+                } else if (dealerSeat == 3) {
+                    playerDrawAndEnterTurn(false);
+                    statusMsg = "【你坐庄】掷出 " + std::to_string(dice1 + dice2) + " 点，请出牌！";
+                } else {
+                    ais.at(dealerSeat).hand.push_back(wall.back()); wall.pop_back();
+                    turn = dealerSeat; phase = 1; aiTimer = SDL_GetTicks();
+                    statusMsg = "掷出 " + std::to_string(dice1 + dice2) + " 点，由【" + ais.at(dealerSeat).name + "】坐庄先出牌...";
+                }
+            }
         }
         if (phase == 4) {
             if (touchTapped) {
@@ -2303,18 +2319,15 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             int col = idx % 13, row = idx / 13;
             SDL_Rect tRect = {river.x + 16 + col * 55, river.y + 36 + row * 64, 50, 56};
             drawMahjongTile(ren, fontSmall, fontSmall, discards.at(i), tRect, false);
-        }
         if (phase == 5) {
-            Uint32 el = SDL_GetTicks() - diceAnimStart;
-            if (el < 1100) {
-                if ((el / 70) % 2 == 0) {
-                    dice1 = 1 + (std::rand() % 6);
-                    dice2 = 1 + (std::rand() % 6);
-                }
-            } else {
-                if (diceNeedPickDealer) {
-                    dealerSeat = (dice1 + dice2) % 4;
-                    diceNeedPickDealer = false;
+            SDL_Rect dBox = {430, 220, 420, 195};
+            SDL_SetRenderDrawColor(ren, 110, 22, 26, 248); SDL_RenderFillRect(ren, &dBox);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &dBox);
+            drawText(ren, fontBig, diceNeedPickDealer ? "开局掷骰定庄中..." : "庄家掷骰开门中...", dBox.x + 115, dBox.y + 18, cGold);
+            drawSingleDie(ren, dBox.x + 115, dBox.y + 68, 76, dice1);
+            drawSingleDie(ren, dBox.x + 230, dBox.y + 68, 76, dice2);
+            drawText(ren, fontSmall, "点数合计: " + std::to_string(dice1 + dice2) + " 点", dBox.x + 145, dBox.y + 160, cWhite);
+        }
 
         if (phase == 4) {
             SDL_Rect dqBox = {290, 210, 700, 220};
@@ -2457,7 +2470,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         }
 
         if (gWinFlashTimer > 0 && SDL_GetTicks() - gWinFlashTimer < 900) {
-            Uint8 alpha = (Uint8)(140 * (350 - (SDL_GetTicks() - gWinFlashTimer)) / 350);
+            Uint8 alpha = (Uint8)(140 * (900 - (SDL_GetTicks() - gWinFlashTimer)) / 900);
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 253, 224, 71, alpha);
             SDL_Rect flashRect = {0, 0, 1280, 720};
