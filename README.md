@@ -8,11 +8,15 @@
 
 ## 📸 实机画面预览
 
-> *(提示：将下面两行图片链接替换为你刚才在 GitHub 上传生成的图片链接即可)*
+## 📸 实机画面预览
 
 | Switch 掌机原生触屏出牌实测 | Switch 主界面安装与双端同框 |
 | :---: | :---: |
-| ![Switch触屏实拍](替换为你的第一张图片链接) | ![Switch主界面实拍](替换为你的第二张图片链接) |
+| <img src="https://github.com/user-attachments/assets/1deb1213-e734-4dc1-8f17-79a9128e5093" width="420" /> | <img src="https://github.com/user-attachments/assets/80c10674-a2b3-4a9d-8a04-7d65ec0e7b2e" width="420" /> |
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/41f21aad-a777-41cc-b24f-379cbeaece2b" width="850" />
+</p>
 
 ---
 
