@@ -783,6 +783,31 @@ void drawTileBack3D(SDL_Renderer* ren, SDL_Rect r, int side) {
         SDL_RenderDrawRect(ren, &r);
     }
 }
+void drawSingleDie(SDL_Renderer* ren, int x, int y, int size, int val) {
+    SDL_Rect sh = {x + 4, y + 5, size, size};
+    SDL_SetRenderDrawColor(ren, 15, 23, 42, 180);
+    SDL_RenderFillRect(ren, &sh);
+
+    SDL_Rect box = {x, y, size, size};
+    SDL_SetRenderDrawColor(ren, 252, 250, 245, 255);
+    SDL_RenderFillRect(ren, &box);
+    SDL_SetRenderDrawColor(ren, 217, 119, 6, 255);
+    SDL_RenderDrawRect(ren, &box);
+
+    SDL_Color cRed = {220, 38, 38, 255};
+    SDL_Color cBlk = {30, 41, 59, 255};
+    SDL_Color dotCol = (val == 1 || val == 4) ? cRed : cBlk;
+    int r = (val == 1) ? size / 5 : size / 8;
+
+    int cx = x + size / 2, cy = y + size / 2;
+    int l = x + size * 28 / 100, ri = x + size * 72 / 100;
+    int t = y + size * 28 / 100, b = y + size * 72 / 100;
+
+    if (val == 1 || val == 3 || val == 5) drawCircle(ren, cx, cy, r, dotCol);
+    if (val >= 2) { drawCircle(ren, l, t, r, dotCol); drawCircle(ren, ri, b, r, dotCol); }
+    if (val >= 4) { drawCircle(ren, ri, t, r, dotCol); drawCircle(ren, l, b, r, dotCol); }
+    if (val == 6) { drawCircle(ren, l, cy, r, dotCol); drawCircle(ren, ri, cy, r, dotCol); }
+}
 int main(int argc, char* argv[]) {
     FILE* fLog = fopen(getSavePath("mahjong_log.txt").c_str(), "w");
     auto logStep = [&](const char* msg) {
@@ -1097,6 +1122,11 @@ int main(int argc, char* argv[]) {
     std::vector<int> voidSuit = {-1, -1, -1, -1};
     std::vector<bool> hasWonSeat = {false, false, false, false};
     int dingQueCursor = 0;
+        int dealerSeat = 3;          // 当前庄家座位: 0=下家, 1=对家, 2=上家, 3=你
+    bool playerXueliuAuto = false; // 血流成河首胡后开启全自动摸切连胡
+    int dice1 = 1, dice2 = 6;
+    Uint32 diceAnimStart = 0;
+    bool diceNeedPickDealer = false;
 
     bool optHu = false, optGang = false, optPeng = false;
     std::vector<std::pair<int, int>> optChis;
@@ -1158,7 +1188,12 @@ int main(int argc, char* argv[]) {
             lastWinResult = res;
             for (int i = 0; i < 3; ++i) ais.at(i).score += res.scoreDeltas.at(i);
             playerScore += res.scoreDeltas.at(3);
-            streakCount = (res.winnerSeat == 3) ? (streakCount + 1) : 0;
+                        if (res.winnerSeat == dealerSeat) {
+                streakCount++;
+            } else {
+                streakCount = 0;
+                dealerSeat = (dealerSeat + 1) % 4;
+            }
             if (res.scoreDeltas.at(3) > 0) totalWins++;
             else if (res.scoreDeltas.at(3) < 0) totalLosses++;
 
@@ -1195,6 +1230,7 @@ int main(int argc, char* argv[]) {
         else ais.at(w).score += totalWin;
 
         if (gameMode == 2) hasWonSeat.at(w) = true;
+        if (gameMode == 4 && w == 3) playerXueliuAuto = true;
         xuezhanLogs.push_back(res.title + " (+" + std::to_string(totalWin) + ") [" + res.details + "]");
 
         if ((gameMode == 2 && activeUnwonCount() <= 1) || wall.empty()) {
@@ -1273,6 +1309,7 @@ int main(int argc, char* argv[]) {
         int startChips = 50000;
         int initTiles = (gameMode == 0) ? 16 : 13;
         if (resetAll || matchOverByBankrupt) {
+            dealerSeat = 3; diceNeedPickDealer = true;
             playerScore = startChips; roundNum = 1; streakCount = 0;
             totalWins = 0; totalLosses = 0;
             matchOverByBankrupt = false;
@@ -1287,7 +1324,7 @@ int main(int argc, char* argv[]) {
         }
         playerHand.clear(); playerMelds.clear(); discards.clear(); xuezhanLogs.clear();
         hasWinPanel = false; justDidGang = false;
-        playerRiichiDeclared = false; playerIppatsu = false;
+        playerRiichiDeclared = false; playerIppatsu = false;playerXueliuAuto = false;
         voidSuit = {-1, -1, -1, -1};
         hasWonSeat = {false, false, false, false};
 
@@ -1299,7 +1336,6 @@ int main(int argc, char* argv[]) {
             playerHand.push_back(wall.back()); wall.pop_back();
             for (int i = 0; i < 3; ++i) { ais.at(i).hand.push_back(wall.back()); wall.pop_back(); }
         }
-        playerHand.push_back(wall.back()); wall.pop_back();
         std::sort(playerHand.begin(), playerHand.end());
         cursor = std::max(0, (int)playerHand.size() - 1); turn = 3;
 
@@ -1318,16 +1354,10 @@ int main(int argc, char* argv[]) {
             dingQueCursor = 0;
             if (pSc.at(1) < pSc.at(dingQueCursor)) dingQueCursor = 1;
             if (pSc.at(2) < pSc.at(dingQueCursor)) dingQueCursor = 2;
-            phase = 4;
-            statusMsg = std::string(gameMode == 4 ? "(四川血流成河)" : "(四川血战到底)") + " 请先选择本局定缺花色！";
-        } else {
-            phase = 0;
-            if (gameMode == 0) statusMsg = "(台湾16张麻将) 点击选牌，再点打出";
-            else if (gameMode == 1) statusMsg = "(日本立直麻将) 点击选牌，再点打出";
-            else if (gameMode == 3) statusMsg = "(广东推倒胡・带买马) 点击选牌，再点打出";
-            else statusMsg = "(经典大众麻将・全国通用) 点击选牌，再点打出";
-
-            bool allow7 = (gameMode == 1 || gameMode == 3 || gameMode == 5);
+            phase = 5;
+            diceAnimStart = SDL_GetTicks();
+            statusMsg = "正在掷骰子定庄开门...";
+        }
             if (canWinShape(playerHand, allow7, true)) statusMsg += " | ★天胡！点击胡牌！";
         }
     };
@@ -1450,9 +1480,20 @@ int main(int argc, char* argv[]) {
         bool noVoidLeft = !hasVoidTiles(playerHand, voidSuit.at(3));
         auto testWin = playerHand;
         testWin.push_back(t);
-        if (noVoidLeft && canWinShape(testWin, allow7, true)) {
-            if (gameMode != 1 || checkHasValidRiichiYaku(testWin, playerMelds, false, playerRiichiDeclared)) optHu = true;
+                if (noVoidLeft && canWinShape(testWin, allow7, true)) {
+            if (gameMode != 1 || checkHasValidRiichiYaku(testWin, playerMelds, false, playerRiichiDeclared)) {
+                if (gameMode == 4 && playerXueliuAuto) {
+                    playerHand.push_back(t);
+                    std::sort(playerHand.begin(), playerHand.end());
+                    playVoice(gSfxHu, nullptr, true);
+                    handleSeatWin(evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, false, false,
+                                                  false, false, actualDora, fromSeat, streakCount, wall), false, fromSeat);
+                    return true;
+                }
+                optHu = true;
+            }
         }
+        if (gameMode == 4 && playerXueliuAuto) return false; // 血流已胡牌后不再提示吃碰杠
         if (!playerRiichiDeclared && !((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3))) {
             int same = countTile(playerHand, t);
             if (same >= 3) optGang = true;
@@ -1751,7 +1792,27 @@ int main(int argc, char* argv[]) {
         }
         if (kDown & HidNpadButton_Minus) { hasPausedGame = true; inMenu = true; playSfx(gSfxPlay); continue; }
         if ((kDown & HidNpadButton_R) || (phase == 3 && touchTapped && touchY > 120)) startNewGame((kHeld & HidNpadButton_L) != 0);
+        // 四家红金【庄】字徽章显示
+        auto drawDealerBadge = [&](int bx, int by) {
+            SDL_Rect db = {bx, by, 54, 24};
+            SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &db);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &db);
+            drawText(ren, fontSmall, streakCount > 0 ? ("连" + std::to_string(streakCount) + "庄") : "庄家", bx + 6, by + 1, cGold);
+        };
+        if (dealerSeat == 1) drawDealerBadge(375, 42);
+        else if (dealerSeat == 2) drawDealerBadge(152, 156);
+        else if (dealerSeat == 0) drawDealerBadge(1074, 156);
+        else if (dealerSeat == 3) drawDealerBadge(30, 515);
 
+        if (phase == 5) {
+            SDL_Rect dBox = {430, 220, 420, 195};
+            SDL_SetRenderDrawColor(ren, 110, 22, 26, 248); SDL_RenderFillRect(ren, &dBox);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &dBox);
+            drawText(ren, fontBig, diceNeedPickDealer ? "开局掷骰定庄中..." : "庄家掷骰开门中...", dBox.x + 115, dBox.y + 18, cGold);
+            drawSingleDie(ren, dBox.x + 115, dBox.y + 68, 76, dice1);
+            drawSingleDie(ren, dBox.x + 230, dBox.y + 68, 76, dice2);
+            drawText(ren, fontSmall, "点数合计: " + std::to_string(dice1 + dice2) + " 点", dBox.x + 145, dBox.y + 160, cWhite);
+        }
         if (phase == 4) {
             if (touchTapped) {
                 for (int s = 0; s < 3; ++s) {
@@ -1767,7 +1828,12 @@ int main(int argc, char* argv[]) {
             if (kDown & HidNpadButton_A) {
                 voidSuit.at(3) = dingQueCursor;
                 playSfx(gSfxPlay);
-                phase = 0;
+                if (dealerSeat == 3) playerDrawAndEnterTurn(false);
+else {
+    ais.at(dealerSeat).hand.push_back(wall.back()); wall.pop_back();
+    turn = dealerSeat; phase = 1; aiTimer = SDL_GetTicks();
+    statusMsg = "定缺完成！由庄家【" + ais.at(dealerSeat).name + "】先出牌...";
+}
                 bool noVoidLeft = !hasVoidTiles(playerHand, voidSuit.at(3));
                 if (!noVoidLeft) {
                     statusMsg = "(已定缺" + suitNameCN(voidSuit.at(3)) + ") 请优先打出【" + suitNameCN(voidSuit.at(3)) + "】字牌！";
@@ -1791,6 +1857,22 @@ int main(int argc, char* argv[]) {
                     touchTapped = false;
                 }
             }
+                        if (phase == 0 && gameMode == 4 && playerXueliuAuto && !playerHand.empty()) {
+            static Uint32 autoPlayTick = 0;
+            if (autoPlayTick == 0) autoPlayTick = SDL_GetTicks();
+            if (SDL_GetTicks() - autoPlayTick >= 600) {
+                autoPlayTick = 0;
+                bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
+                if (noVoid && canWinShape(playerHand, true, true)) {
+                    playVoice(gSfxHu, nullptr, true);
+                    handleSeatWin(evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, true, justDidGang,
+                                                  false, false, actualDora, -1, streakCount, wall), true, -1);
+                } else {
+                    cursor = (int)playerHand.size() - 1;
+                    kDown |= HidNpadButton_A;
+                }
+            }
+        }
             if (touchTapped && touchY >= 495 && touchY <= 690) {
                                 int calcX = 30;
                 for (const auto& m : playerMelds) calcX += (int)m.tiles.size() * 53 + 12;
@@ -2222,6 +2304,17 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             SDL_Rect tRect = {river.x + 16 + col * 55, river.y + 36 + row * 64, 50, 56};
             drawMahjongTile(ren, fontSmall, fontSmall, discards.at(i), tRect, false);
         }
+        if (phase == 5) {
+            Uint32 el = SDL_GetTicks() - diceAnimStart;
+            if (el < 1100) {
+                if ((el / 70) % 2 == 0) {
+                    dice1 = 1 + (std::rand() % 6);
+                    dice2 = 1 + (std::rand() % 6);
+                }
+            } else {
+                if (diceNeedPickDealer) {
+                    dealerSeat = (dice1 + dice2) % 4;
+                    diceNeedPickDealer = false;
 
         if (phase == 4) {
             SDL_Rect dqBox = {290, 210, 700, 220};
