@@ -8,8 +8,6 @@
 
 ## 📸 实机画面预览
 
-## 📸 实机画面预览
-
 | Switch 掌机原生触屏出牌实测 | Switch 主界面安装与双端同框 |
 | :---: | :---: |
 | <img src="https://github.com/user-attachments/assets/1deb1213-e734-4dc1-8f17-79a9128e5093" width="420" /> | <img src="https://github.com/user-attachments/assets/80c10674-a2b3-4a9d-8a04-7d65ec0e7b2e" width="420" /> |
