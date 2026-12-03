@@ -1122,6 +1122,7 @@ int main(int argc, char* argv[]) {
     std::vector<int> voidSuit = {-1, -1, -1, -1};
     std::vector<bool> hasWonSeat = {false, false, false, false};
     int dingQueCursor = 0;
+        int chiCursor = 0;
         int dealerSeat = 3;          // 当前庄家座位: 0=下家, 1=对家, 2=上家, 3=你
     bool playerXueliuAuto = false; // 血流成河首胡后开启全自动摸切连胡
     int dice1 = 1, dice2 = 6;
@@ -2088,16 +2089,19 @@ else {
                 }
             }
         } else if (phase == 2) {
-            if (touchTapped && touchY >= 460 && touchY <= 510) {
-                if (touchX >= 420 && touchX <= 615) {
-                    if (optHu) kDown |= HidNpadButton_Y;
-                    else if (optGang) kDown |= HidNpadButton_L;
-                    else if (optPeng) kDown |= HidNpadButton_X;
-                    else if (!optChis.empty()) kDown |= HidNpadButton_A;
-                    touchTapped = false;
-                } else if (touchX >= 645 && touchX <= 810) {
-                    kDown |= HidNpadButton_B;
-                    touchTapped = false;
+            if (optChis.size() > 1) {
+                if (btnLeft) { chiCursor = (chiCursor - 1 + (int)optChis.size()) % (int)optChis.size(); playSfx(gSfxPlay); }
+                if (btnRight) { chiCursor = (chiCursor + 1) % (int)optChis.size(); playSfx(gSfxPlay); }
+                if (touchTapped && touchY >= 405 && touchY <= 452) {
+                    for (int ci = 0; ci < (int)optChis.size(); ++ci) {
+                        int bx = 380 + ci * 175;
+                        if (touchX >= bx && touchX <= bx + 160) {
+                            chiCursor = ci;
+                            kDown |= HidNpadButton_A;
+                            touchTapped = false;
+                            break;
+                        }
+                    }
                 }
             }
             if ((kDown & HidNpadButton_Y) && optHu) {
@@ -2546,6 +2550,19 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             SDL_SetRenderDrawColor(ren, 55, 65, 81, 255); SDL_RenderFillRect(ren, &btnCancel);
             SDL_SetRenderDrawColor(ren, 209, 213, 219, 255); SDL_RenderDrawRect(ren, &btnCancel);
             drawText(ren, fontBig, "取消 / 过", btnCancel.x + 32, btnCancel.y + 8, cWhite);
+        }
+        if (phase == 2 && optChis.size() > 1) {
+            for (int ci = 0; ci < (int)optChis.size(); ++ci) {
+                SDL_Rect cBtn = {380 + ci * 175, 405, 160, 44};
+                bool cSel = (chiCursor == ci);
+                SDL_SetRenderDrawColor(ren, cSel ? 254 : 30, cSel ? 240 : 64, cSel ? 138 : 175, 255);
+                SDL_RenderFillRect(ren, &cBtn);
+                SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
+                SDL_RenderDrawRect(ren, &cBtn);
+                std::string cLbl = "用 " + makeTileLabel(lastDiscard.suit, optChis[ci].first) +
+                                   "+" + makeTileLabel(lastDiscard.suit, optChis[ci].second);
+                drawText(ren, fontSmall, cLbl, cBtn.x + 18, cBtn.y + 11, cSel ? cDark : cWhite);
+            }
         }
 #endif
         SDL_RenderPresent(ren);
