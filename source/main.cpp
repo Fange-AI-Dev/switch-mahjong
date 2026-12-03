@@ -1794,17 +1794,6 @@ int main(int argc, char* argv[]) {
         }
         if (kDown & HidNpadButton_Minus) { hasPausedGame = true; inMenu = true; playSfx(gSfxPlay); continue; }
         if ((kDown & HidNpadButton_R) || (phase == 3 && touchTapped && touchY > 120)) startNewGame((kHeld & HidNpadButton_L) != 0);
-        // 四家红金【庄】字徽章显示
-        auto drawDealerBadge = [&](int bx, int by) {
-            SDL_Rect db = {bx, by, 54, 24};
-            SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &db);
-            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &db);
-            drawText(ren, fontSmall, streakCount > 0 ? ("连" + std::to_string(streakCount) + "庄") : "庄家", bx + 6, by + 1, cGold);
-        };
-        if (dealerSeat == 1) drawDealerBadge(375, 42);
-        else if (dealerSeat == 2) drawDealerBadge(152, 156);
-        else if (dealerSeat == 0) drawDealerBadge(1074, 156);
-        else if (dealerSeat == 3) drawDealerBadge(30, 515);
 
         if (phase == 5) {
             Uint32 el = SDL_GetTicks() - diceAnimStart;
@@ -2321,6 +2310,18 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             SDL_Rect tRect = {river.x + 16 + col * 55, river.y + 36 + row * 64, 50, 56};
             drawMahjongTile(ren, fontSmall, fontSmall, discards.at(i), tRect, false);
             }
+        // 四家红金【庄】字徽章显示
+        auto drawDealerBadge = [&](int bx, int by) {
+            SDL_Rect db = {bx, by, 54, 24};
+            SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &db);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &db);
+            drawText(ren, fontSmall, streakCount > 0 ? ("连" + std::to_string(streakCount) + "庄") : "庄家", bx + 6, by + 1, cGold);
+        };
+        if (dealerSeat == 1) drawDealerBadge(375, 42);
+        else if (dealerSeat == 2) drawDealerBadge(152, 156);
+        else if (dealerSeat == 0) drawDealerBadge(1074, 156);
+        else if (dealerSeat == 3) drawDealerBadge(30, 515);
+
         if (phase == 5) {
             SDL_Rect dBox = {430, 220, 420, 195};
             SDL_SetRenderDrawColor(ren, 110, 22, 26, 248); SDL_RenderFillRect(ren, &dBox);
