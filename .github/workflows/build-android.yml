@@ -77,11 +77,11 @@ jobs:
           sed -i 's|// "SDL2_image"|"SDL2_image"|g; s|// "SDL2_mixer"|"SDL2_mixer"|g; s|// "SDL2_ttf"|"SDL2_ttf"|g' android_build/app/src/main/java/org/libsdl/app/SDLActivity.java
           sed -i 's/Game/今晚别想胡/g' android_build/app/src/main/res/values/strings.xml
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
-      - name: Build APK with Gradle
-        run: |
-          cd android_build && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/TonightNoWin.apk
+
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: android-mahjong-apk
-          path: android_build/app/build/outputs/apk/debug/app-debug.apk
+          name: TonightNoWin-Android
+          path: app/build/outputs/apk/debug/TonightNoWin.apk
