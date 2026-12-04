@@ -1122,6 +1122,7 @@ int main(int argc, char* argv[]) {
     std::vector<int> voidSuit = {-1, -1, -1, -1};
     std::vector<bool> hasWonSeat = {false, false, false, false};
     int dingQueCursor = 0;
+    std::vector<int> roundStartScores = {50000, 50000, 50000, 50000};
         int chiCursor = 0;
         int dealerSeat = 3;          // 当前庄家座位: 0=下家, 1=对家, 2=上家, 3=你
     bool playerXueliuAuto = false; // 血流成河首胡后开启全自动摸切连胡
@@ -1275,9 +1276,11 @@ int main(int argc, char* argv[]) {
     auto playerDrawAndEnterTurn = [&](bool fromGang) {
         if (wall.empty()) {
             phase = 3;
-            hasWinPanel = ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty());
-            if (hasWinPanel) {
+            hasWinPanel = true;
+            if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                 lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
+            } else {
+                lastWinResult = {3, "本局流局结算", "牌墙已全部摸完，无人胡牌", {0, 0, 0, 0}, {}, 0};
             }
             statusMsg = "流局！牌堆已摸完，按(R)继续下一局";
             return;
@@ -1318,6 +1321,7 @@ int main(int argc, char* argv[]) {
         } else {
             roundNum++;
         }
+        roundStartScores = {ais.at(0).score, ais.at(1).score, ais.at(2).score, playerScore};
         wall = buildWall(gameMode == 2 || gameMode == 4);
         if (gameMode == 1) {
             doraIndicator = wall.back(); wall.pop_back();
@@ -1798,16 +1802,19 @@ int main(int argc, char* argv[]) {
 
         if (phase == 5) {
             Uint32 el = SDL_GetTicks() - diceAnimStart;
-            if (el < 1100) {
+            if (el < 1000) {
                 if ((el / 70) % 2 == 0) {
                     dice1 = 1 + (std::rand() % 6);
                     dice2 = 1 + (std::rand() % 6);
                 }
-            } else {
+            } else if (el < 2000) {
                 if (diceNeedPickDealer) {
                     dealerSeat = (dice1 + dice2) % 4;
                     diceNeedPickDealer = false;
                 }
+                std::string dName = (dealerSeat == 3) ? "你" : ais.at(dealerSeat).name;
+                statusMsg = "掷出 " + std::to_string(dice1 + dice2) + " 点！本局由【" + dName + "】坐庄";
+            } else {
                 if (gameMode == 2 || gameMode == 4) {
                     phase = 4;
                 } else if (dealerSeat == 3) {
@@ -2377,21 +2384,27 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
 
             drawText(ren, fontBig, lastWinResult.title, panel.x + 30, panel.y + 18, cGold);
 
+            std::vector<int> netDeltas = {
+                ais.at(0).score - roundStartScores.at(0),
+                ais.at(1).score - roundStartScores.at(1),
+                ais.at(2).score - roundStartScores.at(2),
+                playerScore - roundStartScores.at(3)
+            };
+            auto fmtDelta = [](int d) -> std::string { return (d >= 0 ? "+" : "") + std::to_string(d); };
+            std::string netLine = "本局总盈亏：你 " + fmtDelta(netDeltas.at(3)) +
+                                  " | 下家 " + fmtDelta(netDeltas.at(0)) +
+                                  " | 对家 " + fmtDelta(netDeltas.at(1)) +
+                                  " | 上家 " + fmtDelta(netDeltas.at(2));
+
             if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
-                int showCnt = std::min((int)xuezhanLogs.size(), 5);
+                int showCnt = std::min((int)xuezhanLogs.size(), 4);
                 for (int idx = 0; idx < showCnt; ++idx) {
-                    drawText(ren, fontSmall, "• " + xuezhanLogs.at(idx), panel.x + 30, panel.y + 62 + idx * 30, idx % 2 == 0 ? cWhite : cCyan);
+                    drawText(ren, fontSmall, "• " + xuezhanLogs.at(idx), panel.x + 30, panel.y + 58 + idx * 27, idx % 2 == 0 ? cWhite : cCyan);
                 }
+                drawText(ren, fontSmall, netLine, panel.x + 30, panel.y + 58 + showCnt * 27 + 6, cGold);
             } else {
                 drawText(ren, fontSmall, "番型明细：" + lastWinResult.details, panel.x + 30, panel.y + 62, cWhite);
-                std::string deltaLine = "本局变动：你 " + (lastWinResult.scoreDeltas.at(3) >= 0 ? std::string("+") : std::string("")) + std::to_string(lastWinResult.scoreDeltas.at(3));
-                for (int i = 0; i < 3; ++i) {
-                    if (lastWinResult.scoreDeltas.at(i) != 0) {
-                        std::string sgn = lastWinResult.scoreDeltas.at(i) >= 0 ? "+" : "";
-                        deltaLine += " | " + ais.at(i).name + " " + sgn + std::to_string(lastWinResult.scoreDeltas.at(i));
-                    }
-                }
-                drawText(ren, fontSmall, deltaLine, panel.x + 30, panel.y + 104, cCyan);
+                drawText(ren, fontSmall, netLine, panel.x + 30, panel.y + 104, cGold);
             }
 
             if (!lastWinResult.horseTiles.empty()) {
