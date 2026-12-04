@@ -78,7 +78,7 @@ jobs:
           sed -i 's/Game/今晚别想胡/g' android_build/app/src/main/res/values/strings.xml
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
       - name: Rename APK
-        run: cp $(find . -name "app-debug.apk" | head -n 1) TonightNoWin.apk
+        run: cp $(find . -name "*.apk" | head -n 1) TonightNoWin.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
