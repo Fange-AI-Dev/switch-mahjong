@@ -1,5 +1,11 @@
 name: Build Android APK
-on: [push, workflow_dispatch]
+on:
+  push:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -62,7 +68,7 @@ jobs:
           cp -r sdl_src/SDL_ttf/* android_build/app/jni/SDL_ttf/
           cp source/main.cpp android_build/app/jni/src/
           cp -r romfs/* android_build/app/src/main/assets/
-                    SRC_ICON="icon.jpg"; [ ! -f "$SRC_ICON" ] && SRC_ICON="romfs/ai0.png"
+          SRC_ICON="icon.jpg"; [ ! -f "$SRC_ICON" ] && SRC_ICON="romfs/ai0.png"
           if [ -f "$SRC_ICON" ]; then
             for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
               dir="android_build/app/src/main/res/mipmap-${d%%:*}"
@@ -77,6 +83,10 @@ jobs:
           sed -i 's|// "SDL2_image"|"SDL2_image"|g; s|// "SDL2_mixer"|"SDL2_mixer"|g; s|// "SDL2_ttf"|"SDL2_ttf"|g' android_build/app/src/main/java/org/libsdl/app/SDLActivity.java
           sed -i 's/Game/今晚别想胡/g' android_build/app/src/main/res/values/strings.xml
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
+          VER="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.1.${{ github.run_number }}"; fi
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android_build/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"$VER\"/g" android_build/app/build.gradle
       - name: Build APK with Gradle
         working-directory: android_build
         run: |
@@ -88,4 +98,8 @@ jobs:
         with:
           name: TonightNoWin-Android
           path: TonightNoWin.apk
-
+      - name: Attach Android APK to Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: TonightNoWin.apk
