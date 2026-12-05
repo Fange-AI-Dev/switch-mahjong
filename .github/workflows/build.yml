@@ -1,5 +1,11 @@
 name: Build Switch NRO
-on: [push, workflow_dispatch]
+on:
+  push:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,6 +51,9 @@ jobs:
           EOF
       - name: Make NRO
         run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.1.${{ github.run_number }}"; fi
+          sed -i "s/^APP_VERSION.*/APP_VERSION := $VER/g" Makefile || true
           make
           cp switch-mahjong.nro TonightNoWin.nro
       - name: Upload NRO
@@ -54,3 +63,8 @@ jobs:
           path: |
             TonightNoWin.nro
             icon.jpg
+      - name: Attach NRO to Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: TonightNoWin.nro
