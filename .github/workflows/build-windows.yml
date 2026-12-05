@@ -1,5 +1,11 @@
 name: Build Windows PC
-on: [push, workflow_dispatch]
+on:
+  push:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build-win:
     runs-on: ubuntu-latest
@@ -74,3 +80,8 @@ jobs:
         with:
           name: windows-mahjong-pc
           path: TonightNoWin-Windows-PC.zip
+      - name: Attach Windows ZIP to Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: TonightNoWin-Windows-PC.zip
