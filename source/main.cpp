@@ -2112,7 +2112,6 @@ int main(int argc, char* argv[]) {
                         }
                     }
                 }
-            }
             if (touchTapped && touchY >= 460 && touchY <= 510) {
                 if (touchX >= 420 && touchX <= 615) {
                     if (optHu) kDown |= HidNpadButton_Y;
