@@ -2265,7 +2265,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                   else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
               }
           }
-
+}
         {
             SDL_Rect rightBox = {1068, 150, 198, 315};
             SDL_SetRenderDrawColor(ren, 12, 48, 30, 255);
