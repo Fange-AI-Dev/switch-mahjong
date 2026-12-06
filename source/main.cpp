@@ -1839,15 +1839,17 @@ int main(int argc, char* argv[]) {
             }
             if (btnLeft) { dingQueCursor = (dingQueCursor + 2) % 3; playSfx(gSfxPlay); }
             if (btnRight) { dingQueCursor = (dingQueCursor + 1) % 3; playSfx(gSfxPlay); }
-            if (kDown & HidNpadButton_A) {
-                voidSuit.at(3) = dingQueCursor;
-                playSfx(gSfxPlay);
-                if (dealerSeat == 3) playerDrawAndEnterTurn(false);
-else {
-    ais.at(dealerSeat).hand.push_back(wall.back()); wall.pop_back();
-    turn = dealerSeat; phase = 1; aiTimer = SDL_GetTicks();
-    statusMsg = "定缺完成！由庄家【" + ais.at(dealerSeat).name + "】先出牌...";
-}
+         if (kDown & HidNpadButton_A) {
+             voidSuit.at(3) = dingQueCursor;
+             playSfx(gSfxPlay);
+             if (dealerSeat == 3) {
+                 playerDrawAndEnterTurn(false);
+             } else {
+                 ais.at(dealerSeat).hand.push_back(wall.back()); wall.pop_back();
+                 turn = dealerSeat; phase = 1; aiTimer = SDL_GetTicks();
+                 statusMsg = "定缺完成！由庄家【" + ais.at(dealerSeat).name + "】先出牌...";
+             }
+         }
                 bool noVoidLeft = !hasVoidTiles(playerHand, voidSuit.at(3));
                 if (!noVoidLeft) {
                     statusMsg = "(已定缺" + suitNameCN(voidSuit.at(3)) + ") 请优先打出【" + suitNameCN(voidSuit.at(3)) + "】字牌！";
@@ -2154,7 +2156,7 @@ else {
                 statusMsg = "碰牌成功！请选择一张牌打出";
             } else if ((kDown & HidNpadButton_A) && !optChis.empty()) {
                 discards.pop_back();
-                auto pairV = optChis.at(0);
+auto pairV = optChis.at(std::min(chiCursor, (int)optChis.size() - 1));
                 removeOneTile(playerHand, lastDiscard.suit, pairV.first);
                 removeOneTile(playerHand, lastDiscard.suit, pairV.second);
                 std::vector<Tile> meldTiles = {
@@ -2299,6 +2301,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                   else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
               }
           }
+        } // <--- 补上这一个闭合 rightBox 独立作用域的 } ！
         SDL_Rect river = {268, 168, 744, 298};
         SDL_SetRenderDrawColor(ren, 14, 58, 36, 255);
         SDL_RenderFillRect(ren, &river);
