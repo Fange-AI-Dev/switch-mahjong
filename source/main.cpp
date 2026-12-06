@@ -1850,14 +1850,6 @@ int main(int argc, char* argv[]) {
                  statusMsg = "定缺完成！由庄家【" + ais.at(dealerSeat).name + "】先出牌...";
              }
          }
-                bool noVoidLeft = !hasVoidTiles(playerHand, voidSuit.at(3));
-                if (!noVoidLeft) {
-                    statusMsg = "(已定缺" + suitNameCN(voidSuit.at(3)) + ") 请优先打出【" + suitNameCN(voidSuit.at(3)) + "】字牌！";
-                } else {
-                    statusMsg = "(已定缺" + suitNameCN(voidSuit.at(3)) + ") 点击选牌，再点打出！";
-                    if (canWinShape(playerHand, true, true)) statusMsg += " | ★天胡！点击胡牌！";
-                }
-            }
         }
 
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
@@ -2112,6 +2104,7 @@ int main(int argc, char* argv[]) {
                         }
                     }
                 }
+            }
             if (touchTapped && touchY >= 460 && touchY <= 510) {
                 if (touchX >= 420 && touchX <= 615) {
                     if (optHu) kDown |= HidNpadButton_Y;
