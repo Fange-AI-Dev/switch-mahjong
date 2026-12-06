@@ -2111,6 +2111,18 @@ else {
                     }
                 }
             }
+            if (touchTapped && touchY >= 460 && touchY <= 510) {
+                if (touchX >= 420 && touchX <= 615) {
+                    if (optHu) kDown |= HidNpadButton_Y;
+                    else if (optGang) kDown |= HidNpadButton_L;
+                    else if (optPeng) kDown |= HidNpadButton_X;
+                    else if (!optChis.empty()) kDown |= HidNpadButton_A;
+                    touchTapped = false;
+                } else if (touchX >= 645 && touchX <= 810) {
+                    kDown |= HidNpadButton_B;
+                    touchTapped = false;
+                }
+            }
             if ((kDown & HidNpadButton_Y) && optHu) {
                 playerHand.push_back(lastDiscard);
                 std::sort(playerHand.begin(), playerHand.end());
@@ -2242,16 +2254,17 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             int startY = 315 - (cnt * (th + 2)) / 2;
             for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {220, startY + k * (th + 2), tw, th}, 1);
 
-            int mx = 14, my = 472;
-            for (const auto& m : ais.at(2).melds) {
-                for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    SDL_Rect mr = {mx + (int)k * 27, my, 26, 42};
-                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 0);
-                    else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
-                }
-                my += 45;
-            }
-        }
+          int mx = 14, my = 42;
+          for (size_t idx = 0; idx < ais.at(2).melds.size(); ++idx) {
+              const auto& m = ais.at(2).melds.at(idx);
+              int ox = mx + (idx % 2) * 106;
+              int oy = my + (idx / 2) * 44;
+              for (size_t k = 0; k < m.tiles.size(); ++k) {
+                  SDL_Rect mr = {ox + (int)k * 25, oy, 24, 38};
+                  if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 0);
+                  else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
+              }
+          }
 
         {
             SDL_Rect rightBox = {1068, 150, 198, 315};
@@ -2275,16 +2288,17 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             int startY = 315 - (cnt * (th + 2)) / 2;
             for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {1026, startY + k * (th + 2), tw, th}, 2);
 
-            int mx = 1068, my = 472;
-            for (const auto& m : ais.at(0).melds) {
-                for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    SDL_Rect mr = {mx + (int)k * 27, my, 26, 42};
-                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 0);
-                    else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
-                }
-                my += 45;
-            }
-        }
+          int mx = 1068, my = 42;
+          for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
+              const auto& m = ais.at(0).melds.at(idx);
+              int ox = mx + (idx % 2) * 102;
+              int oy = my + (idx / 2) * 44;
+              for (size_t k = 0; k < m.tiles.size(); ++k) {
+                  SDL_Rect mr = {ox + (int)k * 24, oy, 23, 38};
+                  if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 0);
+                  else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
+              }
+          }
         SDL_Rect river = {268, 168, 744, 298};
         SDL_SetRenderDrawColor(ren, 14, 58, 36, 255);
         SDL_RenderFillRect(ren, &river);
