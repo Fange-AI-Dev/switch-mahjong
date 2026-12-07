@@ -581,7 +581,7 @@ bool checkHasValidRiichiYaku(const std::vector<Tile>& hand, const std::vector<Me
     return false;
 }
 
-std::vector<Tile> getTenpaiTiles(const std::vector<Tile>& hand, bool isRiichiMode) {
+std::vector<Tile> getTenpaiTiles(const std::vector<Tile>& hand, bool isRiichiMode, bool isHongZhongMode = false) {
     std::vector<Tile> waits;
     if (hand.size() % 3 != 1) return waits;
     for (int s = 0; s < 4; ++s) {
@@ -590,7 +590,7 @@ std::vector<Tile> getTenpaiTiles(const std::vector<Tile>& hand, bool isRiichiMod
             Tile cand{s, v, makeTileLabel(s, v)};
             auto testHand = hand;
             testHand.push_back(cand);
-            if (canWinShape(testHand, isRiichiMode, true)) waits.push_back(cand);
+            if (isHongZhongMode ? canWinWithLaizi(testHand, 3, 5) : canWinShape(testHand, isRiichiMode, true)) waits.push_back(cand);
         }
     }
     return waits;
@@ -2643,7 +2643,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                 }
             }
         } else if (phase == 1 || phase == 2) {
-            auto waits = getTenpaiTiles(playerHand, allow7);
+            auto waits = getTenpaiTiles(playerHand, allow7, gameMode == 6);
             if (!waits.empty()) {
                 infoLine += "已听牌！胡：";
                 for (size_t i = 0; i < waits.size(); ++i) infoLine += waits.at(i).label + (i + 1 < waits.size() ? "、" : "");
