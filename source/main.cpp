@@ -1592,10 +1592,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 if (noVoidLeft && canWinShape(testWin, allow7, true)) {
             if (gameMode != 1 || checkHasValidRiichiYaku(testWin, playerMelds, false, playerRiichiDeclared)) {
                 if (gameMode == 4 && playerXueliuAuto) {
-                    playerHand.push_back(t);
-                    std::sort(playerHand.begin(), playerHand.end());
                     playVoice(gSfxHu, nullptr, true);
-                    handleSeatWin(evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, false, false,
+                    handleSeatWin(evaluateWinFull(3, "你", testWin, playerMelds, gameMode, false, false,
                                                   false, false, actualDora, fromSeat, streakCount, wall), false, fromSeat);
                     return true;
                 }
@@ -2553,7 +2551,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         }
 
         if (phase == 3 && hasWinPanel) {
-            int extraH = ((gameMode == 2 || gameMode == 4) && xuezhanLogs.size() > 1) ? std::min((int)xuezhanLogs.size(), 5) * 28 : 0;
+            int extraH = ((gameMode == 2 || gameMode == 4) && xuezhanLogs.size() > 1) ? std::min((int)xuezhanLogs.size(), 6) * 28 : 0;
             int panelH = (lastWinResult.horseTiles.empty() ? 240 : 300) + extraH;
             SDL_Rect panel = {210, 145, 860, panelH};
             SDL_SetRenderDrawColor(ren, lastWinResult.winnerSeat == 3 ? 120 : 40, 20, 20, 245);
@@ -2576,12 +2574,13 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                                   " | 上家 " + fmtDelta(netDeltas.at(2));
 
             if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
-                int showCnt = std::min((int)xuezhanLogs.size(), 4);
+                int startLog = std::max(0, (int)xuezhanLogs.size() - 6);
+                int showCnt = (int)xuezhanLogs.size() - startLog;
                 for (int idx = 0; idx < showCnt; ++idx) {
-                    drawText(ren, fontSmall, "• " + xuezhanLogs.at(idx), panel.x + 30, panel.y + 58 + idx * 27, idx % 2 == 0 ? cWhite : cCyan);
+                    drawText(ren, fontSmall, "• " + xuezhanLogs.at(startLog + idx), panel.x + 30, panel.y + 58 + idx * 25, idx % 2 == 0 ? cWhite : cCyan);
                 }
-                drawText(ren, fontSmall, netLine, panel.x + 30, panel.y + 58 + showCnt * 27 + 6, cGold);
-            } else {
+                drawText(ren, fontSmall, netLine, panel.x + 30, panel.y + 58 + showCnt * 25 + 6, cGold);
+            }else {
                 drawText(ren, fontSmall, "番型明细：" + lastWinResult.details, panel.x + 30, panel.y + 62, cWhite);
                 drawText(ren, fontSmall, netLine, panel.x + 30, panel.y + 104, cGold);
             }
