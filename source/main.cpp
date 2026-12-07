@@ -1404,7 +1404,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     break;
                 }
             }
-            if (noVoidLeft && canSeatWin(ai.hand, allow7)) statusMsg += " | ★可自摸胡牌！";
+            if (noVoidLeft && canSeatWin(playerHand, allow7)) statusMsg += " | ★可自摸胡牌！";
         }
     };
 
@@ -1566,7 +1566,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 ai.bubble = ai.chiLine;
                 if (!ai.chiVoice) ai.chiVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(nextSeat) + "_chi.wav").c_str());
                 playVoice(ai.chiVoice, gSfxChi ? gSfxChi : gSfxPlay, true);
-                int dropIdx = pickAIDiscard(ai.hand), gameMode == 6;
+                int dropIdx = pickAIDiscard(ai.hand, -1, gameMode == 6);
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
                 discards.push_back(out);
@@ -1894,8 +1894,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                  "・136 张全国通用标准规则，支持吃牌、碰牌、明暗杠与七对子",
                  "・无起胡番数限制，平胡、门清、箭刻、碰碰胡、清一色经典算番",
                  "・规则直观易上手，适合全家老少随时开一局休闲娱乐",
-                 "・初始筹码：50,000 分（负分破产结算）", {13, 148, 136, 255}}
-                 {"7. 红中赖子", "7. 红中赖子麻将", "百搭・买马",
+                 "・初始筹码：50,000 分（负分破产结算）", {13, 148, 136, 255}},
+                {"7. 红中赖子", "7. 红中赖子麻将", "百搭・买马",
                  "・112 张极速牌局：108 张万筒条 + 4 张【红中】万能百搭赖子",
                  "・红中可替代任意一张牌凑顺刻或七对子（不可打出，起手4红中天胡）",
                  "・仅限自摸胡牌，胡牌后自动翻开 4 张奖马牌（1/5/9及红中中马翻倍）",
@@ -2023,7 +2023,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             if (touchTapped && touchY >= 460 && touchY <= 510) {
                 if (touchX >= 420 && touchX <= 615) {
                     bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
-                    if (noVoid && canSeatWin(ai.hand, allow7)) kDown |= HidNpadButton_Y;
+                    if (noVoid && canSeatWin(playerHand, allow7)) kDown |= HidNpadButton_Y;
                     else kDown |= HidNpadButton_L;
                     touchTapped = false;
                 } else if (touchX >= 645 && touchX <= 810) {
@@ -2031,7 +2031,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     touchTapped = false;
                 }
             }
-                        if (phase == 0 && gameMode == 4 && playerXueliuAuto && !playerHand.empty()) {
+          if (phase == 0 && gameMode == 4 && playerXueliuAuto && !playerHand.empty()) {
             static Uint32 autoPlayTick = 0;
             if (autoPlayTick == 0) autoPlayTick = SDL_GetTicks();
             if (SDL_GetTicks() - autoPlayTick >= 600) {
@@ -2090,7 +2090,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 } else {
                     statusMsg = "无法立直(需门前清、点数>=1000且打出当前牌后听牌)";
                 }
-            } else if ((kDown & HidNpadButton_Y) && noVoidLeft && canSeatWin(ai.hand, allow7)) {
+            } else if ((kDown & HidNpadButton_Y) && noVoidLeft && canSeatWin(playerHand, allow7)) {
                 playVoice(gSfxHu, nullptr, true);
                 handleSeatWin(evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, true, justDidGang,
                                               playerRiichiDeclared, playerIppatsu, actualDora, -1, streakCount, wall), true, -1);
@@ -2202,7 +2202,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     }
 
                     bool aiNoVoid = !hasVoidTiles(ai.hand, voidSuit.at(turn));
-                    if (aiNoVoid && canWinShape(ai.hand, allow7, true)) {
+                    if (aiNoVoid && canSeatWin(ai.hand, allow7)){
                         ai.bubble = ai.huLine;
                         if (!ais.at(turn).huVoice) ais.at(turn).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_hu.wav").c_str());
                         playVoice(ai.huVoice, gSfxHu, true);
@@ -2477,11 +2477,11 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                          "] 下家[" + suitNameCN(voidSuit.at(0)) + "] 你[" + suitNameCN(voidSuit.at(3)) + "]";
         } else if (gameMode == 3) {
             riverTitle = "中央牌河 (广东推倒胡 | 1/5/9及东风中马翻倍)";
-        } else {
-            riverTitle = "中央牌河 (经典大众麻将 | 全国通用无起胡门槛)";
         } else if (gameMode == 6) {
             riverTitle = "中央牌河 (红中赖子麻将 | 红中万能百搭・限自摸・翻4马翻倍)";
         } else {
+            riverTitle = "中央牌河 (经典大众麻将 | 全国通用无起胡门槛)";
+        }
         drawText(ren, fontSmall, riverTitle, river.x + 16, river.y + 8, cWhite);
 
         if (gameMode == 2 || gameMode == 4) {
@@ -2723,7 +2723,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             else if (!optChis.empty()) actBtnLabel = "吃牌！";
         } else if (phase == 0 && !playerRiichiDeclared) {
             bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
-            if (noVoid && canSeatWin(ai.hand, allow7)) actBtnLabel = "自摸胡！";
+            if (noVoid && canSeatWin(playerHand, allow7)) actBtnLabel = "自摸胡！";
             else {
                 for (const auto& t : playerHand) {
                     if ((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3)) continue;
