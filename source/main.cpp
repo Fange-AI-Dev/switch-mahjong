@@ -1231,9 +1231,10 @@ int main(int argc, char* argv[]) {
             SDL_RenderDrawRect(ren, &exitRect);
 
             std::string exitTxt = confirmExitMode
-                ? "⚠ 确定要退出吗？再次点击/按(A)立即退出"
+                ? "⚠ 确认退出？再次点击或按(A)退出"
                 : "退出游戏 (保存配置并平稳退出)";
-            drawText(ren, fontBig, exitTxt, exitRect.x + (confirmExitMode ? 22 : 68), exitRect.y + 13, cWhite);
+            drawText(ren, fontBig, exitTxt, exitRect.x + (confirmExitMode ? 52 : 68), exitRect.y + 13, cWhite);
+
         }
 
         // 右侧栏：正版作者说明与 GitHub 二维码容错展示框
@@ -1766,6 +1767,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 touchY = ev.button.y;
             }
         }
+#endif
 
         if (touchTapped && touchY >= 0 && touchY <= 48) {
             if (inMenu && hasPausedGame && touchX >= 850 && touchX <= 965) { kDown |= HidNpadButton_B; touchTapped = false; }
@@ -1778,7 +1780,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             kDown |= HidNpadButton_ZR;
             touchTapped = false;
         }
-#endif
 
         if (!gBgmList.empty() && (!Mix_PlayingMusic() || (kDown & HidNpadButton_ZL))) playRandomBgm();
 
@@ -2780,7 +2781,6 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             }
         }
 
-#ifndef __SWITCH__
         SDL_Rect gBtnSet = {1055, 6, 98, 32}, gBtnHome = {1165, 6, 98, 32};
         SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &gBtnSet);
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnSet);
@@ -2839,7 +2839,6 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                 drawText(ren, fontSmall, cLbl, cBtn.x + 18, cBtn.y + 11, cSel ? cDark : cWhite);
             }
         }
-#endif
         SDL_RenderPresent(ren);
     }
 
