@@ -87,19 +87,28 @@ jobs:
           if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.1.${{ github.run_number }}"; fi
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android_build/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"$VER\"/g" android_build/app/build.gradle
-      - name: Build APK with Gradle
+      - name: Build & Sign APK with Fixed Keystore
         working-directory: android_build
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../TonightNoWin.apk
-      - name: Upload Android APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TonightNoWin-Android
-          path: TonightNoWin.apk
-      - name: Attach Android APK to Release
-        if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: TonightNoWin.apk
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ../tonightnowin.jks
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+            "$APKSIGNER" sign \
+              --ks ../tonightnowin.jks \
+              --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass "pass:$ANDROID_KEY_PASSWORD" \
+              --out ../TonightNoWin-signed.apk \
+              ../TonightNoWin.apk
+            mv ../TonightNoWin-signed.apk ../TonightNoWin.apk
+            rm -f ../tonightnowin.jks
+            echo "✅ 已使用永久固定证书完成正式签名！"
+          fi
