@@ -1084,6 +1084,7 @@ int main(int argc, char* argv[]) {
         IMG_LoadTexture(ren, getAssetPath("ai1_lose.png").c_str()),
         IMG_LoadTexture(ren, getAssetPath("ai2_lose.png").c_str())
     };
+    SDL_Texture* texQrGithub = IMG_LoadTexture(ren, getAssetPath("qrcode_github.png").c_str());
     renderSplash(75, "正在邀请三位雀神牌友入座...");
     const char* prewarmChars[] = {"1","2","3","4","5","6","7","8","9","0","万","筒","条","东","南","西","北","中","发","白","+","-"};
     for (const char* ch : prewarmChars) {
@@ -1098,6 +1099,7 @@ int main(int argc, char* argv[]) {
     int gameMode = 0;
     bool showSettings = false;
     int settingsCursor = 0;
+    bool confirmExitMode = false;
 
     std::vector<Tile> wall;
     std::vector<Tile> playerHand;
@@ -1159,7 +1161,8 @@ int main(int argc, char* argv[]) {
     const char* warmTexts[] = {
         "1. 台湾 16 张麻将", "2. 日本 13 张立直", "3. 四川血战到底",
         "4. 广东推倒胡", "5. 四川血流成河", "6. 经典大众麻将",
-        "继续牌局", "切换BGM", "音量设置", "返回大厅", "保存并返回", "宣言立直 (-1000点)"
+                "继续牌局", "切换BGM", "音量设置", "游戏设置", "返回大厅", "保存并返回",
+        "退出游戏", "再次点击确认退出", "宣言立直 (-1000点)"
     };
     for (const char* wt : warmTexts) {
         drawText(ren, fontBig, wt, -500, -500, {251, 191, 36, 255});
@@ -1169,45 +1172,106 @@ int main(int argc, char* argv[]) {
     }
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 185);
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 195);
         SDL_Rect full = {0, 0, 1280, 720};
         SDL_RenderFillRect(ren, &full);
 
-        SDL_Rect box = {320, 145, 640, 430};
-        SDL_SetRenderDrawColor(ren, 16, 52, 34, 250);
+        SDL_Rect box = {190, 105, 900, 510};
+        SDL_SetRenderDrawColor(ren, 16, 52, 34, 252);
         SDL_RenderFillRect(ren, &box);
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
         SDL_RenderDrawRect(ren, &box);
+        SDL_Rect boxIn = {box.x + 4, box.y + 4, box.w - 8, box.h - 8};
+        SDL_RenderDrawRect(ren, &boxIn);
 
         SDL_Color cGold = {251, 191, 36, 255}, cWhite = {255, 255, 255, 255};
         SDL_Color cCyan = {103, 232, 249, 255}, cDark = {20, 20, 20, 255};
 
-        drawText(ren, fontTitle, "音量与游戏设置", box.x + 195, box.y + 22, cGold);
-        drawText(ren, fontSmall, "上下选项目 | 左右调音量(自动保存) | 点下方按钮或空白处返回", box.x + 65, box.y + 72, cCyan);
+        drawText(ren, fontTitle, "游戏综合设置与官方正版认证", box.x + 235, box.y + 18, cGold);
+        drawText(ren, fontSmall, "方向键选项目 / 调音量(实时自动保存) | 触屏或鼠标直接点击操作", box.x + 195, box.y + 64, cCyan);
 
-        std::vector<std::string> labels = {"背景音乐 (BGM)", "角色语音 (AI配音)", "打牌音效 (吃碰杠)", "点击条左侧减小 / 右侧增大"};
-        std::vector<int> vals = {gVolBgm, gVolVoice, gVolSfx, -1};
+        SDL_SetRenderDrawColor(ren, 52, 145, 92, 255);
+        SDL_RenderDrawLine(ren, box.x + 25, box.y + 96, box.x + box.w - 25, box.y + 96);
 
-        for (int i = 0; i < 4; ++i) {
-            int rowY = box.y + 125 + i * 68;
+        // 左侧栏：3 项音量调节 + 安全退出按钮
+        std::vector<std::string> labels = {"背景音乐 (BGM)", "角色语音 (AI配音)", "打牌音效 (吃碰杠)"};
+        std::vector<int> vals = {gVolBgm, gVolVoice, gVolSfx};
+
+        for (int i = 0; i < 3; ++i) {
+            int rowY = box.y + 115 + i * 68;
             bool sel = (settingsCursor == i);
-            SDL_Rect rowRect = {box.x + 40, rowY, 560, 52};
+            SDL_Rect rowRect = {box.x + 30, rowY, 490, 54};
             SDL_SetRenderDrawColor(ren, sel ? 254 : 24, sel ? 240 : 75, sel ? 138 : 48, 255);
             SDL_RenderFillRect(ren, &rowRect);
-
-            drawText(ren, fontBig, labels[i], rowRect.x + 20, rowRect.y + 12, sel ? cDark : cWhite);
-            if (vals[i] >= 0) {
-                SDL_Rect barBg = {rowRect.x + 265, rowRect.y + 16, 180, 20};
-                SDL_SetRenderDrawColor(ren, 10, 30, 20, 255);
-                SDL_RenderFillRect(ren, &barBg);
-
-                SDL_Rect barFg = {barBg.x + 2, barBg.y + 2, (176 * vals[i]) / 100, 16};
-                SDL_SetRenderDrawColor(ren, sel ? 22 : 251, sel ? 163 : 191, sel ? 74 : 36, 255);
-                SDL_RenderFillRect(ren, &barFg);
-
-                drawText(ren, fontBig, std::to_string(vals[i]) + "%", barBg.x + 192, rowRect.y + 12, sel ? cDark : cGold);
+            if (sel) {
+                SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
+                SDL_RenderDrawRect(ren, &rowRect);
             }
+
+            drawText(ren, fontBig, labels[i], rowRect.x + 16, rowRect.y + 13, sel ? cDark : cWhite);
+            SDL_Rect barBg = {rowRect.x + 235, rowRect.y + 17, 175, 20};
+            SDL_SetRenderDrawColor(ren, 10, 30, 20, 255);
+            SDL_RenderFillRect(ren, &barBg);
+
+            SDL_Rect barFg = {barBg.x + 2, barBg.y + 2, (171 * vals[i]) / 100, 16};
+            SDL_SetRenderDrawColor(ren, sel ? 22 : 251, sel ? 163 : 191, sel ? 74 : 36, 255);
+            SDL_RenderFillRect(ren, &barFg);
+
+            drawText(ren, fontBig, std::to_string(vals[i]) + "%", barBg.x + 185, rowRect.y + 13, sel ? cDark : cGold);
         }
+
+        // 左侧第 4 行：安全退出游戏（支持手柄光标选中与二次防误触）
+        {
+            int rowY = box.y + 115 + 3 * 68;
+            bool sel = (settingsCursor == 3);
+            SDL_Rect exitRect = {box.x + 30, rowY, 490, 54};
+            SDL_SetRenderDrawColor(ren, confirmExitMode ? 220 : (sel ? 185 : 110), confirmExitMode ? 38 : 28, confirmExitMode ? 38 : 28, 255);
+            SDL_RenderFillRect(ren, &exitRect);
+            SDL_SetRenderDrawColor(ren, sel ? 254 : 251, sel ? 240 : 191, sel ? 138 : 36, 255);
+            SDL_RenderDrawRect(ren, &exitRect);
+
+            std::string exitTxt = confirmExitMode
+                ? "⚠ 确定要退出吗？再次点击/按(A)立即退出"
+                : "退出游戏 (保存配置并平稳退出)";
+            drawText(ren, fontBig, exitTxt, exitRect.x + (confirmExitMode ? 22 : 68), exitRect.y + 13, cWhite);
+        }
+
+        // 右侧栏：正版作者说明与 GitHub 二维码容错展示框
+        SDL_Rect infoBox = {box.x + 540, box.y + 115, 330, 305};
+        SDL_SetRenderDrawColor(ren, 12, 42, 26, 255);
+        SDL_RenderFillRect(ren, &infoBox);
+        SDL_SetRenderDrawColor(ren, 52, 168, 105, 255);
+        SDL_RenderDrawRect(ren, &infoBox);
+
+        drawText(ren, fontBig, "★ 官方正版开源认证 ★", infoBox.x + 38, infoBox.y + 10, cGold);
+        drawTextWrapped(ren, fontSmall,
+                        "原作者：凡哥造游记\n本作完全免费开源、无广告内购。扫码或访问仓库获取最新更新：",
+                        infoBox.x + 16, infoBox.y + 44, infoBox.w - 32, cWhite);
+
+        SDL_Rect qrFrame = {infoBox.x + 95, infoBox.y + 128, 140, 140};
+        if (texQrGithub) {
+            SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
+            SDL_RenderFillRect(ren, &qrFrame);
+            SDL_Rect qrImg = {qrFrame.x + 6, qrFrame.y + 6, qrFrame.w - 12, qrFrame.h - 12};
+            SDL_RenderCopy(ren, texQrGithub, nullptr, &qrImg);
+        } else {
+            // 缺失 qrcode_github.png 时的安全占位框容错
+            SDL_SetRenderDrawColor(ren, 20, 65, 42, 255);
+            SDL_RenderFillRect(ren, &qrFrame);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
+            SDL_RenderDrawRect(ren, &qrFrame);
+            drawText(ren, fontSmall, "GitHub 仓库", qrFrame.x + 22, qrFrame.y + 44, cGold);
+            drawText(ren, fontSmall, "(二维码待放入)", qrFrame.x + 10, qrFrame.y + 72, cCyan);
+        }
+        drawText(ren, fontSmall, "github.com" "/Fange-AI-Dev/switch-mahjong", infoBox.x + 16, infoBox.y + 276, cCyan);
+
+        // 底部保存并返回大按钮
+        SDL_Rect btnCloseSet = {box.x + 310, box.y + 440, 280, 48};
+        SDL_SetRenderDrawColor(ren, 21, 128, 61, 255);
+        SDL_RenderFillRect(ren, &btnCloseSet);
+        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
+        SDL_RenderDrawRect(ren, &btnCloseSet);
+        drawText(ren, fontBig, "保存并返回", btnCloseSet.x + 78, btnCloseSet.y + 10, cWhite);
     };
 
     int cursor = 0, turn = 3, phase = 0; // phase: 0=玩家出牌 1=AI思考 2=玩家抢牌 3=本局总结算 4=四川开局定缺选择
@@ -1721,33 +1785,56 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         if (kDown & HidNpadButton_Plus) {
             if (showSettings) saveVolumeConfig();
             showSettings = !showSettings;
+            confirmExitMode = false;
         }
 
         if (showSettings) {
-            if (btnUp) { settingsCursor = (settingsCursor + 2) % 3; playSfx(gSfxPlay); }
-            if (btnDown) { settingsCursor = (settingsCursor + 1) % 3; playSfx(gSfxPlay); }
+            bool triggerExitNow = false;
+            if (btnUp) { settingsCursor = (settingsCursor + 3) % 4; confirmExitMode = false; playSfx(gSfxPlay); }
+            if (btnDown) { settingsCursor = (settingsCursor + 1) % 4; confirmExitMode = false; playSfx(gSfxPlay); }
 
             if (touchTapped) {
-                if (touchX >= 510 && touchX <= 770 && touchY >= 475 && touchY <= 525) {
+                // 弹窗外空白处 或 底部【保存并返回】按钮 (x: 500~780, y: 545~593)
+                if (touchX >= 500 && touchX <= 780 && touchY >= 545 && touchY <= 593) {
                     kDown |= HidNpadButton_B;
-                } else if (touchX < 320 || touchX > 960 || touchY < 145 || touchY > 575) {
+                } else if (touchX < 190 || touchX > 1090 || touchY < 105 || touchY > 615) {
                     kDown |= HidNpadButton_B;
-                } else {
-                    for (int i = 0; i < 3; ++i) {
-                        int ry = 270 + i * 68;
-                        if (touchY >= ry - 10 && touchY <= ry + 45) {
+                } else if (touchX >= 220 && touchX <= 710) {
+                    for (int i = 0; i < 4; ++i) {
+                        int ry = 220 + i * 68;
+                        if (touchY >= ry && touchY <= ry + 54) {
                             settingsCursor = i;
-                            if (touchX < 640) btnLeft = true;
-                            else btnRight = true;
+                            if (i < 3) {
+                                confirmExitMode = false;
+                                if (touchX < 535) btnLeft = true;
+                                else btnRight = true;
+                            } else {
+                                if (confirmExitMode) triggerExitNow = true;
+                                else { confirmExitMode = true; playSfx(gSfxPlay); }
+                            }
                             break;
                         }
                     }
                 }
             }
 
+            if (settingsCursor == 3 && (kDown & HidNpadButton_A)) {
+                if (confirmExitMode) triggerExitNow = true;
+                else { confirmExitMode = true; playSfx(gSfxPlay); }
+            }
+
+            if (triggerExitNow) {
+                saveVolumeConfig();
+                playSfx(gSfxPlay);
+#ifndef __SWITCH__
+                appRunning = false;
+#endif
+                break; // 跳出主循环，进入统一的完整资源清理与 romfsExit() 流程
+            }
+
             int delta = 0;
-            if (btnLeft) delta = -8;
-            if (btnRight) delta = 8;
+            if (btnLeft && settingsCursor < 3) delta = -8;
+            if (btnRight && settingsCursor < 3) delta = 8;
             if (delta != 0) {
                 if (settingsCursor == 0) gVolBgm = std::max(0, std::min(100, gVolBgm + delta));
                 else if (settingsCursor == 1) gVolVoice = std::max(0, std::min(100, gVolVoice + delta));
@@ -1759,16 +1846,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
             if (kDown & HidNpadButton_B) {
                 showSettings = false;
+                confirmExitMode = false;
                 saveVolumeConfig();
                 playSfx(gSfxPlay);
             }
             drawSettingsOverlay();
-            SDL_Rect btnCloseSet = {510, 475, 260, 46};
-            SDL_SetRenderDrawColor(ren, 185, 28, 28, 255);
-            SDL_RenderFillRect(ren, &btnCloseSet);
-            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
-            SDL_RenderDrawRect(ren, &btnCloseSet);
-            drawText(ren, fontBig, "保存并返回", btnCloseSet.x + 68, btnCloseSet.y + 8, {255, 255, 255, 255});
             SDL_RenderPresent(ren);
             continue;
         }
@@ -1859,7 +1941,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             drawText(ren, fontSmall, "切换BGM", btnBgm.x + 18, btnBgm.y + 6, cWhite);
             SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &btnSet);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnSet);
-            drawText(ren, fontSmall, "音量设置", btnSet.x + 16, btnSet.y + 6, cGold);
+            drawText(ren, fontSmall, "游戏设置", btnSet.x + 16, btnSet.y + 6, cGold);
 
             struct ModeCard { std::string shortName, title, tag, l1, l2, l3, l4; SDL_Color tagCol; };
             std::vector<ModeCard> cards = {
@@ -2702,7 +2784,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         SDL_Rect gBtnSet = {1055, 6, 98, 32}, gBtnHome = {1165, 6, 98, 32};
         SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &gBtnSet);
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnSet);
-        drawText(ren, fontSmall, "音量设置", gBtnSet.x + 12, gBtnSet.y + 5, cGold);
+        drawText(ren, fontSmall, "游戏设置", gBtnSet.x + 12, gBtnSet.y + 5, cGold);
         SDL_SetRenderDrawColor(ren, 127, 29, 29, 255); SDL_RenderFillRect(ren, &gBtnHome);
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnHome);
         drawText(ren, fontSmall, "返回大厅", gBtnHome.x + 12, gBtnHome.y + 5, cWhite);
@@ -2763,10 +2845,46 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
 
     for (auto& kv : gTextCache) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
     gTextCache.clear();
+
+    if (texQrGithub) { SDL_DestroyTexture(texQrGithub); texQrGithub = nullptr; }
+    for (auto* t : aiNormal) if (t) SDL_DestroyTexture(t);
+    for (auto* t : aiWin)    if (t) SDL_DestroyTexture(t);
+    for (auto* t : aiLose)   if (t) SDL_DestroyTexture(t);
+
+    Mix_HaltChannel(-1);
+    Mix_HaltMusic();
+    for (auto* m : gBgmList) if (m) Mix_FreeMusic(m);
+    gBgmList.clear();
+    if (gSfxPlay)  Mix_FreeChunk(gSfxPlay);
+    if (gSfxChi)   Mix_FreeChunk(gSfxChi);
+    if (gSfxPeng)  Mix_FreeChunk(gSfxPeng);
+    if (gSfxGang)  Mix_FreeChunk(gSfxGang);
+    if (gSfxHu)    Mix_FreeChunk(gSfxHu);
+    if (gSfxTaunt) Mix_FreeChunk(gSfxTaunt);
+    for (auto& ai : ais) {
+        for (auto* c : ai.lineVoices) if (c) Mix_FreeChunk(c);
+        if (ai.huVoice)   Mix_FreeChunk(ai.huVoice);
+        if (ai.loseVoice) Mix_FreeChunk(ai.loseVoice);
+        if (ai.chiVoice)  Mix_FreeChunk(ai.chiVoice);
+        if (ai.pengVoice) Mix_FreeChunk(ai.pengVoice);
+        if (ai.gangVoice) Mix_FreeChunk(ai.gangVoice);
+        for (int s = 0; s < 4; ++s)
+            for (int v = 1; v <= 9; ++v)
+                if (ai.tileVoices[s][v]) Mix_FreeChunk(ai.tileVoices[s][v]);
+    }
+
+    if (fontTitle) TTF_CloseFont(fontTitle);
+    if (fontBig)   TTF_CloseFont(fontBig);
+    if (fontSmall) TTF_CloseFont(fontSmall);
+
+    if (ren) SDL_DestroyRenderer(ren);
+    if (win) SDL_DestroyWindow(win);
+
     saveVolumeConfig();
     if (fLog) fclose(fLog);
-    Mix_HaltMusic();
     Mix_CloseAudio();
+    IMG_Quit();
+    TTF_Quit();
     SDL_Quit();
 #ifdef __SWITCH__
     romfsExit();
