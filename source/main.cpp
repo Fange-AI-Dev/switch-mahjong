@@ -639,14 +639,49 @@ std::map<std::string, CachedText> gTextCache;
 
 void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, int x, int y, int maxW, SDL_Color color) {
     if (!font || text.empty()) return;
-    std::string key = std::to_string((uintptr_t)font) + "|" + std::to_string(maxW) + "|" +
+    if (maxW > 0) {
+        int lineH = TTF_FontLineSkip(font);
+        int curY = y;
+        std::string curLine;
+        size_t i = 0;
+        while (i < text.size()) {
+            unsigned char c = (unsigned char)text[i];
+            if (c == '\n') {
+                if (!curLine.empty()) {
+                    drawTextImpl(ren, font, curLine, x, curY, 0, color);
+                    curLine.clear();
+                }
+                curY += lineH;
+                i++;
+                continue;
+            }
+            size_t charLen = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
+            if (i + charLen > text.size()) charLen = text.size() - i;
+            std::string ch = text.substr(i, charLen);
+            std::string testLine = curLine + ch;
+            int w = 0, h = 0;
+            TTF_SizeUTF8(font, testLine.c_str(), &w, &h);
+            if (!curLine.empty() && w > maxW) {
+                drawTextImpl(ren, font, curLine, x, curY, 0, color);
+                curLine = ch;
+                curY += lineH;
+            } else {
+                curLine = testLine;
+            }
+            i += charLen;
+        }
+        if (!curLine.empty()) {
+            drawTextImpl(ren, font, curLine, x, curY, 0, color);
+        }
+        return;
+    }
+
+    std::string key = std::to_string((uintptr_t)font) + "|0|" +
                       std::to_string(color.r) + "_" + std::to_string(color.g) + "_" + std::to_string(color.b) + "|" + text;
     auto it = gTextCache.find(key);
     if (it == gTextCache.end()) {
         if (gTextCache.size() > 6000) return;
-        SDL_Surface* surf = (maxW > 0)
-            ? TTF_RenderUTF8_Blended_Wrapped(font, text.c_str(), color, (Uint32)maxW)
-            : TTF_RenderUTF8_Blended(font, text.c_str(), color);
+        SDL_Surface* surf = TTF_RenderUTF8_Blended(font, text.c_str(), color);
         if (!surf) return;
         SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, surf);
         CachedText ct{tex, surf->w, surf->h};
@@ -1258,8 +1293,8 @@ int main(int argc, char* argv[]) {
             SDL_Rect exIn = {btnExit.x + 2, btnExit.y + 2, btnExit.w - 4, btnExit.h - 4};
             SDL_RenderDrawRect(ren, &exIn);
         }
-        std::string exitTxt = confirmExitMode ? "⚠ 确认退出？再次点击退出" : "退出游戏";
-        drawText(ren, fontBig, exitTxt, btnExit.x + (confirmExitMode ? 32 : 122), btnExit.y + 12, cWhite);
+        std::string exitTxt = confirmExitMode ? "确认退出？再次点击立即退出" : "退出游戏";
+        drawText(ren, fontBig, exitTxt, btnExit.x + (confirmExitMode ? 24 : 122), btnExit.y + 12, cWhite);
 
         SDL_Rect btnCloseSet = {box.x + 475, box.y + 438, 340, 52};
         SDL_SetRenderDrawColor(ren, 21, 128, 61, 255);
