@@ -1192,14 +1192,14 @@ int main(int argc, char* argv[]) {
         SDL_SetRenderDrawColor(ren, 52, 145, 92, 255);
         SDL_RenderDrawLine(ren, box.x + 25, box.y + 96, box.x + box.w - 25, box.y + 96);
 
-        // 左侧栏：3 项音量调节 + 安全退出按钮
+        // 左侧栏：3 项音量调节（总高度与右侧正版认证框 305px 严格对齐）
         std::vector<std::string> labels = {"背景音乐 (BGM)", "角色语音 (AI配音)", "打牌音效 (吃碰杠)"};
         std::vector<int> vals = {gVolBgm, gVolVoice, gVolSfx};
 
         for (int i = 0; i < 3; ++i) {
-            int rowY = box.y + 115 + i * 68;
+            int rowY = box.y + 115 + i * 116;
             bool sel = (settingsCursor == i);
-            SDL_Rect rowRect = {box.x + 30, rowY, 490, 54};
+            SDL_Rect rowRect = {box.x + 30, rowY, 470, 72};
             SDL_SetRenderDrawColor(ren, sel ? 254 : 24, sel ? 240 : 75, sel ? 138 : 48, 255);
             SDL_RenderFillRect(ren, &rowRect);
             if (sel) {
@@ -1207,33 +1207,16 @@ int main(int argc, char* argv[]) {
                 SDL_RenderDrawRect(ren, &rowRect);
             }
 
-            drawText(ren, fontBig, labels[i], rowRect.x + 16, rowRect.y + 13, sel ? cDark : cWhite);
-            SDL_Rect barBg = {rowRect.x + 235, rowRect.y + 17, 175, 20};
+            drawText(ren, fontBig, labels[i], rowRect.x + 16, rowRect.y + 22, sel ? cDark : cWhite);
+            SDL_Rect barBg = {rowRect.x + 225, rowRect.y + 26, 165, 20};
             SDL_SetRenderDrawColor(ren, 10, 30, 20, 255);
             SDL_RenderFillRect(ren, &barBg);
 
-            SDL_Rect barFg = {barBg.x + 2, barBg.y + 2, (171 * vals[i]) / 100, 16};
+            SDL_Rect barFg = {barBg.x + 2, barBg.y + 2, (161 * vals[i]) / 100, 16};
             SDL_SetRenderDrawColor(ren, sel ? 22 : 251, sel ? 163 : 191, sel ? 74 : 36, 255);
             SDL_RenderFillRect(ren, &barFg);
 
-            drawText(ren, fontBig, std::to_string(vals[i]) + "%", barBg.x + 185, rowRect.y + 13, sel ? cDark : cGold);
-        }
-
-        // 左侧第 4 行：安全退出游戏（支持手柄光标选中与二次防误触）
-        {
-            int rowY = box.y + 115 + 3 * 68;
-            bool sel = (settingsCursor == 3);
-            SDL_Rect exitRect = {box.x + 30, rowY, 490, 54};
-            SDL_SetRenderDrawColor(ren, confirmExitMode ? 220 : (sel ? 185 : 110), confirmExitMode ? 38 : 28, confirmExitMode ? 38 : 28, 255);
-            SDL_RenderFillRect(ren, &exitRect);
-            SDL_SetRenderDrawColor(ren, sel ? 254 : 251, sel ? 240 : 191, sel ? 138 : 36, 255);
-            SDL_RenderDrawRect(ren, &exitRect);
-
-            std::string exitTxt = confirmExitMode
-                ? "⚠ 确认退出？再次点击或按(A)退出"
-                : "退出游戏 (保存配置并平稳退出)";
-            drawText(ren, fontBig, exitTxt, exitRect.x + (confirmExitMode ? 52 : 68), exitRect.y + 13, cWhite);
-
+            drawText(ren, fontBig, std::to_string(vals[i]) + "%", barBg.x + 175, rowRect.y + 22, sel ? cDark : cGold);
         }
 
         // 右侧栏：正版作者说明与 GitHub 二维码容错展示框
@@ -1264,13 +1247,26 @@ int main(int argc, char* argv[]) {
         }
         drawText(ren, fontSmall, "github.com" "/Fange-AI-Dev/switch-mahjong", infoBox.x + 10, infoBox.y + 276, cCyan);
 
-        // 底部保存并返回大按钮
-        SDL_Rect btnCloseSet = {box.x + 310, box.y + 440, 280, 48};
+        // 底部双按钮并排：左侧【退出游戏】 + 右侧【保存并返回】
+        bool selExit = (settingsCursor == 3);
+        SDL_Rect btnExit = {box.x + 85, box.y + 438, 340, 52};
+        SDL_SetRenderDrawColor(ren, confirmExitMode ? 220 : (selExit ? 185 : 120), confirmExitMode ? 38 : 28, confirmExitMode ? 38 : 28, 255);
+        SDL_RenderFillRect(ren, &btnExit);
+        SDL_SetRenderDrawColor(ren, selExit ? 254 : 251, selExit ? 240 : 191, selExit ? 138 : 36, 255);
+        SDL_RenderDrawRect(ren, &btnExit);
+        if (selExit) {
+            SDL_Rect exIn = {btnExit.x + 2, btnExit.y + 2, btnExit.w - 4, btnExit.h - 4};
+            SDL_RenderDrawRect(ren, &exIn);
+        }
+        std::string exitTxt = confirmExitMode ? "⚠ 确认退出？再次点击退出" : "退出游戏";
+        drawText(ren, fontBig, exitTxt, btnExit.x + (confirmExitMode ? 32 : 122), btnExit.y + 12, cWhite);
+
+        SDL_Rect btnCloseSet = {box.x + 475, box.y + 438, 340, 52};
         SDL_SetRenderDrawColor(ren, 21, 128, 61, 255);
         SDL_RenderFillRect(ren, &btnCloseSet);
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
         SDL_RenderDrawRect(ren, &btnCloseSet);
-        drawText(ren, fontBig, "保存并返回", btnCloseSet.x + 78, btnCloseSet.y + 10, cWhite);
+        drawText(ren, fontBig, "保存并返回", btnCloseSet.x + 110, btnCloseSet.y + 12, cWhite);
     };
 
     int cursor = 0, turn = 3, phase = 0; // phase: 0=玩家出牌 1=AI思考 2=玩家抢牌 3=本局总结算 4=四川开局定缺选择
@@ -1793,24 +1789,24 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             if (btnDown) { settingsCursor = (settingsCursor + 1) % 4; confirmExitMode = false; playSfx(gSfxPlay); }
 
             if (touchTapped) {
-                // 弹窗外空白处 或 底部【保存并返回】按钮 (x: 500~780, y: 545~593)
-                if (touchX >= 500 && touchX <= 780 && touchY >= 545 && touchY <= 593) {
+                // 底部右侧【保存并返回】按钮 (x: 665~1005, y: 543~595) 或 弹窗外空白处
+                if (touchX >= 665 && touchX <= 1005 && touchY >= 543 && touchY <= 595) {
                     kDown |= HidNpadButton_B;
                 } else if (touchX < 190 || touchX > 1090 || touchY < 105 || touchY > 615) {
                     kDown |= HidNpadButton_B;
-                } else if (touchX >= 220 && touchX <= 710) {
-                    for (int i = 0; i < 4; ++i) {
-                        int ry = 220 + i * 68;
-                        if (touchY >= ry && touchY <= ry + 54) {
+                } else if (touchX >= 275 && touchX <= 615 && touchY >= 543 && touchY <= 595) {
+                    // 底部左侧【退出游戏】按钮 (x: 275~615, y: 543~595)
+                    settingsCursor = 3;
+                    if (confirmExitMode) triggerExitNow = true;
+                    else { confirmExitMode = true; playSfx(gSfxPlay); }
+                } else if (touchX >= 220 && touchX <= 690) {
+                    for (int i = 0; i < 3; ++i) {
+                        int ry = 220 + i * 116;
+                        if (touchY >= ry && touchY <= ry + 72) {
                             settingsCursor = i;
-                            if (i < 3) {
-                                confirmExitMode = false;
-                                if (touchX < 535) btnLeft = true;
-                                else btnRight = true;
-                            } else {
-                                if (confirmExitMode) triggerExitNow = true;
-                                else { confirmExitMode = true; playSfx(gSfxPlay); }
-                            }
+                            confirmExitMode = false;
+                            if (touchX < 525) btnLeft = true;
+                            else btnRight = true;
                             break;
                         }
                     }
