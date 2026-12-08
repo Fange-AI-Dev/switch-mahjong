@@ -644,7 +644,7 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
     auto it = gTextCache.find(key);
     if (it == gTextCache.end()) {
         if (gTextCache.size() > 6000) return;
-        SDL_Surface* surf = (maxW > 0 && text.size() > 36)
+        SDL_Surface* surf = (maxW > 0)
             ? TTF_RenderUTF8_Blended_Wrapped(font, text.c_str(), color, (Uint32)maxW)
             : TTF_RenderUTF8_Blended(font, text.c_str(), color);
         if (!surf) return;
@@ -1171,10 +1171,9 @@ int main(int argc, char* argv[]) {
         drawText(ren, fontSmall, wt, -500, -500, {255, 255, 255, 255});
     }
     auto drawSettingsOverlay = [&]() {
-        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 195);
-        SDL_Rect full = {0, 0, 1280, 720};
-        SDL_RenderFillRect(ren, &full);
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+        SDL_SetRenderDrawColor(ren, 10, 36, 22, 255);
+        SDL_RenderClear(ren);
 
         SDL_Rect box = {190, 105, 900, 510};
         SDL_SetRenderDrawColor(ren, 16, 52, 34, 252);
@@ -1238,25 +1237,24 @@ int main(int argc, char* argv[]) {
         }
 
         // 右侧栏：正版作者说明与 GitHub 二维码容错展示框
-        SDL_Rect infoBox = {box.x + 540, box.y + 115, 330, 305};
+        SDL_Rect infoBox = {box.x + 520, box.y + 115, 355, 305};
         SDL_SetRenderDrawColor(ren, 12, 42, 26, 255);
         SDL_RenderFillRect(ren, &infoBox);
         SDL_SetRenderDrawColor(ren, 52, 168, 105, 255);
         SDL_RenderDrawRect(ren, &infoBox);
 
-        drawText(ren, fontBig, "★ 官方正版开源认证 ★", infoBox.x + 38, infoBox.y + 10, cGold);
+        drawText(ren, fontBig, "★ 官方正版开源认证 ★", infoBox.x + 50, infoBox.y + 10, cGold);
         drawTextWrapped(ren, fontSmall,
                         "原作者：凡哥造游记\n本作完全免费开源、无广告内购。扫码或访问仓库获取最新更新：",
-                        infoBox.x + 16, infoBox.y + 44, infoBox.w - 32, cWhite);
+                        infoBox.x + 18, infoBox.y + 44, infoBox.w - 36, cWhite);
 
-        SDL_Rect qrFrame = {infoBox.x + 95, infoBox.y + 128, 140, 140};
+        SDL_Rect qrFrame = {infoBox.x + 107, infoBox.y + 128, 140, 140};
         if (texQrGithub) {
             SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
             SDL_RenderFillRect(ren, &qrFrame);
             SDL_Rect qrImg = {qrFrame.x + 6, qrFrame.y + 6, qrFrame.w - 12, qrFrame.h - 12};
             SDL_RenderCopy(ren, texQrGithub, nullptr, &qrImg);
         } else {
-            // 缺失 qrcode_github.png 时的安全占位框容错
             SDL_SetRenderDrawColor(ren, 20, 65, 42, 255);
             SDL_RenderFillRect(ren, &qrFrame);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
@@ -1264,7 +1262,7 @@ int main(int argc, char* argv[]) {
             drawText(ren, fontSmall, "GitHub 仓库", qrFrame.x + 22, qrFrame.y + 44, cGold);
             drawText(ren, fontSmall, "(二维码待放入)", qrFrame.x + 10, qrFrame.y + 72, cCyan);
         }
-        drawText(ren, fontSmall, "github.com" "/Fange-AI-Dev/switch-mahjong", infoBox.x + 16, infoBox.y + 276, cCyan);
+        drawText(ren, fontSmall, "github.com" "/Fange-AI-Dev/switch-mahjong", infoBox.x + 10, infoBox.y + 276, cCyan);
 
         // 底部保存并返回大按钮
         SDL_Rect btnCloseSet = {box.x + 310, box.y + 440, 280, 48};
@@ -1998,11 +1996,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     SDL_RenderDrawRect(ren, &selIn);
                 }
 
-                drawText(ren, fontBig, cards[i].shortName, bRect.x + 14, bRect.y + 18, sel ? cDark : cWhite);
-                SDL_Rect tagBox = {bRect.x + bRect.w - 98, bRect.y + 19, 88, 26};
+                drawText(ren, fontBig, cards[i].shortName, bRect.x + 12, bRect.y + 18, sel ? cDark : cWhite);
+                SDL_Rect tagBox = {bRect.x + bRect.w - 110, bRect.y + 19, 102, 26};
                 SDL_SetRenderDrawColor(ren, cards[i].tagCol.r, cards[i].tagCol.g, cards[i].tagCol.b, 255);
                 SDL_RenderFillRect(ren, &tagBox);
-                drawText(ren, fontSmall, cards[i].tag, tagBox.x + 6, tagBox.y + 3, cWhite);
+                drawText(ren, fontSmall, cards[i].tag, tagBox.x + 8, tagBox.y + 3, cWhite);
             }
 
             // 右侧：当前选中玩法巨幕详情预览面板
@@ -2014,10 +2012,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_RenderDrawRect(ren, &detailBox);
 
             drawText(ren, fontTitle, curCard.title, detailBox.x + 28, detailBox.y + 24, cGold);
-            SDL_Rect bigTag = {detailBox.x + detailBox.w - 135, detailBox.y + 26, 110, 32};
+            SDL_Rect bigTag = {detailBox.x + detailBox.w - 145, detailBox.y + 26, 120, 32};
             SDL_SetRenderDrawColor(ren, curCard.tagCol.r, curCard.tagCol.g, curCard.tagCol.b, 255);
             SDL_RenderFillRect(ren, &bigTag);
-            drawText(ren, fontSmall, curCard.tag, bigTag.x + 14, bigTag.y + 6, cWhite);
+            drawText(ren, fontSmall, curCard.tag, bigTag.x + 15, bigTag.y + 6, cWhite);
 
             SDL_SetRenderDrawColor(ren, 217, 155, 38, 255);
             SDL_RenderDrawLine(ren, detailBox.x + 28, detailBox.y + 74, detailBox.x + detailBox.w - 28, detailBox.y + 74);
