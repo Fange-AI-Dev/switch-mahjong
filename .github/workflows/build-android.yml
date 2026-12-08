@@ -85,6 +85,7 @@ jobs:
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
           VER="${GITHUB_REF_NAME#v}"
           if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.1.${{ github.run_number }}"; fi
+          sed -i 's/org.libsdl.app/com.fange.tonightnowin/g' android_build/app/build.gradle
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android_build/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"$VER\"/g" android_build/app/build.gradle
       - name: Build & Sign APK with Fixed Keystore
