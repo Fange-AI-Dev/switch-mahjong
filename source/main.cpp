@@ -2279,11 +2279,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             } else if (SDL_GetTicks() - aiTimer >= 1200) {
                 if (wall.empty()) {
                     phase = 3;
-                    hasWinPanel = ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty());
-                    if (hasWinPanel) {
+                    hasWinPanel = true;
+                    if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                         lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
+                    } else {
+                        lastWinResult = {3, "本局流局结算", "牌墙已全部摸完，无人胡牌（本局不计盈亏）", {0, 0, 0, 0}, {}, 0};
                     }
-                    statusMsg = "流局！牌堆已摸完，按(R)继续下一局";
+                    statusMsg = "流局！牌堆已摸完，点击下方按钮继续下一局";
                 } else {
                     AIPlayer& ai = ais.at(turn);
                     ai.hand.push_back(wall.back()); wall.pop_back();
