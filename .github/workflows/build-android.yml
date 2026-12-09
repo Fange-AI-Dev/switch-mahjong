@@ -45,7 +45,7 @@ jobs:
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
           mkdir -p romfs/voices
           cp /usr/share/fonts/truetype/wqy/wqy-microhei.ttc romfs/font.ttf
-          mogrify -resize 160x160 romfs/*.png || true
+          mogrify -resize 160x160 romfs/ai*.png || true
           for f in romfs/voices/*.wav romfs/voices/*.mp3; do [ -f "$f" ] && ffmpeg -y -i "$f" -acodec pcm_s16le -ar 44100 -ac 2 "${f%.*}_fixed.wav" && rm -f "$f" && mv "${f%.*}_fixed.wav" "${f%.*}.wav"; done
           python3 - << 'EOF'
           import asyncio, os, subprocess, edge_tts
@@ -82,11 +82,15 @@ jobs:
           printf "LOCAL_PATH := \$(call my-dir)\ninclude \$(CLEAR_VARS)\nLOCAL_MODULE := main\nLOCAL_C_INCLUDES := \$(LOCAL_PATH)/../SDL/include \$(LOCAL_PATH)/../SDL_image/include \$(LOCAL_PATH)/../SDL_mixer/include \$(LOCAL_PATH)/../SDL_ttf\nLOCAL_SRC_FILES := main.cpp\nLOCAL_SHARED_LIBRARIES := SDL2 SDL2_image SDL2_mixer SDL2_ttf\nLOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid\nLOCAL_CPPFLAGS += -std=c++17\ninclude \$(BUILD_SHARED_LIBRARY)\n" > android_build/app/jni/src/Android.mk
           sed -i 's|// "SDL2_image"|"SDL2_image"|g; s|// "SDL2_mixer"|"SDL2_mixer"|g; s|// "SDL2_ttf"|"SDL2_ttf"|g' android_build/app/src/main/java/org/libsdl/app/SDLActivity.java
           sed -i 's/Game/今晚别想胡/g' android_build/app/src/main/res/values/strings.xml
+
+          mkdir -p android_build/app/src/main/java/com/fange/tonightnowin
+          printf "package com.fange.tonightnowin;\nimport org.libsdl.app.SDLActivity;\npublic class MainActivity extends SDLActivity {}\n" > android_build/app/src/main/java/com/fange/tonightnowin/MainActivity.java
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
+          sed -i -E 's/android:name="\.?SDLActivity"/android:name="com.fange.tonightnowin.MainActivity"/g' android_build/app/src/main/AndroidManifest.xml
+          sed -i 's/org.libsdl.app/com.fange.tonightnowin/g' android_build/app/build.gradle
+
           VER="${GITHUB_REF_NAME#v}"
           if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.3.${{ github.run_number }}"; fi
-          sed -i 's/applicationId "org.libsdl.app"/applicationId "com.fange.tonightnowin"/g' android_build/app/build.gradle
-          sed -i 's/android:name="SDLActivity"/android:name="org.libsdl.app.SDLActivity"/g' android_build/app/src/main/AndroidManifest.xml
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android_build/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"$VER\"/g" android_build/app/build.gradle
       - name: Build & Sign APK with Fixed Keystore
