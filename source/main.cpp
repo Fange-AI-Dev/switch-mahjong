@@ -2654,12 +2654,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         drawSeatRiver(2, 276, 182, 5, 34, 42, 2, 4, 25);
         // 下家牌河（右侧门前：5排 × 5列）
         drawSeatRiver(0, 826, 182, 5, 34, 42, 2, 4, 25);
-        for (int i = startIdx; i < (int)discards.size(); ++i) {
-            int idx = i - startIdx;
-            int col = idx % 13, row = idx / 13;
-            SDL_Rect tRect = {river.x + 16 + col * 55, river.y + 36 + row * 64, 50, 56};
-            drawMahjongTile(ren, fontSmall, fontSmall, discards.at(i), tRect, false);
-            }
+
         // 四家红金【庄】字徽章显示
         auto drawDealerBadge = [&](int bx, int by) {
             SDL_Rect db = {bx, by, 54, 24};
