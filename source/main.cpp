@@ -2710,27 +2710,45 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             SDL_DestroyTexture(tmpTex);
         };
 
-        auto drawSeatRiver = [&](int seat, int baseX, int baseY, int cols, int tw, int th, int gapX, int gapY, int maxShow, double angle) {
+        auto drawSeatRiver = [&](int seat) {
             int sz = (int)seatDiscards[seat].size();
+            int maxShow = (seat == 1 || seat == 3) ? 18 : 24;
             int st = std::max(0, sz - maxShow);
             for (int i = st; i < sz; ++i) {
                 int idx = i - st;
-                int c = idx % cols;
-                int r = idx / cols;
-                SDL_Rect tr = {baseX + c * (tw + gapX), baseY + r * (th + gapY), tw, th};
                 bool isLatest = (seat == lastDiscardSeat && i == sz - 1);
+                SDL_Rect tr{0, 0, 35, 42};
+                double angle = 0.0;
+
+                if (seat == 3) {
+                    // 你（下方）：先排靠中央第一排，从左往右，再往外排第二排
+                    int c = idx % 9, r = idx / 9;
+                    tr = {474 + c * 38, 372 + r * 46, 35, 42};
+                    angle = 0.0;
+                } else if (seat == 1) {
+                    // 对家（上方）：对家视角从左往右 = 画面从右往左，先排靠中央内排，再往外排
+                    int c = idx % 9, r = idx / 9;
+                    tr = {474 + (8 - c) * 38, 212 - r * 46, 35, 42};
+                    angle = 180.0;
+                } else if (seat == 2) {
+                    // 上家（左侧）：上家视角从左往右 = 画面从上往下，先排靠中央内列，再往左外排
+                    int r = idx % 6, c = idx / 6;
+                    tr = {411 - c * 45, 178 + r * 38, 42, 34};
+                    angle = 90.0;
+                } else if (seat == 0) {
+                    // 下家（右侧）：下家视角从左往右 = 画面从下往上，先排靠中央内列，再往右外排
+                    int r = idx % 6, c = idx / 6;
+                    tr = {822 + c * 45, 178 + (5 - r) * 38, 42, 34};
+                    angle = 270.0;
+                }
                 drawRotatedRiverTile(seatDiscards[seat].at(i), tr, isLatest, angle);
             }
         };
 
-        // 对家牌河（上方居中：2排 × 9列，倒立180°朝向中央）
-        drawSeatRiver(1, 474, 166, 9, 35, 42, 3, 4, 18, 180.0);
-        // 你的牌河（下方居中：2排 × 9列，正立0°朝向中央）
-        drawSeatRiver(3, 474, 372, 9, 35, 42, 3, 4, 18, 0.0);
-        // 上家牌河（左侧门前：横置牌 42x34，6行 × 4列，右旋90°朝向中央）
-        drawSeatRiver(2, 276, 178, 4, 42, 34, 3, 4, 24, 90.0);
-        // 下家牌河（右侧门前：横置牌 42x34，6行 × 4列，左旋270°朝向中央）
-        drawSeatRiver(0, 822, 178, 4, 42, 34, 3, 4, 24, 270.0);
+        drawSeatRiver(1); // 对家牌河
+        drawSeatRiver(3); // 你的牌河
+        drawSeatRiver(2); // 上家牌河
+        drawSeatRiver(0); // 下家牌河
 
         // 四家红金【庄】字徽章显示
         auto drawDealerBadge = [&](int bx, int by) {
