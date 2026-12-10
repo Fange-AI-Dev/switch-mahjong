@@ -1575,8 +1575,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         playerHand.clear(); playerMelds.clear(); xuezhanLogs.clear();
         for (int s = 0; s < 4; ++s) seatDiscards[s].clear();
         lastDiscardSeat = -1;
-        hasWinPanel = false; justDidGang = false;
-        playerRiichiDeclared = false; playerIppatsu = false;playerXueliuAuto = false;
+        hasWinPanel = false; justDidGang = false; hideSelfActionBtn = false;
+        playerRiichiDeclared = false; playerIppatsu = false; playerXueliuAuto = false;
         voidSuit = {-1, -1, -1, -1};
         hasWonSeat = {false, false, false, false};
 
