@@ -99,10 +99,7 @@ jobs:
       - name: Build & Sign APK with Fixed Keystore
         working-directory: android_build
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.TONIGHTNOWIN_ANDROID }}
         run: |
           set -e
           chmod +x gradlew
@@ -110,16 +107,12 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk ../TonightNoWin-raw.apk
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
 
-          if [ -f "../tonightnowin.jks" ]; then
-            cp ../tonightnowin.jks ../use.jks
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > ../use.jks
             PASS="123456"
             ALIAS="tonightnowin"
-          elif [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > ../use.jks
-            PASS="$ANDROID_KEYSTORE_PASSWORD"
-            ALIAS="$ANDROID_KEY_ALIAS"
           else
-            echo "❌ 错误：未找到 tonightnowin.jks 且 Secrets 为空！"
+            echo "❌ 错误：Secrets TONIGHTNOWIN_ANDROID 为空！"
             exit 1
           fi
 
