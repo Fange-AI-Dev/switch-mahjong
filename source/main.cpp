@@ -39,6 +39,19 @@ std::string getAssetPath(const std::string& rel) {
 std::string getSavePath(const std::string& filename) {
 #ifdef __SWITCH__
     return "sdmc:/" + filename;
+#elif defined(__ANDROID__)
+    static std::string base = "";
+    if (base.empty()) {
+        const char* p = SDL_AndroidGetInternalStoragePath();
+        if (p && p[0] != '\0') {
+            base = std::string(p) + "/";
+        } else {
+            char* pref = SDL_GetPrefPath("TonightNoWin", "Mahjong");
+            if (pref) { base = pref; SDL_free(pref); }
+            else base = "./";
+        }
+    }
+    return base + filename;
 #else
     static std::string base = "";
     if (base.empty()) {
@@ -105,6 +118,7 @@ Mix_Chunk* gPlayerPeng = nullptr;
 Mix_Chunk* gPlayerGang = nullptr;
 Mix_Chunk* gPlayerHu = nullptr;
 
+bool gAudioReady = false;
 int gVolBgm = 45;
 int gVolVoice = 100;
 int gVolSfx = 80;
@@ -131,10 +145,12 @@ void saveVolumeConfig() {
 }
 
 void applyBgmVolume() {
+    if (!gAudioReady) return;
     Mix_VolumeMusic((gVolBgm * MIX_MAX_VOLUME) / 100);
 }
 
 void playRandomBgm() {
+if (!gAudioReady || gBgmList.empty()) return;
     if (gBgmList.empty()) return;
     int nextIdx = std::rand() % (int)gBgmList.size();
     if (gBgmList.size() > 1 && nextIdx == gCurrentBgm) nextIdx = (nextIdx + 1) % (int)gBgmList.size();
@@ -144,6 +160,7 @@ void playRandomBgm() {
 }
 
 void playSfx(Mix_Chunk* sfx, Mix_Chunk* fallback = nullptr) {
+    if (!gAudioReady) return;
     Mix_Chunk* target = sfx ? sfx : fallback;
     if (target) {
         Mix_VolumeChunk(target, (gVolSfx * MIX_MAX_VOLUME) / 100);
@@ -152,6 +169,7 @@ void playSfx(Mix_Chunk* sfx, Mix_Chunk* fallback = nullptr) {
 }
 
 void playVoice(Mix_Chunk* voice, Mix_Chunk* fallback = nullptr, bool interrupt = true) {
+    if (!gAudioReady) return;
     Mix_Chunk* target = voice ? voice : fallback;
     if (target) {
         if (!interrupt && Mix_Playing(0)) return;
@@ -638,9 +656,9 @@ struct CachedText {
 std::map<std::string, CachedText> gTextCache;
 
 void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, int x, int y, int maxW, SDL_Color color) {
-    if (!font || text.empty()) return;
+    if (!ren || !font || text.empty()) return;
     if (maxW > 0) {
-        int lineH = TTF_FontLineSkip(font);
+        int lineH = std::max(16, TTF_FontLineSkip(font));
         int curY = y;
         std::string curLine;
         size_t i = 0;
@@ -656,11 +674,14 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
                 continue;
             }
             size_t charLen = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
+            if (charLen == 0) charLen = 1;
             if (i + charLen > text.size()) charLen = text.size() - i;
             std::string ch = text.substr(i, charLen);
             std::string testLine = curLine + ch;
             int w = 0, h = 0;
-            TTF_SizeUTF8(font, testLine.c_str(), &w, &h);
+            if (TTF_SizeUTF8(font, testLine.c_str(), &w, &h) != 0) {
+                w = (int)testLine.size() * 10;
+            }
             if (!curLine.empty() && w > maxW) {
                 drawTextImpl(ren, font, curLine, x, curY, 0, color);
                 curLine = ch;
@@ -689,8 +710,10 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
         if (!tex) return;
         it = gTextCache.emplace(key, ct).first;
     }
-    SDL_Rect dst = {x, y, it->second.w, it->second.h};
-    SDL_RenderCopy(ren, it->second.tex, nullptr, &dst);
+    if (it->second.tex) {
+        SDL_Rect dst = {x, y, it->second.w, it->second.h};
+        SDL_RenderCopy(ren, it->second.tex, nullptr, &dst);
+    }
 }
 
 void drawText(SDL_Renderer* ren, TTF_Font* font, const std::string& text, int x, int y, SDL_Color color) {
@@ -994,11 +1017,18 @@ int main(int argc, char* argv[]) {
 
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
     TTF_Init();
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
-    Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
+    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) == 0) {
+        gAudioReady = true;
+        logStep("4: sdl audio ok");
+    } else {
+        gAudioReady = false;
+        if (fLog) { fprintf(fLog, "4: audio disabled (safe mute mode): %s\n", Mix_GetError()); fflush(fLog); }
+    }
     logStep("4: sdl libs ok");
 
 #ifdef __SWITCH__
@@ -1008,10 +1038,27 @@ int main(int argc, char* argv[]) {
 #else
     SDL_Window* win = SDL_CreateWindow("今晚别想胡 - PC版", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
 #endif
-    SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
-    SDL_RenderSetLogicalSize(ren, 1280, 720);
-    logStep("5: renderer ok");
+    SDL_Renderer* ren = nullptr;
+    if (!win) {
+        if (fLog) { fprintf(fLog, "FATAL: SDL_CreateWindow failed: %s\n", SDL_GetError()); fflush(fLog); }
+    } else {
+        ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+        if (!ren) {
+            if (fLog) { fprintf(fLog, "WARN: ACCEL+VSYNC renderer failed (%s), fallback to ACCEL\n", SDL_GetError()); fflush(fLog); }
+            ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
+        }
+        if (!ren) {
+            if (fLog) { fprintf(fLog, "WARN: ACCEL renderer failed (%s), fallback to SOFTWARE\n", SDL_GetError()); fflush(fLog); }
+            ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
+        }
+        if (!ren) {
+            if (fLog) { fprintf(fLog, "FATAL: All renderers failed: %s\n", SDL_GetError()); fflush(fLog); }
+        }
+    }
+    if (ren) {
+        SDL_RenderSetLogicalSize(ren, 1280, 720);
+        logStep("5: renderer ok");
+    }
 
     std::string fontPath = getAssetPath("font.ttf");
 #ifdef __ANDROID__
