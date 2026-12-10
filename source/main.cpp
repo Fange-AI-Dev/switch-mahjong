@@ -1323,6 +1323,7 @@ int main(int argc, char* argv[]) {
     bool diceNeedPickDealer = false;
 
     bool optHu = false, optGang = false, optPeng = false;
+    bool hideSelfActionBtn = false;
     std::vector<std::pair<int, int>> optChis;
     std::string statusMsg = "";
     Uint32 aiTimer = 0;
@@ -1469,6 +1470,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
     };
 
     auto playerDrawAndEnterTurn = [&](bool fromGang) {
+        hideSelfActionBtn = false;
         if (wall.empty()) {
             phase = 3;
             hasWinPanel = true;
@@ -2142,13 +2144,14 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         if (phase == 0 && !playerHand.empty()) {
-            if (touchTapped && touchY >= 460 && touchY <= 510) {
+            if (touchTapped && !hideSelfActionBtn && touchY >= 460 && touchY <= 510) {
                 if (touchX >= 420 && touchX <= 615) {
                     bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
                     if (noVoid && canSeatWin(playerHand, allow7)) kDown |= HidNpadButton_Y;
                     else kDown |= HidNpadButton_L;
                     touchTapped = false;
                 } else if (touchX >= 645 && touchX <= 810) {
+                    hideSelfActionBtn = true;
                     playSfx(gSfxPlay);
                     touchTapped = false;
                 }
@@ -2483,7 +2486,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
 
         drawText(ren, fontSmall, statusMsg, 25, 8, cYellow);
         std::string topRight = "第" + std::to_string(roundNum) + "局(胜" + std::to_string(totalWins) + "/负" + std::to_string(totalLosses) +
-                               ") | 点数:" + std::to_string(playerScore) + " | 余牌:" + std::to_string(wall.size());
+                               ") | 点数:" + std::to_string(playerScore);
         drawText(ren, fontSmall, topRight, 540, 8, cGold);
 
         auto getAiAvatar = [&](int aiIdx) -> SDL_Texture* {
@@ -2634,8 +2637,33 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             drawText(ren, fontSmall, "桌面剩余牌山：" + std::to_string(wall.size()) + " 张", centerHub.x + 14, centerHub.y + 72, cWhite);
         }
 
-        // 2. 绘制四家各自门前顺序牌河（最新打出的一张带金色高亮框）
-        auto drawSeatRiver = [&](int seat, int baseX, int baseY, int cols, int tw, int th, int gapX, int gapY, int maxShow) {
+        // 2. 绘制四家各自门前顺序牌河（牌头统一朝向桌面中央，真实俯视视角）
+        auto drawRotatedRiverTile = [&](const Tile& t, SDL_Rect dst, bool isLatest, double angle) {
+            if (angle == 0.0) {
+                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
+                return;
+            }
+            // 先在竖向标准尺寸 (35x42) 离屏纹理上绘制牌面，再旋转贴图
+            int baseW = 35, baseH = 42;
+            SDL_Texture* tmpTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
+            if (!tmpTex) {
+                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
+                return;
+            }
+            SDL_SetTextureBlendMode(tmpTex, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderTarget(ren, tmpTex);
+            SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
+            SDL_RenderClear(ren);
+            drawMahjongTile(ren, fontSmall, fontSmall, t, {0, 0, baseW, baseH}, isLatest);
+            SDL_SetRenderTarget(ren, nullptr);
+
+            // 若旋转 90 或 270 度，目标框为横置 (42x35)，居中对齐后旋转
+            SDL_Rect renderDst = {dst.x + (dst.w - baseW) / 2, dst.y + (dst.h - baseH) / 2, baseW, baseH};
+            SDL_RenderCopyEx(ren, tmpTex, nullptr, &renderDst, angle, nullptr, SDL_FLIP_NONE);
+            SDL_DestroyTexture(tmpTex);
+        };
+
+        auto drawSeatRiver = [&](int seat, int baseX, int baseY, int cols, int tw, int th, int gapX, int gapY, int maxShow, double angle) {
             int sz = (int)seatDiscards[seat].size();
             int st = std::max(0, sz - maxShow);
             for (int i = st; i < sz; ++i) {
@@ -2644,18 +2672,18 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                 int r = idx / cols;
                 SDL_Rect tr = {baseX + c * (tw + gapX), baseY + r * (th + gapY), tw, th};
                 bool isLatest = (seat == lastDiscardSeat && i == sz - 1);
-                drawMahjongTile(ren, fontSmall, fontSmall, seatDiscards[seat].at(i), tr, isLatest);
+                drawRotatedRiverTile(seatDiscards[seat].at(i), tr, isLatest, angle);
             }
         };
 
-        // 对家牌河（上方居中：2排 × 10列）
-        drawSeatRiver(1, 472, 174, 10, 32, 38, 2, 3, 20);
-        // 你的牌河（下方居中：2排 × 10列）
-        drawSeatRiver(3, 472, 374, 10, 32, 38, 2, 3, 20);
-        // 上家牌河（左侧门前：5排 × 5列）
-        drawSeatRiver(2, 276, 182, 5, 34, 42, 2, 4, 25);
-        // 下家牌河（右侧门前：5排 × 5列）
-        drawSeatRiver(0, 826, 182, 5, 34, 42, 2, 4, 25);
+        // 对家牌河（上方居中：2排 × 9列，倒立180°朝向中央）
+        drawSeatRiver(1, 474, 166, 9, 35, 42, 3, 4, 18, 180.0);
+        // 你的牌河（下方居中：2排 × 9列，正立0°朝向中央）
+        drawSeatRiver(3, 474, 372, 9, 35, 42, 3, 4, 18, 0.0);
+        // 上家牌河（左侧门前：横置牌 42x34，6行 × 4列，右旋90°朝向中央）
+        drawSeatRiver(2, 276, 178, 4, 42, 34, 3, 4, 24, 90.0);
+        // 下家牌河（右侧门前：横置牌 42x34，6行 × 4列，左旋270°朝向中央）
+        drawSeatRiver(0, 822, 178, 4, 42, 34, 3, 4, 24, 270.0);
 
         // 四家红金【庄】字徽章显示
         auto drawDealerBadge = [&](int bx, int by) {
@@ -2726,14 +2754,6 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                     gangNotice = "★ 摸到碰牌【" + firstTile.label + "】可加杠！点此开杠 ★";
                     break;
                 }
-            }
-            if (!gangNotice.empty()) {
-                SDL_Rect gBanner = {430, 460, 440, 40};
-                SDL_SetRenderDrawColor(ren, 180, 35, 35, 245);
-                SDL_RenderFillRect(ren, &gBanner);
-                SDL_SetRenderDrawColor(ren, 253, 224, 71, 255);
-                SDL_RenderDrawRect(ren, &gBanner);
-                drawText(ren, fontSmall, gangNotice, gBanner.x + 14, gBanner.y + 9, cYellow);
             }
             if (gameMode == 1) {
                 bool menQing = true;
@@ -2877,7 +2897,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             else if (optGang) actBtnLabel = "明杠！";
             else if (optPeng) actBtnLabel = "碰牌！";
             else if (!optChis.empty()) actBtnLabel = "吃牌！";
-        } else if (phase == 0 && !playerRiichiDeclared) {
+        } else if (phase == 0 && !playerRiichiDeclared && !hideSelfActionBtn) {
             bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
             if (noVoid && canSeatWin(playerHand, allow7)) actBtnLabel = "自摸胡！";
             else {
