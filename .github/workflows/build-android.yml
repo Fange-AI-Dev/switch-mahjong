@@ -106,26 +106,34 @@ jobs:
         run: |
           set -e
           chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../TonightNoWin-raw.apk
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            ./gradlew assembleRelease
-            echo "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > ../tonightnowin.jks
-            "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk ../TonightNoWin-aligned.apk
-            "$BUILD_TOOLS/apksigner" sign \
-              --ks ../tonightnowin.jks \
-              --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" \
-              --ks-key-alias "$ANDROID_KEY_ALIAS" \
-              --key-pass "pass:$ANDROID_KEY_PASSWORD" \
-              --out ../TonightNoWin.apk \
-              ../TonightNoWin-aligned.apk
-            "$BUILD_TOOLS/apksigner" verify --print-certs ../TonightNoWin.apk
-            rm -f ../tonightnowin.jks ../TonightNoWin-aligned.apk
-            echo "✅ 已使用永久固定证书完成 Release 正式签名！"
+
+          if [ -f "../tonightnowin.jks" ]; then
+            cp ../tonightnowin.jks ../use.jks
+            PASS="123456"
+            ALIAS="tonightnowin"
+          elif [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > ../use.jks
+            PASS="$ANDROID_KEYSTORE_PASSWORD"
+            ALIAS="$ANDROID_KEY_ALIAS"
           else
-            echo "⚠️ 未检测到 ANDROID_KEYSTORE_BASE64，回退为 Debug 测试签名"
-            ./gradlew assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk ../TonightNoWin.apk
+            echo "❌ 错误：未找到 tonightnowin.jks 且 Secrets 为空！"
+            exit 1
           fi
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 ../TonightNoWin-raw.apk ../TonightNoWin-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks ../use.jks \
+            --ks-pass "pass:$PASS" \
+            --ks-key-alias "$ALIAS" \
+            --key-pass "pass:$PASS" \
+            --out ../TonightNoWin.apk \
+            ../TonightNoWin-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --print-certs ../TonightNoWin.apk
+          rm -f ../use.jks ../TonightNoWin-raw.apk ../TonightNoWin-aligned.apk
+          echo "✅ 已使用永久固定证书完成正式签名！"
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
