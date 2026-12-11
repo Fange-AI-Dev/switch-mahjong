@@ -621,7 +621,9 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
         res.details = desc;
     }
     return res;
-bool checkHasValidRiichiYaku(const std::vector<Tile>& hand, const std::vector<Meld>& melds, bool isSelfDraw, bool declaredRiichi) {
+}
+bool checkHasValidRiichiYaku(
+const std::vector<Tile>& hand, const std::vector<Meld>& melds, bool isSelfDraw, bool declaredRiichi) {
     if (declaredRiichi || isSelfDraw) return true;
     bool menQing = true, hasChow = false;
     for (const auto& m : melds) {
@@ -1588,7 +1590,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
     auto playerDrawAndEnterTurn = [&](bool fromGang) {
         hideSelfActionBtn = false;
-        if (wall.empty()) {
+        if (!drawWithFlowerReplace(playerHand, 3)) {
             phase = 3;
             hasWinPanel = true;
             if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
@@ -1599,8 +1601,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             statusMsg = "流局！牌堆已摸完，按(R)继续下一局";
             return;
         }
-        playerHand.push_back(wall.back());
-        wall.pop_back();
         cursor = std::max(0, (int)playerHand.size() - 1);
         turn = 3; phase = 0; justDidGang = fromGang;
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
@@ -1722,7 +1722,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 if (!ai.gangVoice) ai.gangVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_gang.wav").c_str());
                 playVoice(ai.gangVoice, gSfxGang ? gSfxGang : gSfxPlay, true);
                 applySichuanGangMoney(seat, false);
-                drawWithFlowerReplace(ai.hand, turn);
+                drawWithFlowerReplace(ai.hand, seat);
                 if (!hasVoidTiles(ai.hand, voidSuit.at(seat)) && (gameMode != 7 || seatKnocked[seat]) && canWinShape(ai.hand, allow7, true)) {
                     ai.bubble = ai.huLine;
                     if (!ais.at(seat).huVoice) ais.at(seat).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_hu.wav").c_str());
@@ -2226,8 +2226,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                  "・112 张极速牌局：108 张万筒条 + 4 张【红中】万能百搭赖子",
                  "・红中可替代任意一张牌凑顺刻或七对子（不可打出，起手4红中天胡）",
                  "・仅限自摸胡牌，胡牌后自动翻开 4 张奖马牌（1/5/9及红中中马翻倍）",
-                 "・初始筹码：50,000 分（负分破产结算）", {220, 38, 38, 255}}
-                        {"8. 上海敲麻", "8. 上海敲麻", "花牌・敲牌",
+                 "・初始筹码：50,000 分（负分破产结算）", {220, 38, 38, 255}},
+                {"8. 上海敲麻", "8. 上海敲麻", "花牌・敲牌",
                  "・144 张全副牌（含春夏秋冬梅兰竹菊 8 张花牌），摸花自动补牌",
                  "・独创【敲牌报听】机制：听牌后点击宣言敲牌锁定手牌，无敲不胡",
                  "・底花 1 花起算，叠加门清、自摸、清一色与补花，设 20 花勒子封顶",
@@ -2459,7 +2459,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         turn = nextActiveSeat(3); phase = 1; aiTimer = SDL_GetTicks();
                         statusMsg = "(立直宣言！) 投入1000点立直棒，等待牌友出牌...";
                     }
-                                } else if (gameMode == 7 && !seatKnocked[3] && (kDown & HidNpadButton_ZR)) {
+                } else {
+                    statusMsg = "无法立直(需门前清、点数>=1000且打出当前牌后听牌)";
+                }
+            } else if (gameMode == 7 && !seatKnocked[3] && (kDown & HidNpadButton_ZR)) {
                 auto tempHand = playerHand;
                 tempHand.erase(tempHand.begin() + cursor);
                 if (!getTenpaiTiles(tempHand, false).empty()) {
@@ -2475,9 +2478,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     }
                 } else {
                     statusMsg = "无法敲牌(打出当前牌后必须处于听牌状态)";
-                }
-                } else {
-                    statusMsg = "无法立直(需门前清、点数>=1000且打出当前牌后听牌)";
                 }
             } else if ((kDown & HidNpadButton_Y) && noVoidLeft && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) {
                 playVoice(gSfxHu, nullptr, true);
@@ -2545,12 +2545,17 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 if (turn == 3) playerDrawAndEnterTurn(false);
                 else aiTimer = SDL_GetTicks();
             } else if (SDL_GetTicks() - aiTimer >= 1200) {
-        if (!drawWithFlowerReplace(playerHand, 3)) {
-            phase = 3; hasWinPanel = true;
-            lastWinResult = {3, "本局流局结算", "牌墙已全部摸完，无人胡牌", {0, 0, 0, 0}, {}, 0};
-            statusMsg = "流局！牌堆已摸完，按(R)继续下一局";
-            return;
-        }
+                AIPlayer& ai = ais.at(turn);
+                if (!drawWithFlowerReplace(ai.hand, turn)) {
+                    phase = 3;
+                    hasWinPanel = true;
+                    if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
+                        lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
+                    } else {
+                        lastWinResult = {3, "本局流局结算", "牌墙已全部摸完，无人胡牌（本局不计盈亏）", {0, 0, 0, 0}, {}, 0};
+                    }
+                    statusMsg = "流局！牌堆已摸完，点击下方按钮继续下一局";
+                } else {
                     bool aiDidSelfGang = false;
                     Tile aiGangTile{0, 1, ""};
                     for (size_t i = 0; i < ai.hand.size(); ++i) {
@@ -2595,11 +2600,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         int paramExtra = (gameMode == 7) ? (int)seatFlowers[turn].size() : 0;
                         handleSeatWin(evaluateWinFull(turn, ai.name, ai.hand, ai.melds, gameMode, true, aiDidSelfGang,
                                                       false, false, actualDora, -1, paramExtra, wall), true, -1);
-                        ai.bubble = ai.huLine;
-                        if (!ais.at(turn).huVoice) ais.at(turn).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_hu.wav").c_str());
-                        playVoice(ai.huVoice, gSfxHu, true);
-                        handleSeatWin(evaluateWinFull(turn, ai.name, ai.hand, ai.melds, gameMode, true, aiDidSelfGang,
-                                                      false, false, actualDora, -1, 0, wall), true, -1);
                     } else {
                         int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(turn), gameMode == 6);
                         Tile out = ai.hand.at(dropIdx);
@@ -2909,8 +2909,8 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             modeLine = std::string(gameMode == 4 ? "四川血流" : "四川血战") + " | 你缺[" + suitNameCN(voidSuit.at(3)) + "]";
         } else if (gameMode == 3) modeLine = "广东推倒胡 | 1/5/9及东风中马";
         else if (gameMode == 6) modeLine = "红中赖子 | 万能百搭・翻4马";
-        else modeLine = "经典大众麻将 | 全国通用规则";
         else if (gameMode == 7) modeLine = "上海敲麻 | 你花:" + std::to_string(seatFlowers[3].size()) + " | 20花勒子";
+        else modeLine = "经典大众麻将 | 全国通用规则";
         drawText(ren, fontSmall, modeLine, centerHub.x + 14, centerHub.y + 10, cGold);
 
         if (gameMode == 2 || gameMode == 4) {
