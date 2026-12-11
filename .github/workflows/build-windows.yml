@@ -53,7 +53,7 @@ jobs:
           EOF
           mkdir -p mingw_deps && cd mingw_deps
           for repo in libsdl-org/SDL libsdl-org/SDL_image libsdl-org/SDL_mixer libsdl-org/SDL_ttf; do
-            TAG=$(gh release list -R "$repo" --limit 20 | awk '{print $1}' | grep '^release-2\.' | head -n 1)
+            TAG=$(gh release list -R "$repo" --limit 30 --json tagName -q '.[].tagName' | grep '^release-2\.' | head -n 1)
             echo "Downloading $repo ($TAG)..."
             gh release download "$TAG" -R "$repo" -p "*-mingw.tar.gz"
           done
