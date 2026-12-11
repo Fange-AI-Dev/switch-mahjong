@@ -2711,6 +2711,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     lastDiscardSeat = -1;
                 }
                 removeOneTile(playerHand, lastDiscard.suit, lastDiscard.val);
+                removeOneTile(playerHand, lastDiscard.suit, lastDiscard.val);
                 playerMelds.push_back({1, {lastDiscard, lastDiscard, lastDiscard}});
                 playVoice(gSfxPeng, gSfxPlay, true);
                 std::sort(playerHand.begin(), playerHand.end());
@@ -2786,9 +2787,12 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             int tw = (phase == 3) ? 26 : 22, th = (phase == 3) ? 38 : 34;
             int startX = 640 - (cnt * (tw + 2)) / 2;
             for (int k = 0; k < cnt; ++k) {
-                SDL_Rect hr = {startX + k * (tw + 2), 124, tw, th};
-                if (phase == 3) drawMahjongTile(ren, fontSmall, fontSmall, ais.at(1).hand.at(k), hr, false);
-                else drawTileBack3D(ren, hr, 0);
+                if (phase == 3) {
+                    SDL_Rect hr = {startX + (cnt - 1 - k) * (tw + 2), 124, tw, th};
+                    drawRotatedTile(ais.at(1).hand.at(k), hr, false, 180.0);
+                } else {
+                    drawTileBack3D(ren, {startX + k * (tw + 2), 124, tw, th}, 0);
+                }
             }
 
          int mx = 855, my = 42;
@@ -2867,8 +2871,8 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             if (phase == 3) {
                 for (int k = 0; k < cnt; ++k) {
                     int col = k / 7, row = k % 7;
-                    SDL_Rect hr = {1018 + col * 24, 172 + row * 34, 22, 31};
-                    drawMahjongTile(ren, fontSmall, fontSmall, ais.at(0).hand.at(k), hr, false);
+                    SDL_Rect hr = {988 + col * 38, 172 + (6 - row) * 30, 35, 27};
+                    drawRotatedTile(ais.at(0).hand.at(k), hr, false, 270.0);
                 }
             } else {
                 int tw = 34, th = 16;
@@ -2929,13 +2933,29 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         }
 
         // 2. 绘制四家各自门前顺序牌河（牌头统一朝向桌面中央，真实俯视视角）
-        auto drawRotatedRiverTile = [&](const Tile& t, SDL_Rect dst, bool isLatest, double angle) {
+        auto drawRotatedTile = [&](const Tile& t, SDL_Rect dst, bool isLatest, double angle) {
             if (angle == 0.0) {
                 drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
                 return;
             }
-            // 先在竖向标准尺寸 (35x42) 离屏纹理上绘制牌面，再旋转贴图
-            int baseW = 35, baseH = 42;
+            int baseW = (angle == 90.0 || angle == 270.0) ? dst.h : dst.w;
+            int baseH = (angle == 90.0 || angle == 270.0) ? dst.w : dst.h;
+            SDL_Texture* tmpTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
+            if (!tmpTex) {
+                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
+                return;
+            }
+            SDL_SetTextureBlendMode(tmpTex, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderTarget(ren, tmpTex);
+            SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
+            SDL_RenderClear(ren);
+            drawMahjongTile(ren, fontSmall, fontSmall, t, {0, 0, baseW, baseH}, isLatest);
+            SDL_SetRenderTarget(ren, nullptr);
+
+            SDL_Rect renderDst = {dst.x + (dst.w - baseW) / 2, dst.y + (dst.h - baseH) / 2, baseW, baseH};
+            SDL_RenderCopyEx(ren, tmpTex, nullptr, &renderDst, angle, nullptr, SDL_FLIP_NONE);
+            SDL_DestroyTexture(tmpTex);
+        };
             SDL_Texture* tmpTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
             if (!tmpTex) {
                 drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
@@ -2985,7 +3005,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                     tr = {822 + c * 45, 178 + (5 - r) * 38, 42, 34};
                     angle = 270.0;
                 }
-                drawRotatedRiverTile(seatDiscards[seat].at(i), tr, isLatest, angle);
+                drawRotatedTile(seatDiscards[seat].at(i), tr, isLatest, angle);
             }
         };
 
@@ -3052,8 +3072,9 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         }
 
         if (phase == 2) {
-            // 顶部状态栏下方半透明圆角悬浮小胶囊 (不遮挡牌河与三家手牌)
-            SDL_Rect cap = {400, 44, 480, 36};
+            // 紧贴【吃碰杠胡 / 取消】按钮正上方悬浮，视线零跳转
+            int capY = (optChis.size() > 1) ? 365 : 420;
+            SDL_Rect cap = {400, capY, 480, 36};
             int r = 18;
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 136, 19, 24, 205);
@@ -3139,8 +3160,8 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             drawMahjongTile(ren, fontBig, fontSmall, playerHand.at(i), card, selected);
         }
         if (phase == 3 && hasWinPanel) {
-            // 紧凑居中悬浮框 (y: 168 ~ 424)，四周完全让出三家摊牌与底部玩家手牌
-            SDL_Rect panel = {265, 168, 750, 256};
+            // 紧凑居中悬浮框 (x: 300~980, y: 168~424)，四周完全让出三家旋转摊牌与底部手牌
+            SDL_Rect panel = {300, 168, 680, 256};
             SDL_SetRenderDrawColor(ren, lastWinResult.winnerSeat == 3 ? 115 : 32, 22, 24, 246);
             SDL_RenderFillRect(ren, &panel);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
@@ -3195,7 +3216,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                         // wall.back() 是下一张原本要摸的牌
                         const Tile& wt = wall.at((int)wall.size() - 1 - idx);
                         int col = idx % 15, row = idx / 15;
-                        SDL_Rect wr = {panel.x + 24 + col * 47, panel.y + 46 + row * 48, 42, 42};
+                        SDL_Rect wr = {panel.x + 24 + col * 42, panel.y + 46 + row * 48, 38, 40};
                         drawMahjongTile(ren, fontSmall, fontSmall, wt, wr, idx == 0);
                     }
                     if ((int)wall.size() > 60) {
