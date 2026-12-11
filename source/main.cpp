@@ -2768,6 +2768,29 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             }
             return cur;
         };
+        auto drawRotatedTile = [&](const Tile& t, SDL_Rect dst, bool isLatest, double angle) {
+            if (angle == 0.0) {
+                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
+                return;
+            }
+            int baseW = (angle == 90.0 || angle == 270.0) ? dst.h : dst.w;
+            int baseH = (angle == 90.0 || angle == 270.0) ? dst.w : dst.h;
+            SDL_Texture* tmpTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
+            if (!tmpTex) {
+                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
+                return;
+            }
+            SDL_SetTextureBlendMode(tmpTex, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderTarget(ren, tmpTex);
+            SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
+            SDL_RenderClear(ren);
+            drawMahjongTile(ren, fontSmall, fontSmall, t, {0, 0, baseW, baseH}, isLatest);
+            SDL_SetRenderTarget(ren, nullptr);
+
+            SDL_Rect renderDst = {dst.x + (dst.w - baseW) / 2, dst.y + (dst.h - baseH) / 2, baseW, baseH};
+            SDL_RenderCopyEx(ren, tmpTex, nullptr, &renderDst, angle, nullptr, SDL_FLIP_NONE);
+            SDL_DestroyTexture(tmpTex);
+        };
 
         {
             SDL_Rect topBox = {435, 36, 410, 84};
@@ -2829,8 +2852,8 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             if (phase == 3) {
                 for (int k = 0; k < cnt; ++k) {
                     int col = k / 7, row = k % 7;
-                    SDL_Rect hr = {216 + col * 24, 172 + row * 34, 22, 31};
-                    drawMahjongTile(ren, fontSmall, fontSmall, ais.at(2).hand.at(k), hr, false);
+                    SDL_Rect hr = {216 + col * 38, 172 + row * 30, 35, 27};
+                    drawRotatedTile(ais.at(2).hand.at(k), hr, false, 90.0);
                 }
             } else {
                 int tw = 34, th = 16;
@@ -2933,46 +2956,6 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         }
 
         // 2. 绘制四家各自门前顺序牌河（牌头统一朝向桌面中央，真实俯视视角）
-        auto drawRotatedTile = [&](const Tile& t, SDL_Rect dst, bool isLatest, double angle) {
-            if (angle == 0.0) {
-                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
-                return;
-            }
-            int baseW = (angle == 90.0 || angle == 270.0) ? dst.h : dst.w;
-            int baseH = (angle == 90.0 || angle == 270.0) ? dst.w : dst.h;
-            SDL_Texture* tmpTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
-            if (!tmpTex) {
-                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
-                return;
-            }
-            SDL_SetTextureBlendMode(tmpTex, SDL_BLENDMODE_BLEND);
-            SDL_SetRenderTarget(ren, tmpTex);
-            SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
-            SDL_RenderClear(ren);
-            drawMahjongTile(ren, fontSmall, fontSmall, t, {0, 0, baseW, baseH}, isLatest);
-            SDL_SetRenderTarget(ren, nullptr);
-
-            SDL_Rect renderDst = {dst.x + (dst.w - baseW) / 2, dst.y + (dst.h - baseH) / 2, baseW, baseH};
-            SDL_RenderCopyEx(ren, tmpTex, nullptr, &renderDst, angle, nullptr, SDL_FLIP_NONE);
-            SDL_DestroyTexture(tmpTex);
-        };
-            SDL_Texture* tmpTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
-            if (!tmpTex) {
-                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
-                return;
-            }
-            SDL_SetTextureBlendMode(tmpTex, SDL_BLENDMODE_BLEND);
-            SDL_SetRenderTarget(ren, tmpTex);
-            SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
-            SDL_RenderClear(ren);
-            drawMahjongTile(ren, fontSmall, fontSmall, t, {0, 0, baseW, baseH}, isLatest);
-            SDL_SetRenderTarget(ren, nullptr);
-
-            // 若旋转 90 或 270 度，目标框为横置 (42x35)，居中对齐后旋转
-            SDL_Rect renderDst = {dst.x + (dst.w - baseW) / 2, dst.y + (dst.h - baseH) / 2, baseW, baseH};
-            SDL_RenderCopyEx(ren, tmpTex, nullptr, &renderDst, angle, nullptr, SDL_FLIP_NONE);
-            SDL_DestroyTexture(tmpTex);
-        };
 
         auto drawSeatRiver = [&](int seat) {
             int sz = (int)seatDiscards[seat].size();
