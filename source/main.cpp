@@ -682,7 +682,8 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
             if (TTF_SizeUTF8(font, testLine.c_str(), &w, &h) != 0) {
                 w = (int)testLine.size() * 10;
             }
-            if (!curLine.empty() && w > maxW) {
+            bool isTailPunct = (ch == "！" || ch == "。" || ch == "，" || ch == "、" || ch == "？" || ch == "!" || ch == "." || ch == ",");
+            if (!curLine.empty() && w > maxW && !isTailPunct) {
                 drawTextImpl(ren, font, curLine, x, curY, 0, color);
                 curLine = ch;
                 curY += lineH;
@@ -1356,6 +1357,7 @@ int main(int argc, char* argv[]) {
     Tile lastDiscard{0, 1, ""};
     int lastDiscardFrom = -1;
     bool justDidGang = false, playerRiichiDeclared = false, playerIppatsu = false, hasWinPanel = false;
+    bool showWallReview = false;
     WinResult lastWinResult{3, "本局流局结算", "牌墙已摸完", {0, 0, 0, 0}, {}, 0};
     std::vector<std::string> xuezhanLogs;
     std::vector<int> voidSuit = {-1, -1, -1, -1};
@@ -1575,7 +1577,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         playerHand.clear(); playerMelds.clear(); xuezhanLogs.clear();
         for (int s = 0; s < 4; ++s) seatDiscards[s].clear();
         lastDiscardSeat = -1;
-        hasWinPanel = false; justDidGang = false; hideSelfActionBtn = false;
+        hasWinPanel = false; justDidGang = false; hideSelfActionBtn = false; showWallReview = false;
         playerRiichiDeclared = false; playerIppatsu = false; playerXueliuAuto = false;
         voidSuit = {-1, -1, -1, -1};
         hasWonSeat = {false, false, false, false};
@@ -2131,10 +2133,20 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             continue;
         }
         if (kDown & HidNpadButton_Minus) { hasPausedGame = true; inMenu = true; playSfx(gSfxPlay); continue; }
-             if (phase == 3 && touchTapped && touchX >= 520 && touchX <= 760 && touchY >= 535 && touchY <= 585) {
-         kDown |= HidNpadButton_R;
-         touchTapped = false;
-     }
+             if (phase == 3 && touchTapped && touchY >= 432 && touchY <= 478) {
+                 if (touchX >= 370 && touchX <= 610) {
+                     showWallReview = !showWallReview;
+                     playSfx(gSfxPlay);
+                     touchTapped = false;
+                 } else if (touchX >= 640 && touchX <= 880) {
+                     kDown |= HidNpadButton_R;
+                     touchTapped = false;
+                 }
+             }
+             if (phase == 3 && (kDown & HidNpadButton_X)) {
+                 showWallReview = !showWallReview;
+                 playSfx(gSfxPlay);
+             }
      if (kDown & HidNpadButton_R) startNewGame((kHeld & HidNpadButton_L) != 0);
 
         if (phase == 5) {
@@ -2560,9 +2572,13 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             drawTextWrapped(ren, fontSmall, ais.at(1).bubble, bub.x + 10, bub.y + 8, 290, cDark);
 
             int cnt = (int)ais.at(1).hand.size();
-            int tw = 22, th = 34;
+            int tw = (phase == 3) ? 26 : 22, th = (phase == 3) ? 38 : 34;
             int startX = 640 - (cnt * (tw + 2)) / 2;
-            for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {startX + k * (tw + 2), 126, tw, th}, 0);
+            for (int k = 0; k < cnt; ++k) {
+                SDL_Rect hr = {startX + k * (tw + 2), 124, tw, th};
+                if (phase == 3) drawMahjongTile(ren, fontSmall, fontSmall, ais.at(1).hand.at(k), hr, false);
+                else drawTileBack3D(ren, hr, 0);
+            }
 
          int mx = 855, my = 42;
          for (size_t idx = 0; idx < ais.at(1).melds.size(); ++idx) {
@@ -2595,9 +2611,17 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             drawTextWrapped(ren, fontSmall, ais.at(2).bubble, bub.x + 10, bub.y + 18, 158, cDark);
 
             int cnt = (int)ais.at(2).hand.size();
-            int tw = 34, th = 16;
-            int startY = 315 - (cnt * (th + 2)) / 2;
-            for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {220, startY + k * (th + 2), tw, th}, 1);
+            if (phase == 3) {
+                for (int k = 0; k < cnt; ++k) {
+                    int col = k / 7, row = k % 7;
+                    SDL_Rect hr = {216 + col * 24, 172 + row * 34, 22, 31};
+                    drawMahjongTile(ren, fontSmall, fontSmall, ais.at(2).hand.at(k), hr, false);
+                }
+            } else {
+                int tw = 34, th = 16;
+                int startY = 315 - (cnt * (th + 2)) / 2;
+                for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {220, startY + k * (th + 2), tw, th}, 1);
+            }
 
           int mx = 14, my = 42;
           for (size_t idx = 0; idx < ais.at(2).melds.size(); ++idx) {
@@ -2629,9 +2653,17 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             drawTextWrapped(ren, fontSmall, ais.at(0).bubble, bub.x + 10, bub.y + 18, 158, cDark);
 
             int cnt = (int)ais.at(0).hand.size();
-            int tw = 34, th = 16;
-            int startY = 315 - (cnt * (th + 2)) / 2;
-            for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {1026, startY + k * (th + 2), tw, th}, 2);
+            if (phase == 3) {
+                for (int k = 0; k < cnt; ++k) {
+                    int col = k / 7, row = k % 7;
+                    SDL_Rect hr = {1018 + col * 24, 172 + row * 34, 22, 31};
+                    drawMahjongTile(ren, fontSmall, fontSmall, ais.at(0).hand.at(k), hr, false);
+                }
+            } else {
+                int tw = 34, th = 16;
+                int startY = 315 - (cnt * (th + 2)) / 2;
+                for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {1026, startY + k * (th + 2), tw, th}, 2);
+            }
 
        int mx = 1068, my = 472;
        for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
@@ -2760,7 +2792,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         if (dealerSeat == 1) drawDealerBadge(375, 42);
         else if (dealerSeat == 2) drawDealerBadge(152, 156);
         else if (dealerSeat == 0) drawDealerBadge(1074, 156);
-        else if (dealerSeat == 3) drawDealerBadge(30, 515);
+        else if (dealerSeat == 3) drawDealerBadge(30, 496);
 
         if (phase == 5) {
             SDL_Rect dBox = {430, 220, 420, 195};
@@ -2864,60 +2896,81 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             drawMahjongTile(ren, fontBig, fontSmall, playerHand.at(i), card, selected);
         }
         if (phase == 3 && hasWinPanel) {
-            int extraH = ((gameMode == 2 || gameMode == 4) && xuezhanLogs.size() > 1) ? std::min((int)xuezhanLogs.size(), 6) * 28 : 0;
-            int panelH = (lastWinResult.horseTiles.empty() ? 240 : 300) + extraH;
-            SDL_Rect panel = {210, 145, 860, panelH};
-            SDL_SetRenderDrawColor(ren, lastWinResult.winnerSeat == 3 ? 120 : 40, 20, 20, 245);
+            // 紧凑居中悬浮框 (y: 168 ~ 425)，四周完全让出三家摊牌与底部玩家手牌
+            SDL_Rect panel = {210, 115, 860, panelH};
+            SDL_SetRenderDrawColor(ren, lastWinResult.winnerSeat == 3 ? 115 : 32, 22, 24, 246);
             SDL_RenderFillRect(ren, &panel);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
             SDL_RenderDrawRect(ren, &panel);
 
-            drawText(ren, fontBig, lastWinResult.title, panel.x + 30, panel.y + 18, cGold);
+            if (!showWallReview) {
+                drawText(ren, fontBig, lastWinResult.title, panel.x + 24, panel.y + 14, cGold);
 
-            std::vector<int> netDeltas = {
-                ais.at(0).score - roundStartScores.at(0),
-                ais.at(1).score - roundStartScores.at(1),
-                ais.at(2).score - roundStartScores.at(2),
-                playerScore - roundStartScores.at(3)
-            };
-            auto fmtDelta = [](int d) -> std::string { return (d >= 0 ? "+" : "") + std::to_string(d); };
-            std::string netLine = "本局总盈亏：你 " + fmtDelta(netDeltas.at(3)) +
-                                  " | 下家 " + fmtDelta(netDeltas.at(0)) +
-                                  " | 对家 " + fmtDelta(netDeltas.at(1)) +
-                                  " | 上家 " + fmtDelta(netDeltas.at(2));
+                std::vector<int> netDeltas = {
+                    ais.at(0).score - roundStartScores.at(0),
+                    ais.at(1).score - roundStartScores.at(1),
+                    ais.at(2).score - roundStartScores.at(2),
+                    playerScore - roundStartScores.at(3)
+                };
+                auto fmtDelta = [](int d) -> std::string { return (d >= 0 ? "+" : "") + std::to_string(d); };
+                std::string netLine = "本局盈亏：你 " + fmtDelta(netDeltas.at(3)) +
+                                      " | 下家 " + fmtDelta(netDeltas.at(0)) +
+                                      " | 对家 " + fmtDelta(netDeltas.at(1)) +
+                                      " | 上家 " + fmtDelta(netDeltas.at(2));
 
-            if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
-                int startLog = std::max(0, (int)xuezhanLogs.size() - 6);
-                int showCnt = (int)xuezhanLogs.size() - startLog;
-                for (int idx = 0; idx < showCnt; ++idx) {
-                    drawText(ren, fontSmall, "• " + xuezhanLogs.at(startLog + idx), panel.x + 30, panel.y + 58 + idx * 25, idx % 2 == 0 ? cWhite : cCyan);
+                if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
+                    int startLog = std::max(0, (int)xuezhanLogs.size() - 4);
+                    int showCnt = (int)xuezhanLogs.size() - startLog;
+                    for (int idx = 0; idx < showCnt; ++idx) {
+                        drawText(ren, fontSmall, "• " + xuezhanLogs.at(startLog + idx), panel.x + 24, panel.y + 48 + idx * 24, idx % 2 == 0 ? cWhite : cCyan);
+                    }
+                    drawText(ren, fontSmall, netLine, panel.x + 24, panel.y + 150, cGold);
+                } else {
+                    drawTextWrapped(ren, fontSmall, "番型明细：" + lastWinResult.details, panel.x + 24, panel.y + 50, 700, cWhite);
+                    drawText(ren, fontSmall, netLine, panel.x + 24, panel.y + 104, cGold);
                 }
-                drawText(ren, fontSmall, netLine, panel.x + 30, panel.y + 58 + showCnt * 25 + 6, cGold);
-            }else {
-                drawText(ren, fontSmall, "番型明细：" + lastWinResult.details, panel.x + 30, panel.y + 62, cWhite);
-                drawText(ren, fontSmall, netLine, panel.x + 30, panel.y + 104, cGold);
+
+                if (!lastWinResult.horseTiles.empty()) {
+                    drawText(ren, fontSmall, "翻开买马牌：", panel.x + 24, panel.y + 156, cGold);
+                    for (size_t h = 0; h < lastWinResult.horseTiles.size(); ++h) {
+                        const Tile& ht = lastWinResult.horseTiles.at(h);
+                        bool isHit = (ht.suit < 3 && (ht.val == 1 || ht.val == 5 || ht.val == 9)) ||
+                                     (gameMode == 6 ? (ht.suit == 3 && ht.val == 5) : (ht.suit == 3 && ht.val == 1));
+                        SDL_Rect hRect = {panel.x + 150 + (int)h * 56, panel.y + 136, 40, 54};
+                        drawMahjongTile(ren, fontSmall, fontSmall, ht, hRect, isHit);
+                        if (isHit) drawText(ren, fontSmall, "中!", hRect.x + 9, hRect.y + 56, cYellow);
+                    }
+                }
+            } else {
+                // 查看未摸出的剩余牌山复盘视图
+                drawText(ren, fontBig, "剩余牌山复盘 (共剩 " + std::to_string(wall.size()) + " 张，按摸牌先后顺序)", panel.x + 24, panel.y + 12, cGold);
+                if (wall.empty()) {
+                    drawText(ren, fontBig, "本局牌山已全部摸光，无剩余牌张！", panel.x + 185, panel.y + 110, cCyan);
+                } else {
+                    int maxShow = std::min((int)wall.size(), 60); // 4排 × 15列
+                    for (int idx = 0; idx < maxShow; ++idx) {
+                        // wall.back() 是下一张原本要摸的牌
+                        const Tile& wt = wall.at((int)wall.size() - 1 - idx);
+                        int col = idx % 15, row = idx / 15;
+                        SDL_Rect wr = {panel.x + 24 + col * 47, panel.y + 46 + row * 48, 42, 42};
+                        drawMahjongTile(ren, fontSmall, fontSmall, wt, wr, idx == 0);
+                    }
+                    if ((int)wall.size() > 60) {
+                        drawText(ren, fontSmall, "...后方还有 " + std::to_string((int)wall.size() - 60) + " 张未展示", panel.x + 480, panel.y + 16, cCyan);
+                    }
+                }
             }
 
-            if (!lastWinResult.horseTiles.empty()) {
-                drawText(ren, fontSmall, "翻开买马牌：", panel.x + 30, panel.y + 162, cGold);
-                for (size_t h = 0; h < lastWinResult.horseTiles.size(); ++h) {
-                    const Tile& ht = lastWinResult.horseTiles.at(h);
-                    bool isHit = (ht.suit < 3 && (ht.val == 1 || ht.val == 5 || ht.val == 9)) || (ht.suit == 3 && ht.val == 1);
-                    SDL_Rect hRect = {panel.x + 165 + (int)h * 68, panel.y + 142, 46, 62};
-                    drawMahjongTile(ren, fontSmall, fontSmall, ht, hRect, isHit);
-                    if (isHit) drawText(ren, fontSmall, "中!", hRect.x + 12, hRect.y + 64, cYellow);
-                }
-            }
+            // 结算面板下方双按钮（y: 432~478，不挡任何人的牌）
+            SDL_Rect gBtnWall = {370, 432, 240, 46};
+            SDL_SetRenderDrawColor(ren, 30, 64, 175, 255); SDL_RenderFillRect(ren, &gBtnWall);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnWall);
+            drawText(ren, fontBig, showWallReview ? "返回结算明细 (X)" : "查看牌山复盘 (X)", gBtnWall.x + 22, gBtnWall.y + 9, cWhite);
 
-         std::string panelHint = matchOverByBankrupt
-             ? "【有人负分破产・比赛已结束】请点击下方按钮重置 50,000 分新开比赛"
-             : "请仔细查看本局盈亏明细，点击下方【下一局 / 继续】按钮开始下一局";
-         drawText(ren, fontSmall, panelHint, panel.x + 30, panel.y + panelH - 42, cYellow);
-
-         SDL_Rect gBtnNext = {520, 535, 240, 48};
-         SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnNext);
-         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnNext);
-         drawText(ren, fontBig, matchOverByBankrupt ? "重新开始比赛" : "下一局 / 继续", gBtnNext.x + 42, gBtnNext.y + 10, cWhite);
+            SDL_Rect gBtnNext = {640, 432, 240, 46};
+            SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnNext);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnNext);
+            drawText(ren, fontBig, matchOverByBankrupt ? "重新开始比赛" : "下一局 / 继续", gBtnNext.x + 42, gBtnNext.y + 9, cWhite);
         }
         if (gWinFlashTimer > 0 && SDL_GetTicks() - gWinFlashTimer < 900) {
             Uint8 alpha = (Uint8)(140 * (900 - (SDL_GetTicks() - gWinFlashTimer)) / 900);
