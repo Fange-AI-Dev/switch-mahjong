@@ -85,6 +85,12 @@ jobs:
 
           mkdir -p android_build/app/src/main/java/com/fange/tonightnowin
           printf "package com.fange.tonightnowin;\nimport org.libsdl.app.SDLActivity;\npublic class MainActivity extends SDLActivity {}\n" > android_build/app/src/main/java/com/fange/tonightnowin/MainActivity.java
+          if [ -f "$SRC_ICON" ]; then
+            mkdir -p android_build/app/src/main/res/drawable
+            convert "$SRC_ICON" -resize 320x180 -gravity center -background "#0c301c" -extent 320x180 android_build/app/src/main/res/drawable/tv_banner.png
+            sed -i 's|<application|<application android:banner="@drawable/tv_banner"|g' android_build/app/src/main/AndroidManifest.xml
+          fi
+          sed -i 's|<category android:name="android.intent.category.LAUNCHER" />|<category android:name="android.intent.category.LAUNCHER" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" />|g' android_build/app/src/main/AndroidManifest.xml
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
           sed -i -E 's/android:name="\.?SDLActivity"/android:name="com.fange.tonightnowin.MainActivity"/g' android_build/app/src/main/AndroidManifest.xml
           sed -i 's/org.libsdl.app/com.fange.tonightnowin/g' android_build/app/build.gradle
