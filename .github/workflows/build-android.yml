@@ -44,19 +44,35 @@ jobs:
           sudo apt-get update && sudo apt-get install -y fonts-wqy-microhei imagemagick python3-pip ffmpeg
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
           mkdir -p romfs/voices
-          cp /usr/share/fonts/truetype/wqy/wqy-microhei.ttc romfs/font.ttf
+          FONT_FILE=$(find /usr/share/fonts -name "wqy-microhei.ttc" | head -n 1)
+          [ -z "$FONT_FILE" ] && FONT_FILE=$(find /usr/share/fonts -name "*.ttc" -o -name "*.ttf" | head -n 1)
+          cp "$FONT_FILE" romfs/font.ttf
           mogrify -resize 160x160 romfs/ai*.png || true
           for f in romfs/voices/*.wav romfs/voices/*.mp3; do [ -f "$f" ] && ffmpeg -y -i "$f" -acodec pcm_s16le -ar 44100 -ac 2 "${f%.*}_fixed.wav" && rm -f "$f" && mv "${f%.*}_fixed.wav" "${f%.*}.wav"; done
           python3 - << 'EOF'
           import asyncio, os, subprocess, edge_tts
           nums = ["一","二","三","四","五","六","七","八","九"]
           tiles = [(f"tile_{s}_{v}", nums[v-1]+n) for s,n in enumerate(["万","筒","条"]) for v in range(1,10)] + [(f"tile_3_{v}", n) for v,n in enumerate(["东风","南风","西风","北风","红中","发财","白板"],1)]
+          extra_voices = [
+              ("riichi", "立直！", "zh-CN-XiaoxiaoNeural"),
+              ("knock", "敲牌！大家小心咯！", "zh-CN-XiaoxiaoNeural"),
+              ("buhua", "补花！", "zh-CN-XiaoxiaoNeural"),
+              ("ai0_knock", "人家敲牌啦，不许点炮哦！", "zh-CN-XiaoyiNeural"),
+              ("ai1_knock", "局势已定，我敲牌了。", "zh-CN-YunxiNeural"),
+              ("ai2_knock", "老子敲牌了，都给我小心点！", "zh-CN-YunjianNeural"),
+          ]
           async def main():
               for fn, tx in tiles:
                   wp = f"romfs/voices/{fn}.wav"
                   if os.path.exists(wp): continue
                   mp = f"/tmp/{fn}.mp3"
                   await edge_tts.Communicate(tx, "zh-CN-XiaoxiaoNeural", rate="+15%").save(mp)
+                  subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              for fn, tx, v_name in extra_voices:
+                  wp = f"romfs/voices/{fn}.wav"
+                  if os.path.exists(wp): continue
+                  mp = f"/tmp/{fn}.mp3"
+                  await edge_tts.Communicate(tx, v_name, rate="+10%").save(mp)
                   subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
           asyncio.run(main())
           EOF
@@ -77,6 +93,9 @@ jobs:
               convert "$SRC_ICON" -resize "${sz}x${sz}!" "$dir/ic_launcher.png"
               cp "$dir/ic_launcher.png" "$dir/ic_launcher_round.png"
             done
+            mkdir -p android_build/app/src/main/res/drawable
+            convert "$SRC_ICON" -resize 320x180 -gravity center -background "#0c301c" -extent 320x180 android_build/app/src/main/res/drawable/tv_banner.png
+            sed -i 's|<application|<application android:banner="@drawable/tv_banner"|g' android_build/app/src/main/AndroidManifest.xml
           fi
           printf "APP_STL := c++_static\nAPP_PLATFORM := android-24\nAPP_ABI := arm64-v8a armeabi-v7a x86_64\n" > android_build/app/jni/Application.mk
           printf "LOCAL_PATH := \$(call my-dir)\ninclude \$(CLEAR_VARS)\nLOCAL_MODULE := main\nLOCAL_C_INCLUDES := \$(LOCAL_PATH)/../SDL/include \$(LOCAL_PATH)/../SDL_image/include \$(LOCAL_PATH)/../SDL_mixer/include \$(LOCAL_PATH)/../SDL_ttf\nLOCAL_SRC_FILES := main.cpp\nLOCAL_SHARED_LIBRARIES := SDL2 SDL2_image SDL2_mixer SDL2_ttf\nLOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid\nLOCAL_CPPFLAGS += -std=c++17\ninclude \$(BUILD_SHARED_LIBRARY)\n" > android_build/app/jni/src/Android.mk
@@ -85,11 +104,6 @@ jobs:
 
           mkdir -p android_build/app/src/main/java/com/fange/tonightnowin
           printf "package com.fange.tonightnowin;\nimport org.libsdl.app.SDLActivity;\npublic class MainActivity extends SDLActivity {}\n" > android_build/app/src/main/java/com/fange/tonightnowin/MainActivity.java
-          if [ -f "$SRC_ICON" ]; then
-            mkdir -p android_build/app/src/main/res/drawable
-            convert "$SRC_ICON" -resize 320x180 -gravity center -background "#0c301c" -extent 320x180 android_build/app/src/main/res/drawable/tv_banner.png
-            sed -i 's|<application|<application android:banner="@drawable/tv_banner"|g' android_build/app/src/main/AndroidManifest.xml
-          fi
           sed -i 's|<category android:name="android.intent.category.LAUNCHER" />|<category android:name="android.intent.category.LAUNCHER" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" />|g' android_build/app/src/main/AndroidManifest.xml
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
           sed -i -E 's/android:name="\.?SDLActivity"/android:name="com.fange.tonightnowin.MainActivity"/g' android_build/app/src/main/AndroidManifest.xml
