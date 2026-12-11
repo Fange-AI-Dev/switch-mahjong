@@ -12,6 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install MinGW-w64 SDL2 & Prepare Assets
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64 mingw-w64-tools fonts-wqy-microhei imagemagick python3-pip ffmpeg zip wget
@@ -50,25 +52,11 @@ jobs:
           asyncio.run(main())
           EOF
           mkdir -p mingw_deps && cd mingw_deps
-          python3 - << 'EOF'
-          import urllib.request, json
-          repos = ["libsdl-org/SDL", "libsdl-org/SDL_image", "libsdl-org/SDL_mixer", "libsdl-org/SDL_ttf"]
-          for repo in repos:
-              api = f"https://github.com{repo}/releases"
-              req = urllib.request.Request(api, headers={"User-Agent": "Mozilla/5.0"})
-              releases = json.loads(urllib.request.urlopen(req).read().decode())
-              url = None
-              for rel in releases:
-                  if rel.get("tag_name", "").startswith("release-2."):
-                      for asset in rel.get("assets", []):
-                          if asset["name"].endswith("-mingw.tar.gz"):
-                              url = asset["browser_download_url"]
-                              fn = asset["name"]
-                              break
-                  if url: break
-              print("Downloading:", fn)
-              urllib.request.urlretrieve(url, fn)
-          EOF
+          for repo in libsdl-org/SDL libsdl-org/SDL_image libsdl-org/SDL_mixer libsdl-org/SDL_ttf; do
+            TAG=$(gh release list -R "$repo" --limit 20 | awk '{print $1}' | grep '^release-2\.' | head -n 1)
+            echo "Downloading $repo ($TAG)..."
+            gh release download "$TAG" -R "$repo" -p "*-mingw.tar.gz"
+          done
           for f in *.tar.gz; do tar -xzf "$f"; done
           sudo cp -r SDL2-*/x86_64-w64-mingw32/* /usr/x86_64-w64-mingw32/
           sudo cp -r SDL2_image-*/x86_64-w64-mingw32/* /usr/x86_64-w64-mingw32/
