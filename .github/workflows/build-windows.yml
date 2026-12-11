@@ -50,10 +50,25 @@ jobs:
           asyncio.run(main())
           EOF
           mkdir -p mingw_deps && cd mingw_deps
-          wget -q https://github.com
-          wget -q https://github.com
-          wget -q https://github.com
-          wget -q https://github.com
+          python3 - << 'EOF'
+          import urllib.request, json
+          repos = ["libsdl-org/SDL", "libsdl-org/SDL_image", "libsdl-org/SDL_mixer", "libsdl-org/SDL_ttf"]
+          for repo in repos:
+              api = f"https://github.com{repo}/releases"
+              req = urllib.request.Request(api, headers={"User-Agent": "Mozilla/5.0"})
+              releases = json.loads(urllib.request.urlopen(req).read().decode())
+              url = None
+              for rel in releases:
+                  if rel.get("tag_name", "").startswith("release-2."):
+                      for asset in rel.get("assets", []):
+                          if asset["name"].endswith("-mingw.tar.gz"):
+                              url = asset["browser_download_url"]
+                              fn = asset["name"]
+                              break
+                  if url: break
+              print("Downloading:", fn)
+              urllib.request.urlretrieve(url, fn)
+          EOF
           for f in *.tar.gz; do tar -xzf "$f"; done
           sudo cp -r SDL2-*/x86_64-w64-mingw32/* /usr/x86_64-w64-mingw32/
           sudo cp -r SDL2_image-*/x86_64-w64-mingw32/* /usr/x86_64-w64-mingw32/
