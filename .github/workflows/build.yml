@@ -7,64 +7,61 @@ on:
 permissions:
   contents: write
 jobs:
-  build:
+  build-nro:
     runs-on: ubuntu-latest
-    container: devkitpro/devkita64:20240202
     steps:
       - uses: actions/checkout@v4
-      - name: Get Font, Fix Icon & Generate Dealer Tile Voices
+      - name: Prepare Font & TTS Voices
         run: |
-          sed -i 's/deb.debian.org/archive.debian.org/g' /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
-          apt-get update && apt-get install -y fonts-wqy-microhei imagemagick python3-pip ffmpeg
+          set -e
+          sudo apt-get update && sudo apt-get install -y fonts-wqy-microhei imagemagick python3-pip ffmpeg
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
           mkdir -p romfs/voices
-          cp /usr/share/fonts/truetype/wqy/wqy-microhei.ttc romfs/font.ttf
-          mogrify -resize 160x160 romfs/*.png || true
-          if [ -f icon.jpg ]; then convert icon.jpg -resize 256x256! -background black -alpha remove -colorspace sRGB -type TrueColor -strip -interlace none -quality 90 JPEG:icon.jpg; fi
+          FONT_FILE=$(find /usr/share/fonts -name "wqy-microhei.ttc" | head -n 1)
+          [ -z "$FONT_FILE" ] && FONT_FILE=$(find /usr/share/fonts -name "*.ttc" -o -name "*.ttf" | head -n 1)
+          cp "$FONT_FILE" romfs/font.ttf
+          mogrify -resize 160x160 romfs/ai*.png || true
           for f in romfs/voices/*.wav romfs/voices/*.mp3; do [ -f "$f" ] && ffmpeg -y -i "$f" -acodec pcm_s16le -ar 44100 -ac 2 "${f%.*}_fixed.wav" && rm -f "$f" && mv "${f%.*}_fixed.wav" "${f%.*}.wav"; done
           python3 - << 'EOF'
-          import asyncio, os, subprocess
-          import edge_tts
-
+          import asyncio, os, subprocess, edge_tts
           nums = ["一","二","三","四","五","六","七","八","九"]
-          tiles = []
-          for v in range(1, 10):
-              tiles.append((f"tile_0_{v}", nums[v-1] + "万"))
-              tiles.append((f"tile_1_{v}", nums[v-1] + "筒"))
-              tiles.append((f"tile_2_{v}", nums[v-1] + "条"))
-          honors = ["东风","南风","西风","北风","红中","发财","白板"]
-          for v, name in enumerate(honors, 1):
-              tiles.append((f"tile_3_{v}", name))
-
+          tiles = [(f"tile_{s}_{v}", nums[v-1]+n) for s,n in enumerate(["万","筒","条"]) for v in range(1,10)] + [(f"tile_3_{v}", n) for v,n in enumerate(["东风","南风","西风","北风","红中","发财","白板"],1)]
+          extra_voices = [
+              ("riichi", "立直！", "zh-CN-XiaoxiaoNeural"),
+              ("knock", "敲牌！大家小心咯！", "zh-CN-XiaoxiaoNeural"),
+              ("buhua", "补花！", "zh-CN-XiaoxiaoNeural"),
+              ("ai0_knock", "人家敲牌啦，不许点炮哦！", "zh-CN-XiaoyiNeural"),
+              ("ai1_knock", "局势已定，我敲牌了。", "zh-CN-YunxiNeural"),
+              ("ai2_knock", "老子敲牌了，都给我小心点！", "zh-CN-YunjianNeural"),
+          ]
           async def main():
-              for fname, text in tiles:
-                  wav_path = f"romfs/voices/{fname}.wav"
-                  if os.path.exists(wav_path):
-                      continue
-                  mp3_path = f"/tmp/{fname}.mp3"
-                  comm = edge_tts.Communicate(text, "zh-CN-XiaoxiaoNeural", rate="+15%")
-                  await comm.save(mp3_path)
-                  subprocess.run(["ffmpeg", "-y", "-i", mp3_path, "-ar", "44100", "-ac", "2", wav_path],
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
+              for fn, tx in tiles:
+                  wp = f"romfs/voices/{fn}.wav"
+                  if os.path.exists(wp): continue
+                  mp = f"/tmp/{fn}.mp3"
+                  await edge_tts.Communicate(tx, "zh-CN-XiaoxiaoNeural", rate="+15%").save(mp)
+                  subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              for fn, tx, v_name in extra_voices:
+                  wp = f"romfs/voices/{fn}.wav"
+                  if os.path.exists(wp): continue
+                  mp = f"/tmp/{fn}.mp3"
+                  await edge_tts.Communicate(tx, v_name, rate="+10%").save(mp)
+                  subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
           asyncio.run(main())
           EOF
-      - name: Make NRO
-        run: |
-          VER="${GITHUB_REF_NAME#v}"
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.1.${{ github.run_number }}"; fi
-          sed -i "s/^APP_VERSION.*/APP_VERSION := $VER/g" Makefile || true
-          make
-          cp switch-mahjong.nro TonightNoWin.nro
-      - name: Upload NRO
+      - name: Compile Switch NRO with devkitA64
+        uses: devkitpro/build-action@v1
+        with:
+          container: devkita64
+          commands: |
+            make clean && make
+      - name: Upload Switch NRO
         uses: actions/upload-artifact@v4
         with:
-          name: TonightNoWin-Switch-NRO
-          path: |
-            TonightNoWin.nro
-            icon.jpg
-      - name: Attach NRO to Release
+          name: TonightNoWin-Switch
+          path: "*.nro"
+      - name: Attach Switch NRO to Release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          files: TonightNoWin.nro
+          files: "*.nro"
