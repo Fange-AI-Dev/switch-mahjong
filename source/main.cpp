@@ -2896,8 +2896,8 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             drawMahjongTile(ren, fontBig, fontSmall, playerHand.at(i), card, selected);
         }
         if (phase == 3 && hasWinPanel) {
-            // 紧凑居中悬浮框 (y: 168 ~ 425)，四周完全让出三家摊牌与底部玩家手牌
-            SDL_Rect panel = {210, 115, 860, panelH};
+            // 紧凑居中悬浮框 (y: 168 ~ 424)，四周完全让出三家摊牌与底部玩家手牌
+            SDL_Rect panel = {265, 168, 750, 256};
             SDL_SetRenderDrawColor(ren, lastWinResult.winnerSeat == 3 ? 115 : 32, 22, 24, 246);
             SDL_RenderFillRect(ren, &panel);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
