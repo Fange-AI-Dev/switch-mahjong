@@ -1,4 +1,4 @@
-name: Build Windows PC
+name: Build Windows EXE
 on:
   push:
   release:
@@ -7,46 +7,33 @@ on:
 permissions:
   contents: write
 jobs:
-  build-win:
+  build-exe:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: libsdl-org/SDL
-          ref: SDL2
-          path: win_src/SDL
-      - uses: actions/checkout@v4
-        with:
-          repository: libsdl-org/SDL_image
-          ref: SDL2
-          submodules: recursive
-          path: win_src/SDL_image
-      - uses: actions/checkout@v4
-        with:
-          repository: libsdl-org/SDL_mixer
-          ref: SDL2
-          submodules: recursive
-          path: win_src/SDL_mixer
-      - uses: actions/checkout@v4
-        with:
-          repository: libsdl-org/SDL_ttf
-          ref: SDL2
-          submodules: recursive
-          path: win_src/SDL_ttf
-      - name: Install MinGW & Build SDL2 Windows Libraries
+      - name: Install MinGW-w64 SDL2 & Prepare Assets
         run: |
           set -e
-          sudo apt-get update && sudo apt-get install -y mingw-w64 cmake make fonts-wqy-microhei imagemagick python3-pip ffmpeg zip
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64 mingw-w64-tools fonts-wqy-microhei imagemagick python3-pip ffmpeg zip wget
           pip3 install --break-system-packages edge-tts || pip3 install edge-tts
-          mkdir -p romfs/voices dist_win
-          cp /usr/share/fonts/truetype/wqy/wqy-microhei.ttc romfs/font.ttf
-          mogrify -resize 160x160 romfs/*.png || true
+          mkdir -p romfs/voices
+          FONT_FILE=$(find /usr/share/fonts -name "wqy-microhei.ttc" | head -n 1)
+          [ -z "$FONT_FILE" ] && FONT_FILE=$(find /usr/share/fonts -name "*.ttc" -o -name "*.ttf" | head -n 1)
+          cp "$FONT_FILE" romfs/font.ttf
+          mogrify -resize 160x160 romfs/ai*.png || true
           for f in romfs/voices/*.wav romfs/voices/*.mp3; do [ -f "$f" ] && ffmpeg -y -i "$f" -acodec pcm_s16le -ar 44100 -ac 2 "${f%.*}_fixed.wav" && rm -f "$f" && mv "${f%.*}_fixed.wav" "${f%.*}.wav"; done
           python3 - << 'EOF'
           import asyncio, os, subprocess, edge_tts
           nums = ["一","二","三","四","五","六","七","八","九"]
           tiles = [(f"tile_{s}_{v}", nums[v-1]+n) for s,n in enumerate(["万","筒","条"]) for v in range(1,10)] + [(f"tile_3_{v}", n) for v,n in enumerate(["东风","南风","西风","北风","红中","发财","白板"],1)]
+          extra_voices = [
+              ("riichi", "立直！", "zh-CN-XiaoxiaoNeural"),
+              ("knock", "敲牌！大家小心咯！", "zh-CN-XiaoxiaoNeural"),
+              ("buhua", "补花！", "zh-CN-XiaoxiaoNeural"),
+              ("ai0_knock", "人家敲牌啦，不许点炮哦！", "zh-CN-XiaoyiNeural"),
+              ("ai1_knock", "局势已定，我敲牌了。", "zh-CN-YunxiNeural"),
+              ("ai2_knock", "老子敲牌了，都给我小心点！", "zh-CN-YunjianNeural"),
+          ]
           async def main():
               for fn, tx in tiles:
                   wp = f"romfs/voices/{fn}.wav"
@@ -54,34 +41,53 @@ jobs:
                   mp = f"/tmp/{fn}.mp3"
                   await edge_tts.Communicate(tx, "zh-CN-XiaoxiaoNeural", rate="+15%").save(mp)
                   subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              for fn, tx, v_name in extra_voices:
+                  wp = f"romfs/voices/{fn}.wav"
+                  if os.path.exists(wp): continue
+                  mp = f"/tmp/{fn}.mp3"
+                  await edge_tts.Communicate(tx, v_name, rate="+10%").save(mp)
+                  subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
           asyncio.run(main())
           EOF
-          cd win_src
-          printf "set(CMAKE_SYSTEM_NAME Windows)\nset(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)\nset(CMAKE_CXX_COMPILER x86_64-w64-mingw32-g++)\nset(CMAKE_RC_COMPILER x86_64-w64-mingw32-windres)\n" > toolchain.cmake
-          cmake -S SDL -B b_sdl -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain.cmake -DCMAKE_INSTALL_PREFIX=$PWD/inst -DSDL_SHARED=OFF -DSDL_STATIC=ON
-          cmake --build b_sdl -j$(nproc) && cmake --install b_sdl
-          cmake -S SDL_image -B b_img -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2IMAGE_VENDORED=ON -DSDL2IMAGE_AVIF=OFF -DSDL2IMAGE_WEBP=OFF -DSDL2IMAGE_TIF=OFF
-          cmake --build b_img -j$(nproc) && cmake --install b_img
-          cmake -S SDL_mixer -B b_mix -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2MIXER_VENDORED=ON -DSDL2MIXER_OPUS=OFF -DSDL2MIXER_FLAC=OFF -DSDL2MIXER_MOD=OFF -DSDL2MIXER_MIDI=OFF
-          cmake --build b_mix -j$(nproc) && cmake --install b_mix
-          cmake -S SDL_ttf -B b_ttf -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain.cmake -DCMAKE_PREFIX_PATH=$PWD/inst -DCMAKE_INSTALL_PREFIX=$PWD/inst -DBUILD_SHARED_LIBS=OFF -DSDL2TTF_VENDORED=ON -DSDL2TTF_HARFBUZZ=OFF
-          cmake --build b_ttf -j$(nproc) && cmake --install b_ttf
+          mkdir -p mingw_deps && cd mingw_deps
+          wget -q https://github.com
+          wget -q https://github.com
+          wget -q https://github.com
+          wget -q https://github.com
+          for f in *.tar.gz; do tar -xzf "$f"; done
+          sudo cp -r SDL2-*/x86_64-w64-mingw32/* /usr/x86_64-w64-mingw32/
+          sudo cp -r SDL2_image-*/x86_64-w64-mingw32/* /usr/x86_64-w64-mingw32/
+          sudo cp -r SDL2_mixer-*/x86_64-w64-mingw32/* /usr/x86_64-w64-mingw32/
+          sudo cp -r SDL2_ttf-*/x86_64-w64-mingw32/* /usr/x86_64-w64-mingw32/
       - name: Compile Standalone Windows EXE
         run: |
-          x86_64-w64-mingw32-g++ -O2 -std=c++17 source/main.cpp -o dist_win/TonightNoWin.exe \
-            -Iwin_src/inst/include -Iwin_src/inst/include/SDL2 -Lwin_src/inst/lib \
-            -lmingw32 -lSDL2main -lSDL2_image -lSDL2_mixer -lSDL2_ttf -lfreetype -lSDL2 \
-            -lwinmm -limm32 -lversion -lsetupapi -lole32 -loleaut32 -luuid -lgdi32 -luser32 -lkernel32 -lshell32 \
-            -mwindows -static
+          set -e
+          mkdir -p dist_win
+          SRC_ICON="icon.jpg"; [ ! -f "$SRC_ICON" ] && SRC_ICON="romfs/ai0.png"
+          if [ -f "$SRC_ICON" ]; then
+            convert "$SRC_ICON" -define icon:auto-resize=256,128,64,48,32,16 app.ico
+            printf '1 ICON "app.ico"\n' > res.rc
+            x86_64-w64-mingw32-windres res.rc -O coff -o res.o
+            RES_OBJ="res.o"
+          else
+            RES_OBJ=""
+          fi
+          x86_64-w64-mingw32-g++ -std=c++17 -O2 source/main.cpp $RES_OBJ -o dist_win/TonightNoWin.exe \
+            -I/usr/x86_64-w64-mingw32/include \
+            -L/usr/x86_64-w64-mingw32/lib \
+            -lmingw32 -lSDL2main -lSDL2 -lSDL2_image -lSDL2_mixer -lSDL2_ttf \
+            -mwindows -static-libgcc -static-libstdc++
+          cp /usr/x86_64-w64-mingw32/bin/*.dll dist_win/
           cp -r romfs dist_win/
-          cd dist_win && zip -r ../TonightNoWin-Windows-PC.zip ./*
-      - name: Upload Windows Release
+          cd dist_win && zip -r ../TonightNoWin-Windows.zip ./*
+      - name: Upload Windows ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: windows-mahjong-pc
-          path: TonightNoWin-Windows-PC.zip
+          name: TonightNoWin-Windows
+          path: TonightNoWin-Windows.zip
       - name: Attach Windows ZIP to Release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          files: TonightNoWin-Windows-PC.zip
+          files: TonightNoWin-Windows.zip
+
