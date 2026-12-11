@@ -1698,7 +1698,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         }
         int nextSeat = (fromSeat + 1) % 4;
-        if (gameMode != 2 && gameMode != 4 && nextSeat != 3 && !hasWonSeat.at(nextSeat) && t.suit < 3 && ais.at(nextSeat).hand.size() >= 4) {
+        if (gameMode != 2 && gameMode != 3 && gameMode != 4 && nextSeat != 3 && !hasWonSeat.at(nextSeat) && t.suit < 3 && ais.at(nextSeat).hand.size() >= 4) {
             AIPlayer& ai = ais.at(nextSeat);
             int v = t.val;
             int p1 = -1, p2 = -1;
@@ -1762,7 +1762,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             int same = countTile(playerHand, t);
             if (same >= 3) optGang = true;
             if (same >= 2) optPeng = true;
-            if (gameMode != 2 && gameMode != 4 && fromSeat == 2 && t.suit < 3) {
+            if (gameMode != 2 && gameMode != 3 && gameMode != 4 && fromSeat == 2 && t.suit < 3) {
                 int v = t.val;
                 if (hasTileVal(playerHand, t.suit, v - 2) && hasTileVal(playerHand, t.suit, v - 1)) optChis.push_back({v - 2, v - 1});
                 if (hasTileVal(playerHand, t.suit, v - 1) && hasTileVal(playerHand, t.suit, v + 1)) optChis.push_back({v - 1, v + 1});
@@ -2054,7 +2054,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                  "・一家胡牌不散场，直到三家胡牌或摸光牌墙才结束本局！",
                  "・初始筹码：50,000 分（负分破产结算）", {217, 119, 6, 255}},
                 {"4. 广东推倒胡", "4. 广东推倒胡", "翻4张买马",
-                 "・起手 13 张快节奏平胡规则，支持碰碰胡、七对子、混/清一色",
+                 "・起手 13 张快节奏规则（可碰可杠不可吃），支持七对子、混/清一色",
                  "・每次胡牌后自动从牌墙尾部翻开 4 张【买马牌】",
                  "・翻出 1、5、9 或东风即算中马，每中 1 马总倍数直接叠加！",
                  "・初始筹码：50,000 分（负分破产结算）", {5, 150, 105, 255}},
@@ -2828,10 +2828,29 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         }
 
         if (phase == 2) {
-            SDL_Rect banner = {260, 260, 760, 88};
-            SDL_SetRenderDrawColor(ren, 127, 29, 29, 240);
-            SDL_RenderFillRect(ren, &banner);
-            drawText(ren, fontBig, "打出(" + lastDiscard.label + ")！ " + statusMsg, banner.x + 25, banner.y + 28, cYellow);
+            // 顶部状态栏下方半透明圆角悬浮小胶囊 (不遮挡牌河与三家手牌)
+            SDL_Rect cap = {400, 44, 480, 36};
+            int r = 18;
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(ren, 136, 19, 24, 205);
+
+            // 绘制圆角胶囊主体与左右半圆端盖
+            SDL_Rect midRect = {cap.x + r, cap.y, cap.w - 2 * r, cap.h};
+            SDL_RenderFillRect(ren, &midRect);
+            for (int dy = -r; dy <= r; ++dy) {
+                int dx = (int)std::sqrt((double)(r * r - dy * dy));
+                SDL_RenderDrawLine(ren, cap.x + r - dx, cap.y + r + dy, cap.x + r, cap.y + r + dy);
+                SDL_RenderDrawLine(ren, cap.x + cap.w - r, cap.y + r + dy, cap.x + cap.w - r + dx, cap.y + r + dy);
+            }
+
+            // 金色细描边增加精致感
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 220);
+            SDL_RenderDrawLine(ren, cap.x + r, cap.y, cap.x + cap.w - r, cap.y);
+            SDL_RenderDrawLine(ren, cap.x + r, cap.y + cap.h, cap.x + cap.w - r, cap.y + cap.h);
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+
+            std::string capText = "【" + lastDiscard.label + "】" + statusMsg;
+            drawText(ren, fontSmall, capText, cap.x + 24, cap.y + 7, cYellow);
         }
 
         std::string infoLine = "";
