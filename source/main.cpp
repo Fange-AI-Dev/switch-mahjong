@@ -1183,6 +1183,8 @@ int main(int argc, char* argv[]) {
     bool showSettings = false;
     int settingsCursor = 0;
     bool confirmExitMode = false;
+    int menuTopFocus = -1; // -1=玩法卡片区, 0=继续牌局, 1=切换BGM, 2=游戏设置
+    int gameTopFocus = -1; // -1=手牌/牌桌区, 0=游戏设置, 1=返回大厅
 
     std::vector<Tile> wall;
     std::vector<Tile> playerHand;
@@ -1331,25 +1333,30 @@ int main(int argc, char* argv[]) {
         }
         drawText(ren, fontSmall, "github.com" "/Fange-AI-Dev/switch-mahjong", infoBox.x + 10, infoBox.y + 276, cCyan);
 
-        // 底部双按钮并排：左侧【退出游戏】 + 右侧【保存并返回】
-        bool selExit = (settingsCursor == 3);
+        // 底部双按钮并排：左侧【退出游戏】(cursor=4) + 右侧【保存并返回】(cursor=3)
+        bool selExit = (settingsCursor == 4);
         SDL_Rect btnExit = {box.x + 85, box.y + 438, 340, 52};
         SDL_SetRenderDrawColor(ren, confirmExitMode ? 220 : (selExit ? 185 : 120), confirmExitMode ? 38 : 28, confirmExitMode ? 38 : 28, 255);
         SDL_RenderFillRect(ren, &btnExit);
         SDL_SetRenderDrawColor(ren, selExit ? 254 : 251, selExit ? 240 : 191, selExit ? 138 : 36, 255);
         SDL_RenderDrawRect(ren, &btnExit);
         if (selExit) {
-            SDL_Rect exIn = {btnExit.x + 2, btnExit.y + 2, btnExit.w - 4, btnExit.h - 4};
-            SDL_RenderDrawRect(ren, &exIn);
+            SDL_Rect exOut = {btnExit.x - 3, btnExit.y - 3, btnExit.w + 6, btnExit.h + 6};
+            SDL_RenderDrawRect(ren, &exOut);
         }
         std::string exitTxt = confirmExitMode ? "确认退出？再次点击立即退出" : "退出游戏";
         drawText(ren, fontBig, exitTxt, btnExit.x + (confirmExitMode ? 24 : 122), btnExit.y + 12, cWhite);
 
+        bool selSave = (settingsCursor == 3);
         SDL_Rect btnCloseSet = {box.x + 475, box.y + 438, 340, 52};
-        SDL_SetRenderDrawColor(ren, 21, 128, 61, 255);
+        SDL_SetRenderDrawColor(ren, selSave ? 34 : 21, selSave ? 197 : 128, selSave ? 94 : 61, 255);
         SDL_RenderFillRect(ren, &btnCloseSet);
-        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
+        SDL_SetRenderDrawColor(ren, selSave ? 254 : 251, selSave ? 240 : 191, selSave ? 138 : 36, 255);
         SDL_RenderDrawRect(ren, &btnCloseSet);
+        if (selSave) {
+            SDL_Rect svOut = {btnCloseSet.x - 3, btnCloseSet.y - 3, btnCloseSet.w + 6, btnCloseSet.h + 6};
+            SDL_RenderDrawRect(ren, &svOut);
+        }
         drawText(ren, fontBig, "保存并返回", btnCloseSet.x + 110, btnCloseSet.y + 12, cWhite);
     };
 
@@ -1826,22 +1833,25 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT) {
+#ifndef __ANDROID__
                 appRunning = false;
+#endif
             } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
                 switch (ev.key.keysym.sym) {
                     case SDLK_UP: case SDLK_w: btnUp = true; break;
                     case SDLK_DOWN: case SDLK_s: btnDown = true; break;
                     case SDLK_LEFT: case SDLK_a: btnLeft = true; break;
                     case SDLK_RIGHT: case SDLK_d: btnRight = true; break;
-                    case SDLK_RETURN: case SDLK_SPACE: case SDLK_z: kDown |= HidNpadButton_A; break;
-                    case SDLK_ESCAPE: case SDLK_x: kDown |= HidNpadButton_B; break;
+                    case SDLK_RETURN: case SDLK_RETURN2: case SDLK_KP_ENTER: case SDLK_SELECT:
+                    case SDLK_SPACE: case SDLK_z: kDown |= HidNpadButton_A; break;
+                    case SDLK_ESCAPE: case SDLK_AC_BACK: case SDLK_x: kDown |= HidNpadButton_B; break;
+                    case SDLK_MENU: case SDLK_APPLICATION: case SDLK_F1: kDown |= HidNpadButton_Plus; break;
                     case SDLK_c: kDown |= HidNpadButton_X; break;
                     case SDLK_v: kDown |= HidNpadButton_Y; break;
                     case SDLK_q: kDown |= HidNpadButton_L; break;
                     case SDLK_e: kDown |= HidNpadButton_R; break;
                     case SDLK_TAB: kDown |= HidNpadButton_ZL; break;
                     case SDLK_r: kDown |= HidNpadButton_ZR; break;
-                    case SDLK_F1: kDown |= HidNpadButton_Plus; break;
                     case SDLK_BACKSPACE: kDown |= HidNpadButton_Minus; break;
                 }
             } else if (ev.type == SDL_FINGERDOWN) {
@@ -1879,22 +1889,35 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             if (showSettings) saveVolumeConfig();
             showSettings = !showSettings;
             confirmExitMode = false;
+            if (showSettings) settingsCursor = 0;
         }
 
         if (showSettings) {
+            // settingsCursor: 0=BGM, 1=语音, 2=音效, 3=保存并返回(底栏默认), 4=退出游戏
             bool triggerExitNow = false;
-            if (btnUp) { settingsCursor = (settingsCursor + 3) % 4; confirmExitMode = false; playSfx(gSfxPlay); }
-            if (btnDown) { settingsCursor = (settingsCursor + 1) % 4; confirmExitMode = false; playSfx(gSfxPlay); }
+            if (btnUp) {
+                if (settingsCursor == 3 || settingsCursor == 4) settingsCursor = 2;
+                else if (settingsCursor > 0) settingsCursor--;
+                else settingsCursor = 3;
+                confirmExitMode = false;
+                playSfx(gSfxPlay);
+            }
+            if (btnDown) {
+                if (settingsCursor < 2) settingsCursor++;
+                else if (settingsCursor == 2) settingsCursor = 3; // 从音效按【下】默认聚焦【保存并返回】
+                else settingsCursor = 0;
+                confirmExitMode = false;
+                playSfx(gSfxPlay);
+            }
 
             if (touchTapped) {
-                // 底部右侧【保存并返回】按钮 (x: 665~1005, y: 543~595) 或 弹窗外空白处
                 if (touchX >= 665 && touchX <= 1005 && touchY >= 543 && touchY <= 595) {
+                    settingsCursor = 3;
                     kDown |= HidNpadButton_B;
                 } else if (touchX < 190 || touchX > 1090 || touchY < 105 || touchY > 615) {
                     kDown |= HidNpadButton_B;
                 } else if (touchX >= 275 && touchX <= 615 && touchY >= 543 && touchY <= 595) {
-                    // 底部左侧【退出游戏】按钮 (x: 275~615, y: 543~595)
-                    settingsCursor = 3;
+                    settingsCursor = 4;
                     if (confirmExitMode) triggerExitNow = true;
                     else { confirmExitMode = true; playSfx(gSfxPlay); }
                 } else if (touchX >= 220 && touchX <= 690) {
@@ -1911,9 +1934,41 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
 
-            if (settingsCursor == 3 && (kDown & HidNpadButton_A)) {
-                if (confirmExitMode) triggerExitNow = true;
-                else { confirmExitMode = true; playSfx(gSfxPlay); }
+            if (settingsCursor == 3 || settingsCursor == 4) {
+                if (btnLeft || btnRight) {
+                    settingsCursor = (settingsCursor == 3) ? 4 : 3;
+                    confirmExitMode = false;
+                    playSfx(gSfxPlay);
+                }
+                if (kDown & HidNpadButton_A) {
+                    if (settingsCursor == 3) {
+                        kDown |= HidNpadButton_B;
+                    } else {
+                        if (confirmExitMode) triggerExitNow = true;
+                        else { confirmExitMode = true; playSfx(gSfxPlay); }
+                    }
+                }
+            } else {
+                int delta = 0;
+                if (btnLeft) delta = -8;
+                if (btnRight) {
+                    int curV = (settingsCursor == 0) ? gVolBgm : (settingsCursor == 1 ? gVolVoice : gVolSfx);
+                    if (curV >= 100) {
+                        settingsCursor = 3; // 音量满100%继续按右，自动切入【保存并返回】
+                        playSfx(gSfxPlay);
+                    } else {
+                        delta = 8;
+                    }
+                }
+                if (delta != 0) {
+                    if (settingsCursor == 0) gVolBgm = std::max(0, std::min(100, gVolBgm + delta));
+                    else if (settingsCursor == 1) gVolVoice = std::max(0, std::min(100, gVolVoice + delta));
+                    else gVolSfx = std::max(0, std::min(100, gVolSfx + delta));
+                    applyBgmVolume();
+                    saveVolumeConfig();
+                    if (settingsCursor == 2) playSfx(gSfxPlay);
+                    else if (settingsCursor == 1 && gSfxHu) Mix_PlayChannel(1, gSfxHu, 0);
+                }
             }
 
             if (triggerExitNow) {
@@ -1922,21 +1977,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 #ifndef __SWITCH__
                 appRunning = false;
 #endif
-                break; // 跳出主循环，进入统一的完整资源清理与 romfsExit() 流程
+                break;
             }
 
-            int delta = 0;
-            if (btnLeft && settingsCursor < 3) delta = -8;
-            if (btnRight && settingsCursor < 3) delta = 8;
-            if (delta != 0) {
-                if (settingsCursor == 0) gVolBgm = std::max(0, std::min(100, gVolBgm + delta));
-                else if (settingsCursor == 1) gVolVoice = std::max(0, std::min(100, gVolVoice + delta));
-                else gVolSfx = std::max(0, std::min(100, gVolSfx + delta));
-                applyBgmVolume();
-                saveVolumeConfig();
-                if (settingsCursor == 2) playSfx(gSfxPlay);
-                else if (settingsCursor == 1 && gSfxHu) Mix_PlayChannel(1, gSfxHu, 0);
-            }
             if (kDown & HidNpadButton_B) {
                 showSettings = false;
                 confirmExitMode = false;
@@ -1948,51 +1991,91 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             continue;
         }
         if (inMenu) {
-            int totalModes = 7; // 后续加红中麻将时改成 7 即可自动排版！
-            if (btnLeft) {
-                if (menuCursor % 2 == 1) menuCursor--;
-                else if (menuCursor + 1 < totalModes) menuCursor++;
-                playSfx(gSfxPlay);
+            int totalModes = 7;
+            if (menuTopFocus >= 0) {
+                int minTop = hasPausedGame ? 0 : 1;
+                if (btnLeft) {
+                    menuTopFocus = (menuTopFocus > minTop) ? (menuTopFocus - 1) : 2;
+                    playSfx(gSfxPlay);
+                }
+                if (btnRight) {
+                    menuTopFocus = (menuTopFocus < 2) ? (menuTopFocus + 1) : minTop;
+                    playSfx(gSfxPlay);
+                }
+                if (btnDown) {
+                    menuTopFocus = -1;
+                    playSfx(gSfxPlay);
+                }
+                if (kDown & HidNpadButton_A) {
+                    if (menuTopFocus == 0 && hasPausedGame) { inMenu = false; menuTopFocus = -1; playSfx(gSfxPlay); continue; }
+                    else if (menuTopFocus == 1) { playRandomBgm(); playSfx(gSfxPlay); }
+                    else if (menuTopFocus == 2) { showSettings = true; settingsCursor = 0; confirmExitMode = false; playSfx(gSfxPlay); }
+                }
+                if (kDown & HidNpadButton_B) {
+                    menuTopFocus = -1;
+                    playSfx(gSfxPlay);
+                }
+            } else {
+                if (btnLeft) {
+                    if (menuCursor % 2 == 1) menuCursor--;
+                    else if (menuCursor + 1 < totalModes) menuCursor++;
+                    playSfx(gSfxPlay);
+                }
+                if (btnRight) {
+                    if (menuCursor % 2 == 0 && menuCursor + 1 < totalModes) menuCursor++;
+                    else if (menuCursor % 2 == 1) menuCursor--;
+                    playSfx(gSfxPlay);
+                }
+                if (btnUp) {
+                    if (menuCursor < 2) {
+                        menuTopFocus = 2; // 最上排卡片按【上】直达右上角【游戏设置】
+                        playSfx(gSfxPlay);
+                    } else {
+                        menuCursor -= 2;
+                        playSfx(gSfxPlay);
+                    }
+                }
+                if (btnDown) {
+                    menuCursor = (menuCursor + 2 < totalModes) ? (menuCursor + 2) : (menuCursor % 2);
+                    playSfx(gSfxPlay);
+                }
+                if (kDown & HidNpadButton_B) {
+                    if (hasPausedGame) {
+                        inMenu = false;
+                        playSfx(gSfxPlay);
+                        continue;
+                    } else {
+                        // 大厅按遥控器返回键：弹出设置并自动聚焦【退出游戏】
+                        showSettings = true;
+                        settingsCursor = 4;
+                        confirmExitMode = true;
+                        playSfx(gSfxPlay);
+                    }
+                }
+                if (kDown & HidNpadButton_A) {
+                    gameMode = menuCursor;
+                    inMenu = false;
+                    gameTopFocus = -1;
+                    playSfx(gSfxPlay);
+                    startNewGame(true);
+                }
             }
-            if (btnRight) {
-                if (menuCursor % 2 == 0 && menuCursor + 1 < totalModes) menuCursor++;
-                else if (menuCursor % 2 == 1) menuCursor--;
-                playSfx(gSfxPlay);
-            }
-            if (btnUp) {
-                menuCursor = (menuCursor - 2 + totalModes) % totalModes;
-                if (menuCursor >= totalModes) menuCursor = totalModes - 1;
-                playSfx(gSfxPlay);
-            }
-            if (btnDown) {
-                menuCursor = (menuCursor + 2 < totalModes) ? (menuCursor + 2) : (menuCursor % 2);
-                playSfx(gSfxPlay);
-            }
+
             if (touchTapped) {
+                menuTopFocus = -1;
                 for (int i = 0; i < totalModes; ++i) {
                     int col = i % 2, row = i / 2;
                     SDL_Rect bRect = {38 + col * 305, 152 + row * 78, 292, 66};
                     if (touchX >= bRect.x && touchX <= bRect.x + bRect.w && touchY >= bRect.y && touchY <= bRect.y + bRect.h) {
-                        if (menuCursor == i) kDown |= HidNpadButton_A;
-                        else { menuCursor = i; playSfx(gSfxPlay); }
+                        if (menuCursor == i) {
+                            gameMode = menuCursor; inMenu = false; gameTopFocus = -1; playSfx(gSfxPlay); startNewGame(true);
+                        } else { menuCursor = i; playSfx(gSfxPlay); }
                         break;
                     }
                 }
-                // 右侧巨幕详情板底部的【立即开始对局】大按钮
                 if (touchX >= 740 && touchX <= 1165 && touchY >= 575 && touchY <= 645) {
-                    kDown |= HidNpadButton_A;
+                    gameMode = menuCursor; inMenu = false; gameTopFocus = -1; playSfx(gSfxPlay); startNewGame(true);
                 }
-            }
-            if (hasPausedGame && (kDown & HidNpadButton_B)) {
-                inMenu = false;
-                playSfx(gSfxPlay);
-                continue;
-            }
-            if (kDown & HidNpadButton_A) {
-                gameMode = menuCursor;
-                inMenu = false;
-                playSfx(gSfxPlay);
-                startNewGame(true);
             }
 
             SDL_SetRenderDrawColor(ren, 12, 46, 28, 255);
@@ -2022,18 +2105,28 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 : "点左侧按钮查看详细玩法，再次点击或点右侧【立即开始对局】";
             drawText(ren, fontSmall, menuSub, 345, 102, hasPausedGame ? cGold : cCyan);
 
+            auto drawFocusGlow = [&](SDL_Rect r) {
+                SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
+                SDL_Rect g1 = {r.x - 3, r.y - 3, r.w + 6, r.h + 6};
+                SDL_Rect g2 = {r.x - 5, r.y - 5, r.w + 10, r.h + 10};
+                SDL_RenderDrawRect(ren, &g1);
+                SDL_RenderDrawRect(ren, &g2);
+            };
             if (hasPausedGame) {
                 SDL_Rect btnResume = {850, 12, 115, 34};
                 SDL_SetRenderDrawColor(ren, 21, 128, 61, 255); SDL_RenderFillRect(ren, &btnResume);
                 SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnResume);
+                if (menuTopFocus == 0) drawFocusGlow(btnResume);
                 drawText(ren, fontSmall, "继续牌局", btnResume.x + 18, btnResume.y + 6, cWhite);
             }
             SDL_Rect btnBgm = {980, 12, 110, 34}, btnSet = {1105, 12, 110, 34};
             SDL_SetRenderDrawColor(ren, 30, 58, 138, 255); SDL_RenderFillRect(ren, &btnBgm);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnBgm);
+            if (menuTopFocus == 1) drawFocusGlow(btnBgm);
             drawText(ren, fontSmall, "切换BGM", btnBgm.x + 18, btnBgm.y + 6, cWhite);
             SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &btnSet);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnSet);
+            if (menuTopFocus == 2) drawFocusGlow(btnSet);
             drawText(ren, fontSmall, "游戏设置", btnSet.x + 16, btnSet.y + 6, cGold);
 
             struct ModeCard { std::string shortName, title, tag, l1, l2, l3, l4; SDL_Color tagCol; };
@@ -2079,7 +2172,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             for (int i = 0; i < totalModes; ++i) {
                 int col = i % 2, row = i / 2;
                 SDL_Rect bRect = {38 + col * 305, 152 + row * 78, 292, 66};
-                bool sel = (menuCursor == i);
+                bool sel = (menuTopFocus < 0 && menuCursor == i);
 
                 SDL_SetRenderDrawColor(ren, sel ? 254 : 22, sel ? 243 : 78, sel ? 158 : 48, 255);
                 SDL_RenderFillRect(ren, &bRect);
@@ -2133,6 +2226,35 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             continue;
         }
         if (kDown & HidNpadButton_Minus) { hasPausedGame = true; inMenu = true; playSfx(gSfxPlay); continue; }
+        if (gameTopFocus >= 0) {
+            if (btnLeft || btnRight) {
+                gameTopFocus = (gameTopFocus == 0) ? 1 : 0;
+                playSfx(gSfxPlay);
+            }
+            if (btnDown || (kDown & HidNpadButton_B)) {
+                gameTopFocus = -1;
+                playSfx(gSfxPlay);
+            }
+            if (kDown & HidNpadButton_A) {
+                if (gameTopFocus == 0) { showSettings = true; settingsCursor = 0; confirmExitMode = false; }
+                else { hasPausedGame = true; inMenu = true; menuTopFocus = -1; }
+                gameTopFocus = -1;
+                playSfx(gSfxPlay);
+                continue;
+            }
+            btnUp = btnDown = btnLeft = btnRight = false;
+            kDown = 0;
+        } else if (phase == 0 && !playerHand.empty()) {
+            if (btnUp) {
+                gameTopFocus = 0; // 手牌区按【上】聚焦右上角【游戏设置】
+                playSfx(gSfxPlay);
+                btnUp = false;
+            } else if (kDown & HidNpadButton_B) {
+                gameTopFocus = 1; // 牌局中无弹窗时按遥控器【返回键】聚焦右上角【返回大厅】
+                statusMsg = "已选中右上角按钮：左右切换，按确认执行，按【下】或【返回】回到牌局";
+                playSfx(gSfxPlay);
+            }
+        }
              if (phase == 3 && touchTapped && touchY >= 432 && touchY <= 478) {
                  if (touchX >= 370 && touchX <= 610) {
                      showWallReview = !showWallReview;
@@ -3021,6 +3143,14 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
         SDL_SetRenderDrawColor(ren, 127, 29, 29, 255); SDL_RenderFillRect(ren, &gBtnHome);
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnHome);
         drawText(ren, fontSmall, "返回大厅", gBtnHome.x + 12, gBtnHome.y + 5, cWhite);
+        if (gameTopFocus == 0 || gameTopFocus == 1) {
+            SDL_Rect fRect = (gameTopFocus == 0) ? gBtnSet : gBtnHome;
+            SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
+            SDL_Rect g1 = {fRect.x - 3, fRect.y - 3, fRect.w + 6, fRect.h + 6};
+            SDL_Rect g2 = {fRect.x - 5, fRect.y - 5, fRect.w + 10, fRect.h + 10};
+            SDL_RenderDrawRect(ren, &g1);
+            SDL_RenderDrawRect(ren, &g2);
+        }
         if (gameMode == 1 && phase == 0 && playerMelds.empty() && !playerRiichiDeclared) {
             SDL_Rect gBtnRiichi = {520, 485, 240, 44};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnRiichi);
