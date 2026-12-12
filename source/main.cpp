@@ -2860,9 +2860,9 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
 
             int cnt = (int)ais.at(2).hand.size();
             if (phase == 3) {
+                int stepY = std::min(21, 300 / std::max(1, cnt));
                 for (int k = 0; k < cnt; ++k) {
-                    int col = k / 7, row = k % 7;
-                    SDL_Rect hr = {216 + col * 38, 172 + row * 30, 35, 27};
+                    SDL_Rect hr = {218, 166 + k * stepY, 36, std::max(15, stepY - 2)};
                     bool isWinCard = (lastWinResult.winnerSeat == 2 && k == cnt - 1);
                     drawRotatedTile(ais.at(2).hand.at(k), hr, isWinCard, 90.0);
                 }
@@ -2903,10 +2903,10 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
 
             int cnt = (int)ais.at(0).hand.size();
             if (phase == 3) {
+                int stepY = std::min(21, 300 / std::max(1, cnt));
                 for (int k = 0; k < cnt; ++k) {
-                    int col = k / 7, row = k % 7;
                     bool isWinCard = (lastWinResult.winnerSeat == 0 && k == cnt - 1);
-                    SDL_Rect hr = {984 + col * 38, 172 + (6 - row) * 30, 35, 27};
+                    SDL_Rect hr = {1024, 166 + (cnt - 1 - k) * stepY, 36, std::max(15, stepY - 2)};
                     drawRotatedTile(ais.at(0).hand.at(k), hr, isWinCard, 270.0);
                 }
             } else {
@@ -2928,7 +2928,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
        }
         } // <--- 补上这一个闭合 rightBox 独立作用域的 } ！
         // 桌面绿色主区域（四家独立牌河 + 中央信息盘）
-        SDL_Rect river = {268, 168, 744, 298};
+        SDL_Rect river = {260, 168, 758, 298};
         SDL_SetRenderDrawColor(ren, 14, 58, 36, 255);
         SDL_RenderFillRect(ren, &river);
         SDL_SetRenderDrawColor(ren, 34, 120, 75, 255);
@@ -3146,7 +3146,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
    }
 
    bool hasDrawnTile = ((phase == 0 || (phase == 3 && lastWinResult.winnerSeat == 3)) && (playerHand.size() % 3 == 2));
-   int availW = 1055 - drawX - (hasDrawnTile ? 18 : 0);
+   int availW = 1015 - drawX - (hasDrawnTile ? 18 : 0);
         int cardW = std::min(64, availW / std::max(1, (int)playerHand.size()) - 4);
         for (int i = 0; i < (int)playerHand.size(); ++i) {
             bool selected = (i == cursor && phase == 0) || (phase == 3 && lastWinResult.winnerSeat == 3 && i == (int)playerHand.size() - 1);
