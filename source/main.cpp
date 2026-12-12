@@ -1501,6 +1501,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
     };
     auto handleSeatWin = [&](WinResult res, bool isSelfDraw, int loserSeat) {
         spawnWinParticles();
+        for (int s = 0; s < 3; ++s) {
+            auto& h = ais.at(s).hand;
+            if (h.size() > 1) {
+                if (res.winnerSeat == s && h.size() % 3 == 2) std::sort(h.begin(), h.end() - 1);
+                else std::sort(h.begin(), h.end());
+            }
+        }
         if (gameMode != 2 && gameMode != 4) {
             lastWinResult = res;
             for (int i = 0; i < 3; ++i) ais.at(i).score += res.scoreDeltas.at(i);
@@ -1596,6 +1603,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                 lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
             } else {
+                for (int s = 0; s < 3; ++s) std::sort(ais.at(s).hand.begin(), ais.at(s).hand.end());
                 lastWinResult = {3, "本局流局结算", "牌墙已全部摸完，无人胡牌", {0, 0, 0, 0}, {}, 0};
             }
             statusMsg = "流局！牌堆已摸完，按(R)继续下一局";
@@ -1696,6 +1704,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             aiTest.push_back(t);
             if ((gameMode != 7 || seatKnocked[seat]) && canWinShape(aiTest, allow7, true)) {
                 if (gameMode != 1 || checkHasValidRiichiYaku(aiTest, ais.at(seat).melds, false, false)) {
+                    ais.at(seat).hand.push_back(t);
                     ais.at(seat).bubble = ais.at(seat).huLine;
                     if (!ais.at(seat).huVoice) ais.at(seat).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_hu.wav").c_str());
                     playVoice(ais.at(seat).huVoice, gSfxHu, true);
@@ -2552,6 +2561,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                         lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
                     } else {
+                        for (int s = 0; s < 3; ++s) std::sort(ais.at(s).hand.begin(), ais.at(s).hand.end());
                         lastWinResult = {3, "本局流局结算", "牌墙已全部摸完，无人胡牌（本局不计盈亏）", {0, 0, 0, 0}, {}, 0};
                     }
                     statusMsg = "流局！牌堆已摸完，点击下方按钮继续下一局";
@@ -2684,7 +2694,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
             if ((kDown & HidNpadButton_Y) && optHu) {
                 playerHand.push_back(lastDiscard);
-                std::sort(playerHand.begin(), playerHand.end());
                 if (lastDiscardFrom >= 0 && lastDiscardFrom < 3) {
                     ais.at(lastDiscardFrom).bubble = ais.at(lastDiscardFrom).loseLine;
                     if (!ais.at(lastDiscardFrom).loseVoice) ais.at(lastDiscardFrom).loseVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(lastDiscardFrom) + "_lose.wav").c_str());
@@ -2812,7 +2821,8 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             for (int k = 0; k < cnt; ++k) {
                 if (phase == 3) {
                     SDL_Rect hr = {startX + (cnt - 1 - k) * (tw + 2), 124, tw, th};
-                    drawRotatedTile(ais.at(1).hand.at(k), hr, false, 180.0);
+                    bool isWinCard = (lastWinResult.winnerSeat == 1 && k == cnt - 1);
+                    drawRotatedTile(ais.at(1).hand.at(k), hr, isWinCard, 180.0);
                 } else {
                     drawTileBack3D(ren, {startX + k * (tw + 2), 124, tw, th}, 0);
                 }
@@ -2853,7 +2863,8 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                 for (int k = 0; k < cnt; ++k) {
                     int col = k / 7, row = k % 7;
                     SDL_Rect hr = {216 + col * 38, 172 + row * 30, 35, 27};
-                    drawRotatedTile(ais.at(2).hand.at(k), hr, false, 90.0);
+                    bool isWinCard = (lastWinResult.winnerSeat == 2 && k == cnt - 1);
+                    drawRotatedTile(ais.at(2).hand.at(k), hr, isWinCard, 90.0);
                 }
             } else {
                 int tw = 34, th = 16;
@@ -2894,8 +2905,9 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             if (phase == 3) {
                 for (int k = 0; k < cnt; ++k) {
                     int col = k / 7, row = k % 7;
-                    SDL_Rect hr = {988 + col * 38, 172 + (6 - row) * 30, 35, 27};
-                    drawRotatedTile(ais.at(0).hand.at(k), hr, false, 270.0);
+                    bool isWinCard = (lastWinResult.winnerSeat == 0 && k == cnt - 1);
+                    SDL_Rect hr = {984 + col * 38, 172 + (6 - row) * 30, 35, 27};
+                    drawRotatedTile(ais.at(0).hand.at(k), hr, isWinCard, 270.0);
                 }
             } else {
                 int tw = 34, th = 16;
@@ -3133,18 +3145,18 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
        drawX = 30 + (playerMelds.size() == 1 ? 185 : 375);
    }
 
-   bool hasDrawnTile = (phase == 0 && (playerHand.size() % 3 == 2));
+   bool hasDrawnTile = ((phase == 0 || (phase == 3 && lastWinResult.winnerSeat == 3)) && (playerHand.size() % 3 == 2));
    int availW = 1055 - drawX - (hasDrawnTile ? 18 : 0);
         int cardW = std::min(64, availW / std::max(1, (int)playerHand.size()) - 4);
         for (int i = 0; i < (int)playerHand.size(); ++i) {
-            bool selected = (i == cursor && phase == 0);
+            bool selected = (i == cursor && phase == 0) || (phase == 3 && lastWinResult.winnerSeat == 3 && i == (int)playerHand.size() - 1);
             int extraGap = (hasDrawnTile && i == (int)playerHand.size() - 1) ? 18 : 0;
             SDL_Rect card = {drawX + i * (cardW + 4) + extraGap, selected ? 515 : 545, cardW, 105};
             drawMahjongTile(ren, fontBig, fontSmall, playerHand.at(i), card, selected);
         }
         if (phase == 3 && hasWinPanel) {
             // 紧凑居中悬浮框 (x: 300~980, y: 168~424)，四周完全让出三家旋转摊牌与底部手牌
-            SDL_Rect panel = {300, 168, 680, 256};
+            SDL_Rect panel = {305, 168, 670, 256};
             SDL_SetRenderDrawColor(ren, lastWinResult.winnerSeat == 3 ? 115 : 32, 22, 24, 246);
             SDL_RenderFillRect(ren, &panel);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
