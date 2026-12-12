@@ -2307,6 +2307,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             continue;
         }
         if (kDown & HidNpadButton_Minus) { hasPausedGame = true; inMenu = true; playSfx(gSfxPlay); continue; }
+        bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         if (gameTopFocus >= 0) {
             if (btnLeft || btnRight) {
                 gameTopFocus = (gameTopFocus == 0) ? 1 : 0;
@@ -2325,7 +2326,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
             btnUp = btnDown = btnLeft = btnRight = false;
             kDown = 0;
-        bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         } else if (phase == 0 && !playerHand.empty()) {
             if (hideSelfActionBtn || playerRiichiDeclared) selfBtnFocus = -1;
 
