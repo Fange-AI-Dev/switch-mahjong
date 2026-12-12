@@ -1431,6 +1431,8 @@ int main(int argc, char* argv[]) {
 
     bool optHu = false, optGang = false, optPeng = false;
     bool hideSelfActionBtn = false;
+    int reactBtnCursor = 0; // 抢牌双按钮焦点：0=左侧动作(胡/杠/碰/吃), 1=右侧取消/过
+    int selfBtnFocus = -1;  // 自己回合双按钮焦点：-1=未聚焦, 0=左侧(自摸/暗杠/加杠), 1=右侧(取消/过)
     std::vector<std::pair<int, int>> optChis;
     std::string statusMsg = "";
     Uint32 aiTimer = 0;
@@ -1599,6 +1601,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
     auto playerDrawAndEnterTurn = [&](bool fromGang) {
         hideSelfActionBtn = false;
+        selfBtnFocus = -1;
         if (!drawWithFlowerReplace(playerHand, 3)) {
             phase = 3;
             hasWinPanel = true;
@@ -1852,6 +1855,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             lastDiscard = t;
             lastDiscardFrom = fromSeat;
             phase = 2;
+            reactBtnCursor = 0;
             statusMsg = "可抢牌！";
             if (optHu) statusMsg += " (Y)胡牌";
             if (optGang) statusMsg += " (L)明杠";
@@ -2322,8 +2326,60 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             btnUp = btnDown = btnLeft = btnRight = false;
             kDown = 0;
         } else if (phase == 0 && !playerHand.empty()) {
-            if (btnUp) {
-                gameTopFocus = 0; // 手牌区按【上】聚焦右上角【游戏设置】
+            if (hideSelfActionBtn || playerRiichiDeclared) selfBtnFocus = -1;
+
+            // 检测当前自己回合是否弹出了【自摸胡/暗杠/加杠】双按钮
+            bool hasSelfAct = false;
+            if (!playerRiichiDeclared && !hideSelfActionBtn) {
+                bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
+                if (noVoid && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) hasSelfAct = true;
+                else {
+                    for (const auto& t : playerHand) {
+                        if ((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3)) continue;
+                        if (countTile(playerHand, t) == 4) { hasSelfAct = true; break; }
+                    }
+                    if (!hasSelfAct) {
+                        for (const auto& m : playerMelds) {
+                            if (m.type == 1 && hasTileVal(playerHand, m.tiles.at(0).suit, m.tiles.at(0).val)) { hasSelfAct = true; break; }
+                        }
+                    }
+                }
+            }
+            if (!hasSelfAct) selfBtnFocus = -1;
+
+            if (selfBtnFocus >= 0) {
+                if (btnLeft || btnRight) {
+                    selfBtnFocus = (selfBtnFocus == 0) ? 1 : 0;
+                    playSfx(gSfxPlay);
+                }
+                if (btnDown || (kDown & HidNpadButton_B)) {
+                    selfBtnFocus = -1;
+                    playSfx(gSfxPlay);
+                }
+                if (btnUp) {
+                    selfBtnFocus = -1;
+                    gameTopFocus = 0; // 继续按【上】可前往顶部【游戏设置】
+                    playSfx(gSfxPlay);
+                }
+                if (kDown & HidNpadButton_A) {
+                    if (selfBtnFocus == 0) {
+                        bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
+                        if (noVoid && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) kDown |= HidNpadButton_Y;
+                        else kDown |= HidNpadButton_L;
+                    } else {
+                        hideSelfActionBtn = true;
+                        playSfx(gSfxPlay);
+                    }
+                    selfBtnFocus = -1;
+                    touchTapped = false;
+                }
+                btnUp = btnDown = btnLeft = btnRight = false;
+            } else if (btnUp) {
+                if (hasSelfAct) {
+                    selfBtnFocus = 0; // 优先聚焦【自摸胡/暗杠/加杠】按钮
+                } else {
+                    gameTopFocus = 0; // 无动作按钮时直接聚焦右上角【游戏设置】
+                }
                 playSfx(gSfxPlay);
                 btnUp = false;
             } else if (kDown & HidNpadButton_B) {
@@ -2682,16 +2738,29 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     }
                 }
             }
+            if (optChis.size() <= 1 && (btnLeft || btnRight)) {
+                reactBtnCursor = (reactBtnCursor == 0) ? 1 : 0;
+                playSfx(gSfxPlay);
+            }
             if (touchTapped && touchY >= 460 && touchY <= 510) {
                 if (touchX >= 420 && touchX <= 615) {
+                    reactBtnCursor = 0;
+                    kDown |= HidNpadButton_A;
+                    touchTapped = false;
+                } else if (touchX >= 645 && touchX <= 810) {
+                    reactBtnCursor = 1;
+                    kDown |= HidNpadButton_B;
+                    touchTapped = false;
+                }
+            }
+            if (kDown & HidNpadButton_A) {
+                if (reactBtnCursor == 1) {
+                    kDown |= HidNpadButton_B;
+                } else {
                     if (optHu) kDown |= HidNpadButton_Y;
                     else if (optGang) kDown |= HidNpadButton_L;
                     else if (optPeng) kDown |= HidNpadButton_X;
-                    else if (!optChis.empty()) kDown |= HidNpadButton_A;
-                    touchTapped = false;
-                } else if (touchX >= 645 && touchX <= 810) {
-                    kDown |= HidNpadButton_B;
-                    touchTapped = false;
+                    // 若只有吃牌则继续往下走原有的吃牌分支
                 }
             }
             if ((kDown & HidNpadButton_Y) && optHu) {
@@ -3318,6 +3387,22 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             SDL_SetRenderDrawColor(ren, 55, 65, 81, 255); SDL_RenderFillRect(ren, &btnCancel);
             SDL_SetRenderDrawColor(ren, 209, 213, 219, 255); SDL_RenderDrawRect(ren, &btnCancel);
             drawText(ren, fontBig, "取消 / 过", btnCancel.x + 32, btnCancel.y + 8, cWhite);
+
+            int focusIdx = -1;
+            if (phase == 2) {
+                focusIdx = reactBtnCursor;
+            } else if (phase == 0 && selfBtnFocus >= 0) {
+                focusIdx = selfBtnFocus;
+            }
+
+            if (focusIdx == 0 || focusIdx == 1) {
+                SDL_Rect glow = (focusIdx == 0) ? btnAct : btnCancel;
+                SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
+                SDL_Rect g1 = {glow.x - 3, glow.y - 3, glow.w + 6, glow.h + 6};
+                SDL_Rect g2 = {glow.x - 5, glow.y - 5, glow.w + 10, glow.h + 10};
+                SDL_RenderDrawRect(ren, &g1);
+                SDL_RenderDrawRect(ren, &g2);
+            }
         }
         if (phase == 2 && optChis.size() > 1) {
             for (int ci = 0; ci < (int)optChis.size(); ++ci) {
