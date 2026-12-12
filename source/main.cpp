@@ -1173,6 +1173,7 @@ int main(int argc, char* argv[]) {
 
         drawText(ren, fontSmall, tipText + " (" + std::to_string(progressPct) + "%)", 480, 485, cGold);
         SDL_RenderPresent(ren);
+        SDL_PumpEvents();
     };
     renderSplash(15, "正在唤醒牌桌与字体引擎...");
 
@@ -1304,6 +1305,7 @@ int main(int argc, char* argv[]) {
         drawText(ren, fontBig, wt, -500, -500, {255, 255, 255, 255});
         drawText(ren, fontBig, wt, -500, -500, {20, 20, 20, 255});
         drawText(ren, fontSmall, wt, -500, -500, {255, 255, 255, 255});
+        SDL_PumpEvents();
     }
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
