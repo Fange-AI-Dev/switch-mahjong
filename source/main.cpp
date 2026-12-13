@@ -1571,7 +1571,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             } else {
                 statusMsg = "本局结束！按(R)下一局 | (L+R)重置筹码 | (-)切换玩法";
             }
-            hasWinPanel = true;
+            hasWinPanel = true; winBtnFocus = 1;
             phase = 3;
             return;
         }
@@ -1615,7 +1615,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             } else {
                 statusMsg = mTag + "结束！按(R)下一局 | (L+R)重置筹码 | (-)切换玩法";
             }
-            hasWinPanel = true;
+            hasWinPanel = true; winBtnFocus = 1;
             phase = 3;
         } else {
             if (!isSelfDraw) {
@@ -1643,7 +1643,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         selfBtnFocus = -1;
         if (!drawWithFlowerReplace(playerHand, 3)) {
             phase = 3;
-            hasWinPanel = true;
+            hasWinPanel = true; winBtnFocus = 1;
             if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                 lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
             } else {
@@ -2698,7 +2698,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 AIPlayer& ai = ais.at(turn);
                 if (!drawWithFlowerReplace(ai.hand, turn)) {
                     phase = 3;
-                    hasWinPanel = true;
+                    hasWinPanel = true; winBtnFocus = 1;
                     if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                         lastWinResult = {3, std::string(gameMode == 4 ? "四川血流成河" : "四川血战到底") + "・牌墙摸完总结算", xuezhanLogs.back(), {0, 0, 0, 0}, {}, 0};
                     } else {
@@ -2806,47 +2806,49 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
         } else if (phase == 2) {
-            if (optChis.size() > 1) {
-                if (btnLeft) { chiCursor = (chiCursor - 1 + (int)optChis.size()) % (int)optChis.size(); playSfx(gSfxPlay); }
-                if (btnRight) { chiCursor = (chiCursor + 1) % (int)optChis.size(); playSfx(gSfxPlay); }
-                if (touchTapped && touchY >= 405 && touchY <= 452) {
-                    for (int ci = 0; ci < (int)optChis.size(); ++ci) {
-                        int bx = 380 + ci * 175;
-                        if (touchX >= bx && touchX <= bx + 160) {
-                            chiCursor = ci;
-                            kDown |= HidNpadButton_A;
-                            touchTapped = false;
-                            break;
-                        }
+            // 动态构建当前所有可用的独立按钮列表：1=胡, 2=明杠, 3=碰, 10+i=第i种吃法, 0=取消/过
+            std::vector<int> rActions;
+            if (optHu) rActions.push_back(1);
+            if (optGang) rActions.push_back(2);
+            if (optPeng) rActions.push_back(3);
+            for (int ci = 0; ci < (int)optChis.size(); ++ci) rActions.push_back(10 + ci);
+            rActions.push_back(0); // 最右侧固定为【取消 / 过】
+
+            if (reactBtnCursor >= (int)rActions.size()) reactBtnCursor = 0;
+
+            if (btnLeft) {
+                reactBtnCursor = (reactBtnCursor - 1 + (int)rActions.size()) % (int)rActions.size();
+                playSfx(gSfxPlay);
+            }
+            if (btnRight) {
+                reactBtnCursor = (reactBtnCursor + 1) % (int)rActions.size();
+                playSfx(gSfxPlay);
+            }
+
+            int btnW = 148, gap = 14;
+            int totalW = (int)rActions.size() * btnW + ((int)rActions.size() - 1) * gap;
+            int startX = 640 - totalW / 2;
+
+            if (touchTapped && touchY >= 455 && touchY <= 510) {
+                for (int idx = 0; idx < (int)rActions.size(); ++idx) {
+                    int bx = startX + idx * (btnW + gap);
+                    if (touchX >= bx && touchX <= bx + btnW) {
+                        reactBtnCursor = idx;
+                        kDown |= HidNpadButton_A;
+                        touchTapped = false;
+                        break;
                     }
                 }
             }
-            if (optChis.size() <= 1 && (btnLeft || btnRight)) {
-                reactBtnCursor = (reactBtnCursor == 0) ? 1 : 0;
-                playSfx(gSfxPlay);
-            }
-            if (touchTapped && touchY >= 460 && touchY <= 510) {
-                if (touchX >= 420 && touchX <= 615) {
-                    reactBtnCursor = 0;
-                    kDown |= HidNpadButton_A;
-                    touchTapped = false;
-                } else if (touchX >= 645 && touchX <= 810) {
-                    reactBtnCursor = 1;
-                    kDown |= HidNpadButton_B;
-                    touchTapped = false;
-                }
-            }
-            if (kDown & HidNpadButton_A) {
-                if (reactBtnCursor == 1) {
-                    kDown |= HidNpadButton_B;
-                } else {
-                    if (optHu) kDown |= HidNpadButton_Y;
-                    else if (optGang) kDown |= HidNpadButton_L;
-                    else if (optPeng) kDown |= HidNpadButton_X;
-                    // 若只有吃牌则继续往下走原有的吃牌分支
-                }
-            }
-            if ((kDown & HidNpadButton_Y) && optHu) {
+
+            int chosenAct = -1;
+            if (kDown & HidNpadButton_Y) chosenAct = optHu ? 1 : -1;
+            else if (kDown & HidNpadButton_L) chosenAct = optGang ? 2 : -1;
+            else if (kDown & HidNpadButton_X) chosenAct = optPeng ? 3 : -1;
+            else if (kDown & HidNpadButton_B) chosenAct = 0;
+            else if (kDown & HidNpadButton_A) chosenAct = rActions.at(reactBtnCursor);
+
+            if (chosenAct == 1 && optHu) {
                 playerHand.push_back(lastDiscard);
                 if (lastDiscardFrom >= 0 && lastDiscardFrom < 3) {
                     ais.at(lastDiscardFrom).bubble = ais.at(lastDiscardFrom).loseLine;
@@ -2857,7 +2859,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
                 handleSeatWin(evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, false, false,
                                               playerRiichiDeclared, playerIppatsu, actualDora, lastDiscardFrom, ((gameMode == 7) ? (int)seatFlowers[3].size() : streakCount), wall), false, lastDiscardFrom);
-            } else if ((kDown & HidNpadButton_L) && optGang) {
+            } else if (chosenAct == 2 && optGang) {
                 if (lastDiscardFrom >= 0 && lastDiscardFrom < 4 && !seatDiscards[lastDiscardFrom].empty()) {
                     seatDiscards[lastDiscardFrom].pop_back();
                     lastDiscardSeat = -1;
@@ -2868,7 +2870,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 applySichuanGangMoney(3, false);
                 playerDrawAndEnterTurn(true);
                 statusMsg = ((gameMode == 2 || gameMode == 4) ? "刮风明杠收税并补牌！" : "明杠成功并补牌！") + std::string("请打出一张牌");
-            } else if ((kDown & HidNpadButton_X) && optPeng) {
+            } else if (chosenAct == 3 && optPeng) {
                 if (lastDiscardFrom >= 0 && lastDiscardFrom < 4 && !seatDiscards[lastDiscardFrom].empty()) {
                     seatDiscards[lastDiscardFrom].pop_back();
                     lastDiscardSeat = -1;
@@ -2880,12 +2882,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 std::sort(playerHand.begin(), playerHand.end());
                 cursor = 0; turn = 3; phase = 0; justDidGang = false;
                 statusMsg = "碰牌成功！请选择一张牌打出";
-            } else if ((kDown & HidNpadButton_A) && !optChis.empty()) {
+            } else if (chosenAct >= 10 && !optChis.empty()) {
+                int ci = std::min(chosenAct - 10, (int)optChis.size() - 1);
                 if (lastDiscardFrom >= 0 && lastDiscardFrom < 4 && !seatDiscards[lastDiscardFrom].empty()) {
                     seatDiscards[lastDiscardFrom].pop_back();
                     lastDiscardSeat = -1;
                 }
-auto pairV = optChis.at(std::min(chiCursor, (int)optChis.size() - 1));
+                auto pairV = optChis.at(ci);
                 removeOneTile(playerHand, lastDiscard.suit, pairV.first);
                 removeOneTile(playerHand, lastDiscard.suit, pairV.second);
                 std::vector<Tile> meldTiles = {
@@ -2898,7 +2901,14 @@ auto pairV = optChis.at(std::min(chiCursor, (int)optChis.size() - 1));
                 playVoice(gSfxChi, gSfxPlay, true);
                 std::sort(playerHand.begin(), playerHand.end());
                 cursor = 0; turn = 3; phase = 0; justDidGang = false;
-statusMsg = "吃牌成功！请选择一张牌打出";
+                statusMsg = "吃牌成功！请选择一张牌打出";
+            } else if (chosenAct == 0) {
+                if (!tryAIReactions(lastDiscard, lastDiscardFrom)) {
+                    if (turn == 3) playerDrawAndEnterTurn(false);
+                    else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌..."; }
+                }
+            }
+        }
 } else if (kDown & HidNpadButton_B) {
 if (!tryAIReactions(lastDiscard, lastDiscardFrom)) {
 if (turn == 3) playerDrawAndEnterTurn(false);
@@ -3233,7 +3243,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
 
         if (phase == 2) {
             // 紧贴【吃碰杠胡 / 取消】按钮正上方悬浮，视线零跳转
-            int capY = (optChis.size() > 1) ? 365 : 420;
+            int capY = 416;
             SDL_Rect cap = {400, capY, 480, 36};
             int r = 18;
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
@@ -3468,16 +3478,46 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                 drawText(ren, fontBig, "宣言敲牌！(听牌)", gBtnKnock.x + 36, gBtnKnock.y + 8, cWhite);
             }
         }
-            // 手牌上方双按钮交互栏（左：吃/碰/杠/胡，右：取消/过）
-        std::string actBtnLabel = "";
         if (phase == 2) {
-            if (optHu) actBtnLabel = "胡牌！";
-            else if (optGang) actBtnLabel = "明杠！";
-            else if (optPeng) actBtnLabel = "碰牌！";
-            else if (!optChis.empty()) actBtnLabel = "吃牌！";
+            struct ReactBtnItem { int code; std::string label; SDL_Color bg; SDL_Color fg; };
+            std::vector<ReactBtnItem> items;
+            if (optHu)   items.push_back({1, "胡牌！", {234, 179, 8, 255}, {127, 29, 29, 255}});
+            if (optGang) items.push_back({2, "明杠！", {29, 78, 216, 255}, cWhite});
+            if (optPeng) items.push_back({3, "碰牌！", {185, 28, 28, 255}, cWhite});
+            for (int ci = 0; ci < (int)optChis.size(); ++ci) {
+                std::string cLbl = (optChis.size() == 1)
+                    ? "吃牌！"
+                    : ("吃" + makeTileLabel(lastDiscard.suit, optChis[ci].first) + makeTileLabel(lastDiscard.suit, optChis[ci].second));
+                items.push_back({10 + ci, cLbl, {21, 128, 61, 255}, cWhite});
+            }
+            items.push_back({0, "取消 / 过", {55, 65, 81, 255}, cWhite});
+
+            int btnW = 148, gap = 14;
+            int totalW = (int)items.size() * btnW + ((int)items.size() - 1) * gap;
+            int startX = 640 - totalW / 2;
+
+            for (int idx = 0; idx < (int)items.size(); ++idx) {
+                SDL_Rect b = {startX + idx * (btnW + gap), 460, btnW, 46};
+                SDL_SetRenderDrawColor(ren, items[idx].bg.r, items[idx].bg.g, items[idx].bg.b, 255);
+                SDL_RenderFillRect(ren, &b);
+                SDL_SetRenderDrawColor(ren, items[idx].code == 0 ? 156 : 251, items[idx].code == 0 ? 163 : 191, items[idx].code == 0 ? 175 : 36, 255);
+                SDL_RenderDrawRect(ren, &b);
+
+                int txtX = b.x + (btnW - (int)items[idx].label.size() * 8) / 2;
+                drawText(ren, fontBig, items[idx].label, std::max(b.x + 10, txtX), b.y + 9, items[idx].fg);
+
+                if (idx == reactBtnCursor) {
+                    SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
+                    SDL_Rect g1 = {b.x - 3, b.y - 3, b.w + 6, b.h + 6};
+                    SDL_Rect g2 = {b.x - 5, b.y - 5, b.w + 10, b.h + 10};
+                    SDL_RenderDrawRect(ren, &g1);
+                    SDL_RenderDrawRect(ren, &g2);
+                }
+            }
         } else if (phase == 0 && !playerRiichiDeclared && !hideSelfActionBtn) {
+            std::string actBtnLabel = "";
             bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
-            if (noVoid && canSeatWin(playerHand, allow7)) actBtnLabel = "自摸胡！";
+            if (noVoid && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) actBtnLabel = "自摸胡！";
             else {
                 for (const auto& t : playerHand) {
                     if ((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3)) continue;
@@ -3489,48 +3529,26 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                     }
                 }
             }
-        }
-        if (!actBtnLabel.empty()) {
-            SDL_Rect btnAct = {420, 462, 195, 44}, btnCancel = {645, 462, 165, 44};
-            SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &btnAct);
-            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnAct);
-            drawText(ren, fontBig, actBtnLabel, btnAct.x + 56, btnAct.y + 8, cWhite);
+            if (!actBtnLabel.empty()) {
+                SDL_Rect btnAct = {420, 462, 195, 44}, btnCancel = {645, 462, 165, 44};
+                SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &btnAct);
+                SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnAct);
+                drawText(ren, fontBig, actBtnLabel, btnAct.x + 56, btnAct.y + 8, cWhite);
 
-            SDL_SetRenderDrawColor(ren, 55, 65, 81, 255); SDL_RenderFillRect(ren, &btnCancel);
-            SDL_SetRenderDrawColor(ren, 209, 213, 219, 255); SDL_RenderDrawRect(ren, &btnCancel);
-            drawText(ren, fontBig, "取消 / 过", btnCancel.x + 32, btnCancel.y + 8, cWhite);
+                SDL_SetRenderDrawColor(ren, 55, 65, 81, 255); SDL_RenderFillRect(ren, &btnCancel);
+                SDL_SetRenderDrawColor(ren, 209, 213, 219, 255); SDL_RenderDrawRect(ren, &btnCancel);
+                drawText(ren, fontBig, "取消 / 过", btnCancel.x + 32, btnCancel.y + 8, cWhite);
 
-            int focusIdx = -1;
-            if (phase == 2) {
-                focusIdx = reactBtnCursor;
-            } else if (phase == 0 && selfBtnFocus >= 0) {
-                focusIdx = selfBtnFocus;
-            }
-
-            if (focusIdx == 0 || focusIdx == 1) {
-                SDL_Rect glow = (focusIdx == 0) ? btnAct : btnCancel;
-                SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
-                SDL_Rect g1 = {glow.x - 3, glow.y - 3, glow.w + 6, glow.h + 6};
-                SDL_Rect g2 = {glow.x - 5, glow.y - 5, glow.w + 10, glow.h + 10};
-                SDL_RenderDrawRect(ren, &g1);
-                SDL_RenderDrawRect(ren, &g2);
+                if (selfBtnFocus == 0 || selfBtnFocus == 1) {
+                    SDL_Rect glow = (selfBtnFocus == 0) ? btnAct : btnCancel;
+                    SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
+                    SDL_Rect g1 = {glow.x - 3, glow.y - 3, glow.w + 6, glow.h + 6};
+                    SDL_Rect g2 = {glow.x - 5, glow.y - 5, glow.w + 10, glow.h + 10};
+                    SDL_RenderDrawRect(ren, &g1);
+                    SDL_RenderDrawRect(ren, &g2);
+                }
             }
         }
-        if (phase == 2 && optChis.size() > 1) {
-            for (int ci = 0; ci < (int)optChis.size(); ++ci) {
-                SDL_Rect cBtn = {380 + ci * 175, 405, 160, 44};
-                bool cSel = (chiCursor == ci);
-                SDL_SetRenderDrawColor(ren, cSel ? 254 : 30, cSel ? 240 : 64, cSel ? 138 : 175, 255);
-                SDL_RenderFillRect(ren, &cBtn);
-                SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
-                SDL_RenderDrawRect(ren, &cBtn);
-                std::string cLbl = "用 " + makeTileLabel(lastDiscard.suit, optChis[ci].first) +
-                                   "+" + makeTileLabel(lastDiscard.suit, optChis[ci].second);
-                drawText(ren, fontSmall, cLbl, cBtn.x + 18, cBtn.y + 11, cSel ? cDark : cWhite);
-            }
-        }
-        SDL_RenderPresent(ren);
-    }
 
     for (auto& kv : gTextCache) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
     gTextCache.clear();
