@@ -2909,13 +2909,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
         }
-} else if (kDown & HidNpadButton_B) {
-if (!tryAIReactions(lastDiscard, lastDiscardFrom)) {
-if (turn == 3) playerDrawAndEnterTurn(false);
-else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌..."; }
-}
-}
-}
         SDL_Color bgCol = {20, 83, 45, 255};
         if (gameMode == 1) bgCol = {18, 65, 75, 255};
         else if (gameMode == 2) bgCol = {75, 28, 32, 255};
