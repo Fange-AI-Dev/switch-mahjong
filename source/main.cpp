@@ -3542,6 +3542,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
         }
+        SDL_RenderPresent(ren);
+    }
 
     for (auto& kv : gTextCache) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
     gTextCache.clear();
