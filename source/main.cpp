@@ -1473,6 +1473,7 @@ int main(int argc, char* argv[]) {
     bool hideSelfActionBtn = false;
     int reactBtnCursor = 0; // 抢牌双按钮焦点：0=左侧动作(胡/杠/碰/吃), 1=右侧取消/过
     int selfBtnFocus = -1;  // 自己回合双按钮焦点：-1=未聚焦, 0=左侧(自摸/暗杠/加杠), 1=右侧(取消/过)
+    int winBtnFocus = 1;    // 结算面板焦点：0=查看牌山复盘, 1=下一局/继续(默认)
     std::vector<std::pair<int, int>> optChis;
     std::string statusMsg = "";
     Uint32 aiTimer = 0;
@@ -2462,19 +2463,39 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 playSfx(gSfxPlay);
             }
         }
-             if (phase == 3 && touchTapped && touchY >= 432 && touchY <= 478) {
-                 if (touchX >= 370 && touchX <= 610) {
+             if (phase == 3) {
+                 if (btnLeft || btnRight) {
+                     winBtnFocus = (winBtnFocus == 0) ? 1 : 0;
+                     playSfx(gSfxPlay);
+                 }
+                 if (btnUp) {
+                     gameTopFocus = 0; // 结算页面按【上】也能切到右上角【游戏设置 / 返回大厅】
+                     playSfx(gSfxPlay);
+                 }
+                 if (kDown & HidNpadButton_A) {
+                     if (winBtnFocus == 0) {
+                         showWallReview = !showWallReview;
+                         playSfx(gSfxPlay);
+                     } else {
+                         kDown |= HidNpadButton_R;
+                     }
+                 }
+                 if (touchTapped && touchY >= 432 && touchY <= 478) {
+                     if (touchX >= 370 && touchX <= 610) {
+                         winBtnFocus = 0;
+                         showWallReview = !showWallReview;
+                         playSfx(gSfxPlay);
+                         touchTapped = false;
+                     } else if (touchX >= 640 && touchX <= 880) {
+                         winBtnFocus = 1;
+                         kDown |= HidNpadButton_R;
+                         touchTapped = false;
+                     }
+                 }
+                 if (kDown & HidNpadButton_X) {
                      showWallReview = !showWallReview;
                      playSfx(gSfxPlay);
-                     touchTapped = false;
-                 } else if (touchX >= 640 && touchX <= 880) {
-                     kDown |= HidNpadButton_R;
-                     touchTapped = false;
                  }
-             }
-             if (phase == 3 && (kDown & HidNpadButton_X)) {
-                 showWallReview = !showWallReview;
-                 playSfx(gSfxPlay);
              }
      if (kDown & HidNpadButton_R) startNewGame((kHeld & HidNpadButton_L) != 0);
 
@@ -3374,7 +3395,15 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnNext);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnNext);
             drawText(ren, fontBig, matchOverByBankrupt ? "重新开始比赛" : "下一局 / 继续", gBtnNext.x + 42, gBtnNext.y + 9, cWhite);
-        }
+
+            if (gameTopFocus < 0) {
+                SDL_Rect wGlow = (winBtnFocus == 0) ? gBtnWall : gBtnNext;
+                SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
+                SDL_Rect g1 = {wGlow.x - 3, wGlow.y - 3, wGlow.w + 6, wGlow.h + 6};
+                SDL_Rect g2 = {wGlow.x - 5, wGlow.y - 5, wGlow.w + 10, wGlow.h + 10};
+                SDL_RenderDrawRect(ren, &g1);
+                SDL_RenderDrawRect(ren, &g2);
+            }
         if (gWinFlashTimer > 0 && SDL_GetTicks() - gWinFlashTimer < 900) {
             Uint8 alpha = (Uint8)(140 * (900 - (SDL_GetTicks() - gWinFlashTimer)) / 900);
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
