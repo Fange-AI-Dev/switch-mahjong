@@ -697,9 +697,49 @@ std::map<std::string, CachedText> gTextCache;
 void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, int x, int y, int maxW, SDL_Color color) {
     if (!ren || !font || text.empty()) return;
     if (maxW > 0) {
+        static std::map<std::string, std::vector<std::string>> sWrapCache;
+        std::string wKey = std::to_string((uintptr_t)font) + "|" + std::to_string(maxW) + "|" + text;
+        auto wit = sWrapCache.find(wKey);
+        if (wit == sWrapCache.end()) {
+            std::vector<std::string> lines;
+            std::string curLine;
+            size_t i = 0;
+            while (i < text.size()) {
+                unsigned char c = (unsigned char)text[i];
+                if (c == '\n') {
+                    lines.push_back(curLine);
+                    curLine.clear();
+                    i++;
+                    continue;
+                }
+                size_t charLen = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
+                if (charLen == 0) charLen = 1;
+                if (i + charLen > text.size()) charLen = text.size() - i;
+                std::string ch = text.substr(i, charLen);
+                std::string testLine = curLine + ch;
+                int w = 0, h = 0;
+                if (TTF_SizeUTF8(font, testLine.c_str(), &w, &h) != 0) w = (int)testLine.size() * 10;
+                bool isTailPunct = (ch == "！" || ch == "。" || ch == "，" || ch == "、" || ch == "？" || ch == "!" || ch == "." || ch == ",");
+                if (!curLine.empty() && w > maxW && !isTailPunct) {
+                    lines.push_back(curLine);
+                    curLine = ch;
+                } else {
+                    curLine = testLine;
+                }
+                i += charLen;
+            }
+            if (!curLine.empty()) lines.push_back(curLine);
+            if (sWrapCache.size() > 1000) sWrapCache.clear();
+            wit = sWrapCache.emplace(wKey, std::move(lines)).first;
+        }
         int lineH = std::max(16, TTF_FontLineSkip(font));
-        int curY = y;
-        std::string curLine;
+        for (size_t idx = 0; idx < wit->second.size(); ++idx) {
+            if (!wit->second[idx].empty()) {
+                drawTextImpl(ren, font, wit->second[idx], x, y + (int)idx * lineH, 0, color);
+            }
+        }
+        return;
+    }
         size_t i = 0;
         while (i < text.size()) {
             unsigned char c = (unsigned char)text[i];
@@ -1892,10 +1932,20 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         padUpdate(&pad);
         kDown = padGetButtonsDown(&pad);
         kHeld = padGetButtons(&pad);
-        btnUp    = (kDown & (HidNpadButton_Up    | HidNpadButton_StickLUp)) != 0;
-        btnDown  = (kDown & (HidNpadButton_Down  | HidNpadButton_StickLDown)) != 0;
-        btnLeft  = (kDown & (HidNpadButton_Left  | HidNpadButton_StickLLeft)) != 0;
-        btnRight = (kDown & (HidNpadButton_Right | HidNpadButton_StickLRight)) != 0;
+        static Uint32 sDirRepeatTick = 0;
+        uint64_t dirMask = HidNpadButton_Up | HidNpadButton_Down | HidNpadButton_Left | HidNpadButton_Right |
+                           HidNpadButton_StickLUp | HidNpadButton_StickLDown | HidNpadButton_StickLLeft | HidNpadButton_StickLRight;
+        uint64_t dirFire = (kDown & dirMask);
+        if (dirFire) {
+            sDirRepeatTick = SDL_GetTicks() + 260;
+        } else if ((kHeld & dirMask) && SDL_GetTicks() >= sDirRepeatTick) {
+            dirFire = (kHeld & dirMask);
+            sDirRepeatTick = SDL_GetTicks() + 110;
+        }
+        btnUp    = (dirFire & (HidNpadButton_Up    | HidNpadButton_StickLUp)) != 0;
+        btnDown  = (dirFire & (HidNpadButton_Down  | HidNpadButton_StickLDown)) != 0;
+        btnLeft  = (dirFire & (HidNpadButton_Left  | HidNpadButton_StickLLeft)) != 0;
+        btnRight = (dirFire & (HidNpadButton_Right | HidNpadButton_StickLRight)) != 0;
 
         HidTouchScreenState touchState = {0};
         hidGetTouchScreenStates(&touchState, 1);
