@@ -2944,34 +2944,37 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
                 return;
             }
-            int baseW = (angle == 90.0 || angle == 270.0) ? dst.h : dst.w;
-            int baseH = (angle == 90.0 || angle == 270.0) ? dst.w : dst.h;
-            static std::map<int, SDL_Texture*> sRotTileCache;
-            int rKey = (t.suit * 100 + t.val) * 100000 + baseW * 100 + baseH * 2 + (isLatest ? 1 : 0);
-            auto rit = sRotTileCache.find(rKey);
-            SDL_Texture* tex = nullptr;
-            if (rit == sRotTileCache.end()) {
-                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
-                if (!tex) {
-                    drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
-                    return;
-                }
-                SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
-                SDL_SetRenderTarget(ren, tex);
-                SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
-                SDL_RenderClear(ren);
-                drawMahjongTile(ren, fontSmall, fontSmall, t, {0, 0, baseW, baseH}, isLatest);
-                SDL_SetRenderTarget(ren, nullptr);
-                if (sRotTileCache.size() > 600) {
-                    for (auto& kv : sRotTileCache) if (kv.second) SDL_DestroyTexture(kv.second);
-                    sRotTileCache.clear();
-                }
-                sRotTileCache.emplace(rKey, tex);
-            } else {
-                tex = rit->second;
+            // 1. 直接在目标矩形绘制3D牌背厚度与牌面底框（零RenderTarget切换）
+            SDL_Rect base = {dst.x, dst.y + 3, dst.w, dst.h};
+            SDL_SetRenderDrawColor(ren, 16, 110, 65, 255);
+            SDL_RenderFillRect(ren, &base);
+            SDL_SetRenderDrawColor(ren, isLatest ? 255 : 252, isLatest ? 252 : 250, isLatest ? 210 : 242, 255);
+            SDL_RenderFillRect(ren, &dst);
+            SDL_SetRenderDrawColor(ren, isLatest ? 234 : 180, isLatest ? 179 : 175, isLatest ? 8 : 160, 255);
+            SDL_RenderDrawRect(ren, &dst);
+
+            // 2. 取得单行文字纹理并用 SDL_RenderCopyEx 旋转贴到牌面正中
+            SDL_Color col = {25, 30, 40, 255};
+            if (t.suit == 0) col = {205, 30, 30, 255};
+            else if (t.suit == 1) col = {25, 80, 195, 255};
+            else if (t.suit == 2) col = {20, 135, 55, 255};
+            else if (t.suit == 4) col = (t.val <= 4) ? SDL_Color{205, 30, 30, 255} : SDL_Color{20, 135, 55, 255};
+            else if (t.suit == 3 && t.val == 5) col = {205, 30, 30, 255};
+            else if (t.suit == 3 && t.val == 6) col = {20, 135, 55, 255};
+
+            std::string lbl = t.label;
+            std::string key = std::to_string((uintptr_t)fontSmall) + "|0|" +
+                              std::to_string(col.r) + "_" + std::to_string(col.g) + "_" + std::to_string(col.b) + "|" + lbl;
+            auto it = gTextCache.find(key);
+            if (it == gTextCache.end()) {
+                drawText(ren, fontSmall, lbl, -500, -500, col);
+                it = gTextCache.find(key);
             }
-            SDL_Rect renderDst = {dst.x + (dst.w - baseW) / 2, dst.y + (dst.h - baseH) / 2, baseW, baseH};
-            SDL_RenderCopyEx(ren, tex, nullptr, &renderDst, angle, nullptr, SDL_FLIP_NONE);
+            if (it != gTextCache.end() && it->second.tex) {
+                int tw = it->second.w, th = it->second.h;
+                SDL_Rect tDst = {dst.x + (dst.w - tw) / 2, dst.y + (dst.h - th) / 2, tw, th};
+                SDL_RenderCopyEx(ren, it->second.tex, nullptr, &tDst, angle, nullptr, SDL_FLIP_NONE);
+            }
         };
 
         {
