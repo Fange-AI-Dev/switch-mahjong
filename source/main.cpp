@@ -740,42 +740,6 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
         }
         return;
     }
-        size_t i = 0;
-        while (i < text.size()) {
-            unsigned char c = (unsigned char)text[i];
-            if (c == '\n') {
-                if (!curLine.empty()) {
-                    drawTextImpl(ren, font, curLine, x, curY, 0, color);
-                    curLine.clear();
-                }
-                curY += lineH;
-                i++;
-                continue;
-            }
-            size_t charLen = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
-            if (charLen == 0) charLen = 1;
-            if (i + charLen > text.size()) charLen = text.size() - i;
-            std::string ch = text.substr(i, charLen);
-            std::string testLine = curLine + ch;
-            int w = 0, h = 0;
-            if (TTF_SizeUTF8(font, testLine.c_str(), &w, &h) != 0) {
-                w = (int)testLine.size() * 10;
-            }
-            bool isTailPunct = (ch == "！" || ch == "。" || ch == "，" || ch == "、" || ch == "？" || ch == "!" || ch == "." || ch == ",");
-            if (!curLine.empty() && w > maxW && !isTailPunct) {
-                drawTextImpl(ren, font, curLine, x, curY, 0, color);
-                curLine = ch;
-                curY += lineH;
-            } else {
-                curLine = testLine;
-            }
-            i += charLen;
-        }
-        if (!curLine.empty()) {
-            drawTextImpl(ren, font, curLine, x, curY, 0, color);
-        }
-        return;
-    }
 
     std::string key = std::to_string((uintptr_t)font) + "|0|" +
                       std::to_string(color.r) + "_" + std::to_string(color.g) + "_" + std::to_string(color.b) + "|" + text;
