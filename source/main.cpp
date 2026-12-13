@@ -1765,6 +1765,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         for (int step = 1; step <= 3; ++step) {
             int seat = (fromSeat + step) % 4;
             if (seat == 3 || seat == fromSeat || hasWonSeat.at(seat)) continue;
+            if (gameMode == 7 && seatKnocked[seat]) continue;
             if ((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(seat)) continue;
             AIPlayer& ai = ais.at(seat);
             int same = countTile(ai.hand, t);
@@ -1823,7 +1824,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         }
         int nextSeat = (fromSeat + 1) % 4;
-        if (gameMode != 2 && gameMode != 3 && gameMode != 4 && nextSeat != 3 && !hasWonSeat.at(nextSeat) && t.suit < 3 && ais.at(nextSeat).hand.size() >= 4) {
+        if (gameMode != 2 && gameMode != 3 && gameMode != 4 && !(gameMode == 7 && seatKnocked[nextSeat]) && nextSeat != 3 && !hasWonSeat.at(nextSeat) && t.suit < 3 && ais.at(nextSeat).hand.size() >= 4) {
             AIPlayer& ai = ais.at(nextSeat);
             int v = t.val;
             int p1 = -1, p2 = -1;
@@ -1883,7 +1884,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         }
         if (gameMode == 4 && playerXueliuAuto) return false; // 血流已胡牌后不再提示吃碰杠
-        if (!playerRiichiDeclared && !((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3))) {
+        if (!playerRiichiDeclared && !(gameMode == 7 && seatKnocked[3]) && !((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3))) {
             int same = countTile(playerHand, t);
             if (same >= 3) optGang = true;
             if (same >= 2) optPeng = true;
@@ -2639,7 +2640,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int paramExtra = (gameMode == 7) ? (int)seatFlowers[3].size() : streakCount;
                 handleSeatWin(evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, true, justDidGang,
                                               playerRiichiDeclared, playerIppatsu, actualDora, -1, paramExtra, wall), true, -1);
-            } else if (!playerRiichiDeclared && (kDown & HidNpadButton_L)) {
+            } else if (!playerRiichiDeclared && !(gameMode == 7 && seatKnocked[3]) && (kDown & HidNpadButton_L)) {
                 bool didGang = false;
                 bool isAnGang = false;
                 Tile gangTile{0, 1, ""};
@@ -2714,7 +2715,17 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 } else {
                     bool aiDidSelfGang = false;
                     Tile aiGangTile{0, 1, ""};
-                    for (size_t i = 0; i < ai.hand.size(); ++i) {
+                    if (!(gameMode == 7 && seatKnocked[turn])) {
+                        for (size_t i = 0; i < ai.hand.size(); ++i) {
+                            Tile cand = ai.hand.at(i);
+                            if ((gameMode == 2 || gameMode == 4) && cand.suit == voidSuit.at(turn)) continue;
+                            if (countTile(ai.hand, cand) == 4 && !wall.empty()) {
+                                aiGangTile = cand;
+                                aiDidSelfGang = true;
+                                break;
+                            }
+                        }
+                    }
                         Tile cand = ai.hand.at(i);
                         if ((gameMode == 2 || gameMode == 4) && cand.suit == voidSuit.at(turn)) continue;
                         if (countTile(ai.hand, cand) == 4 && !wall.empty()) {
@@ -2732,7 +2743,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         applySichuanGangMoney(turn, true);
                         drawWithFlowerReplace(ai.hand, turn);
                     }
-                    if (!aiDidSelfGang && !wall.empty()) {
+                   if (!aiDidSelfGang && !wall.empty() && !(gameMode == 7 && seatKnocked[turn])) {
                         for (auto& m : ai.melds) {
                             Tile ft = m.tiles.at(0);
                             if (m.type == 1 && hasTileVal(ai.hand, ft.suit, ft.val)) {
@@ -3519,7 +3530,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             std::string actBtnLabel = "";
             bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
             if (noVoid && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) actBtnLabel = "自摸胡！";
-            else {
+            else if (!(gameMode == 7 && seatKnocked[3])) {
                 for (const auto& t : playerHand) {
                     if ((gameMode == 2 || gameMode == 4) && t.suit == voidSuit.at(3)) continue;
                     if (countTile(playerHand, t) == 4) { actBtnLabel = "暗杠！"; break; }
