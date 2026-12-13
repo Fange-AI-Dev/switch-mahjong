@@ -1084,16 +1084,16 @@ int main(int argc, char* argv[]) {
             {253, 224, 71, 255}, {248, 113, 113, 255}, {96, 165, 250, 255},
             {74, 222, 128, 255}, {251, 146, 60, 255}, {244, 114, 182, 255}
         };
-        for (int i = 0; i < 150; ++i) {
+        for (int i = 0; i < 55; ++i) {
             float angle = -3.14159f * (0.15f + 0.70f * (std::rand() % 100) / 100.0f);
-            float speed = 4.0f + (std::rand() % 90) / 10.0f;
+            float speed = 6.5f + (std::rand() % 95) / 10.0f;
             gParticles.push_back({
-                640.0f + (std::rand() % 240 - 120),
+                640.0f + (std::rand() % 260 - 130),
                 320.0f + (std::rand() % 60 - 30),
                 std::cos(angle) * speed,
-                std::sin(angle) * speed - 3.0f,
+                std::sin(angle) * speed - 4.0f,
+                11 + std::rand() % 8,
                 8 + std::rand() % 8,
-                6 + std::rand() % 8,
                 cols.at(i % cols.size())
             });
         }
@@ -1659,8 +1659,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         bool noVoidLeft = !hasVoidTiles(playerHand, voidSuit.at(3));
         if (playerRiichiDeclared || (gameMode == 7 && seatKnocked[3])) {
-            statusMsg = "(立直中) 自动摸牌：按(A)摸切打出";
-            if (canWinShape(playerHand, true, true)) statusMsg += " | 按(Y)立直自摸！";
+            bool isKnock = (gameMode == 7 && seatKnocked[3]);
+            statusMsg = isKnock ? "(已敲牌锁定) 自动摸牌：按(A)摸切打出" : "(立直中) 自动摸牌：按(A)摸切打出";
+            if (canWinShape(playerHand, true, true)) statusMsg += (isKnock ? " | ★可自摸胡牌！" : " | 按(Y)立直自摸！");
         } else if ((gameMode == 2 || gameMode == 4) && !noVoidLeft) {
             statusMsg = "(四川定缺:缺" + suitNameCN(voidSuit.at(3)) + ") 请优先打出【" + suitNameCN(voidSuit.at(3)) + "】字牌！";
         } else {
@@ -2379,6 +2380,17 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         } else if (phase == 0 && !playerHand.empty()) {
             if (hideSelfActionBtn || playerRiichiDeclared) selfBtnFocus = -1;
 
+            bool hasCenterSpecialBtn = false;
+            if (gameMode == 1 && playerMelds.empty() && !playerRiichiDeclared) {
+                auto th = playerHand;
+                if (!th.empty() && cursor < (int)th.size()) th.erase(th.begin() + cursor);
+                if (playerScore >= 1000 && !getTenpaiTiles(th, true).empty()) hasCenterSpecialBtn = true;
+            } else if (gameMode == 7 && !seatKnocked[3]) {
+                auto th = playerHand;
+                if (!th.empty() && cursor < (int)th.size()) th.erase(th.begin() + cursor);
+                if (!getTenpaiTiles(th, false).empty()) hasCenterSpecialBtn = true;
+            }
+
             // 检测当前自己回合是否弹出了【自摸胡/暗杠/加杠】双按钮
             bool hasSelfAct = false;
             if (!playerRiichiDeclared && !hideSelfActionBtn) {
@@ -2396,10 +2408,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     }
                 }
             }
-            if (!hasSelfAct) selfBtnFocus = -1;
+            if (!hasSelfAct && !hasCenterSpecialBtn) selfBtnFocus = -1;
 
             if (selfBtnFocus >= 0) {
-                if (btnLeft || btnRight) {
+                if (hasSelfAct && (btnLeft || btnRight)) {
                     selfBtnFocus = (selfBtnFocus == 0) ? 1 : 0;
                     playSfx(gSfxPlay);
                 }
@@ -2409,11 +2421,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
                 if (btnUp) {
                     selfBtnFocus = -1;
-                    gameTopFocus = 0; // 继续按【上】可前往顶部【游戏设置】
+                    gameTopFocus = 0; // 继续按【上】前往顶部【游戏设置】
                     playSfx(gSfxPlay);
                 }
                 if (kDown & HidNpadButton_A) {
-                    if (selfBtnFocus == 0) {
+                    if (hasCenterSpecialBtn && !hasSelfAct) {
+                        kDown |= HidNpadButton_ZR; // 确认执行【宣言敲牌！】或【宣言立直】
+                    } else if (selfBtnFocus == 0) {
                         bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
                         if (noVoid && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) kDown |= HidNpadButton_Y;
                         else kDown |= HidNpadButton_L;
@@ -2425,6 +2439,15 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     touchTapped = false;
                 }
                 btnUp = btnDown = btnLeft = btnRight = false;
+            } else if (btnUp) {
+                if (hasSelfAct || hasCenterSpecialBtn) {
+                    selfBtnFocus = 0; // 优先聚焦【宣言敲牌/立直】或【自摸/暗杠】按钮
+                } else {
+                    gameTopFocus = 0;
+                }
+                playSfx(gSfxPlay);
+                btnUp = false;
+            } else if (kDown & HidNpadButton_B) {
             } else if (btnUp) {
                 if (hasSelfAct) {
                     selfBtnFocus = 0; // 优先聚焦【自摸胡/暗杠/加杠】按钮
@@ -3364,7 +3387,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             auto& p = gParticles[i];
             p.x += p.vx;
             p.y += p.vy;
-            p.vy += 0.12f;
+            p.vy += 0.32f;
             if (p.y > 740.0f) {
                 gParticles.erase(gParticles.begin() + i);
             } else {
@@ -3390,10 +3413,18 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             SDL_RenderDrawRect(ren, &g1);
             SDL_RenderDrawRect(ren, &g2);
         }
+        auto drawBtnGlowBox = [&](SDL_Rect r) {
+            SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
+            SDL_Rect g1 = {r.x - 3, r.y - 3, r.w + 6, r.h + 6};
+            SDL_Rect g2 = {r.x - 5, r.y - 5, r.w + 10, r.h + 10};
+            SDL_RenderDrawRect(ren, &g1);
+            SDL_RenderDrawRect(ren, &g2);
+        };
         if (gameMode == 1 && phase == 0 && playerMelds.empty() && !playerRiichiDeclared) {
             SDL_Rect gBtnRiichi = {520, 485, 240, 44};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnRiichi);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnRiichi);
+            if (selfBtnFocus >= 0) drawBtnGlowBox(gBtnRiichi);
             drawText(ren, fontBig, "宣言立直 (-1000点)", gBtnRiichi.x + 22, gBtnRiichi.y + 8, cWhite);
         }
         if (gameMode == 7 && phase == 0 && !seatKnocked[3]) {
@@ -3403,6 +3434,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                 SDL_Rect gBtnKnock = {520, 485, 240, 44};
                 SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &gBtnKnock);
                 SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnKnock);
+                if (selfBtnFocus >= 0) drawBtnGlowBox(gBtnKnock);
                 drawText(ren, fontBig, "宣言敲牌！(听牌)", gBtnKnock.x + 36, gBtnKnock.y + 8, cWhite);
             }
         }
