@@ -1752,6 +1752,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             aiTest.push_back(t);
             if ((gameMode != 7 || seatKnocked[seat]) && canWinShape(aiTest, allow7, true)) {
                 if (gameMode != 1 || checkHasValidRiichiYaku(aiTest, ais.at(seat).melds, false, false)) {
+                    std::sort(ais.at(seat).hand.begin(), ais.at(seat).hand.end());
                     ais.at(seat).hand.push_back(t);
                     ais.at(seat).bubble = ais.at(seat).huLine;
                     if (!ais.at(seat).huVoice) ais.at(seat).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_hu.wav").c_str());
@@ -2726,14 +2727,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                             }
                         }
                     }
-                        Tile cand = ai.hand.at(i);
-                        if ((gameMode == 2 || gameMode == 4) && cand.suit == voidSuit.at(turn)) continue;
-                        if (countTile(ai.hand, cand) == 4 && !wall.empty()) {
-                            aiGangTile = cand;
-                            aiDidSelfGang = true;
-                            break;
-                        }
-                    }
                     if (aiDidSelfGang) {
                         for (int k = 0; k < 4; ++k) removeOneTile(ai.hand, aiGangTile.suit, aiGangTile.val);
                         ai.melds.push_back({3, {aiGangTile, aiGangTile, aiGangTile, aiGangTile}});
@@ -3047,12 +3040,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             int cnt = (int)ais.at(2).hand.size();
             if (phase == 3) {
-                int stepY = std::min(21, 300 / std::max(1, cnt));
+                int stepY = std::min(20, 288 / std::max(1, cnt));
                 for (int k = 0; k < cnt; ++k) {
-                    SDL_Rect hr = {218, 166 + k * stepY, 36, std::max(15, stepY - 2)};
+                    SDL_Rect hr = {218, 172 + k * stepY, 36, std::max(15, stepY - 2)};
                     bool isWinCard = (lastWinResult.winnerSeat == 2 && k == cnt - 1);
                     drawRotatedTile(ais.at(2).hand.at(k), hr, isWinCard, 90.0);
                 }
+
             } else {
                 int tw = 34, th = 16;
                 int startY = 315 - (cnt * (th + 2)) / 2;
@@ -3090,10 +3084,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             int cnt = (int)ais.at(0).hand.size();
             if (phase == 3) {
-                int stepY = std::min(21, 300 / std::max(1, cnt));
+                int stepY = std::min(20, 288 / std::max(1, cnt));
                 for (int k = 0; k < cnt; ++k) {
                     bool isWinCard = (lastWinResult.winnerSeat == 0 && k == cnt - 1);
-                    SDL_Rect hr = {1024, 166 + (cnt - 1 - k) * stepY, 36, std::max(15, stepY - 2)};
+                    SDL_Rect hr = {1024, 172 + (cnt - 1 - k) * stepY, 36, std::max(15, stepY - 2)};
                     drawRotatedTile(ais.at(0).hand.at(k), hr, isWinCard, 270.0);
                 }
             } else {
