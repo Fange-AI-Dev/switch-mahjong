@@ -1048,9 +1048,9 @@ int main(int argc, char* argv[]) {
             {253, 224, 71, 255}, {248, 113, 113, 255}, {96, 165, 250, 255},
             {74, 222, 128, 255}, {251, 146, 60, 255}, {244, 114, 182, 255}
         };
-        for (int i = 0; i < 55; ++i) {
+        for (int i = 0; i < 150; ++i) {
             float angle = -3.14159f * (0.15f + 0.70f * (std::rand() % 100) / 100.0f);
-            float speed = 6.5f + (std::rand() % 95) / 10.0f;
+            float speed = 5.0f + (std::rand() % 95) / 10.0f;
             gParticles.push_back({
                 640.0f + (std::rand() % 260 - 130),
                 320.0f + (std::rand() % 60 - 30),
@@ -2938,21 +2938,32 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             }
             int baseW = (angle == 90.0 || angle == 270.0) ? dst.h : dst.w;
             int baseH = (angle == 90.0 || angle == 270.0) ? dst.w : dst.h;
-            SDL_Texture* tmpTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
-            if (!tmpTex) {
-                drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
-                return;
+            static std::map<int, SDL_Texture*> sRotTileCache;
+            int rKey = (t.suit * 100 + t.val) * 100000 + baseW * 100 + baseH * 2 + (isLatest ? 1 : 0);
+            auto rit = sRotTileCache.find(rKey);
+            SDL_Texture* tex = nullptr;
+            if (rit == sRotTileCache.end()) {
+                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, baseW, baseH + 4);
+                if (!tex) {
+                    drawMahjongTile(ren, fontSmall, fontSmall, t, dst, isLatest);
+                    return;
+                }
+                SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                SDL_SetRenderTarget(ren, tex);
+                SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
+                SDL_RenderClear(ren);
+                drawMahjongTile(ren, fontSmall, fontSmall, t, {0, 0, baseW, baseH}, isLatest);
+                SDL_SetRenderTarget(ren, nullptr);
+                if (sRotTileCache.size() > 600) {
+                    for (auto& kv : sRotTileCache) if (kv.second) SDL_DestroyTexture(kv.second);
+                    sRotTileCache.clear();
+                }
+                sRotTileCache.emplace(rKey, tex);
+            } else {
+                tex = rit->second;
             }
-            SDL_SetTextureBlendMode(tmpTex, SDL_BLENDMODE_BLEND);
-            SDL_SetRenderTarget(ren, tmpTex);
-            SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
-            SDL_RenderClear(ren);
-            drawMahjongTile(ren, fontSmall, fontSmall, t, {0, 0, baseW, baseH}, isLatest);
-            SDL_SetRenderTarget(ren, nullptr);
-
             SDL_Rect renderDst = {dst.x + (dst.w - baseW) / 2, dst.y + (dst.h - baseH) / 2, baseW, baseH};
-            SDL_RenderCopyEx(ren, tmpTex, nullptr, &renderDst, angle, nullptr, SDL_FLIP_NONE);
-            SDL_DestroyTexture(tmpTex);
+            SDL_RenderCopyEx(ren, tex, nullptr, &renderDst, angle, nullptr, SDL_FLIP_NONE);
         };
 
         {
@@ -3406,7 +3417,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
             auto& p = gParticles[i];
             p.x += p.vx;
             p.y += p.vy;
-            p.vy += 0.32f;
+            p.vy += 0.16f;
             if (p.y > 740.0f) {
                 gParticles.erase(gParticles.begin() + i);
             } else {
