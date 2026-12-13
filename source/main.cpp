@@ -1674,7 +1674,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     break;
                 }
             }
-            if (noVoidLeft && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) statusMsg += " | ★可自摸胡牌！";
+            if (noVoidLeft && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) {
+                statusMsg += " | ★可自摸胡牌！";
+                selfBtnFocus = 0;
+            }
+        }
+        if (noVoidLeft && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) {
+            selfBtnFocus = 0; // 自动将金色焦点锁定在【自摸胡！】按钮，防止误按打出胡牌张
         }
     };
 
