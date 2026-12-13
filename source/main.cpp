@@ -1311,6 +1311,40 @@ int main(int argc, char* argv[]) {
         drawText(ren, fontSmall, wt, -500, -500, {255, 255, 255, 255});
         SDL_PumpEvents();
     }
+    const char* warmWrappedModes[] = {
+        "・起手 16 张牌，凑齐 5 组顺刻 + 1 对将眼即可胡牌",
+        "・经典台数制：底台、门清、自摸、三元刻、碰碰胡、一色",
+        "・支持庄家连庄加台，连庄次数越高结算翻倍越爽快",
+        "・初始筹码：50,000 分（任意一家负分即破产结算）",
+        "・起手 13 张牌，支持七对子、宝牌指示牌翻倍加成",
+        "・门前清听牌时可点击【宣言立直】投入 1000 点拍棒立直",
+        "・支持一发、断幺九、役牌、满贯、跳满、倍满至累计役满",
+        "・初始点数：50,000 点（负分击飞结束比赛）",
+        "・108 张纯万筒条（无字牌），开局必须选定一门定缺花色",
+        "・支持刮风下雨（明暗杠实时收税）、暗七对、清一色、带根加番",
+        "・一家胡牌不散场，直到三家胡牌或摸光牌墙才结束本局！",
+        "・初始筹码：50,000 分（负分破产结算）",
+        "・起手 13 张快节奏规则（可碰可杠不可吃），支持七对子、混/清一色",
+        "・每次胡牌后自动从牌墙尾部翻开 4 张【买马牌】",
+        "・翻出 1、5、9 或东风即算中马，每中 1 马总倍数直接叠加！",
+        "・108 张万筒条，开局定缺、刮风下雨实时收税",
+        "・胡牌后不离场，自动进入托管摸切并支持无限次连续胡牌！",
+        "・直到整副牌墙全部摸光才进行最终总算账，极度刺激！",
+        "・136 张全国通用标准规则，支持吃牌、碰牌、明暗杠与七对子",
+        "・无起胡番数限制，平胡、门清、箭刻、碰碰胡、清一色经典算番",
+        "・规则直观易上手，适合全家老少随时开一局休闲娱乐",
+        "・112 张极速牌局：108 张万筒条 + 4 张【红中】万能百搭赖子",
+        "・红中可替代任意一张牌凑顺刻或七对子（不可打出，起手4红中天胡）",
+        "・仅限自摸胡牌，胡牌后自动翻开 4 张奖马牌（1/5/9及红中中马翻倍）",
+        "・144 张全副牌（含春夏秋冬梅兰竹菊 8 张花牌），摸花自动补牌",
+        "・独创【敲牌报听】机制：听牌后点击宣言敲牌锁定手牌，无敲不胡",
+        "・底花 1 花起算，叠加门清、自摸、清一色与补花，设 20 花勒子封顶"
+    };
+    for (const char* ww : warmWrappedModes) {
+        drawTextWrapped(ren, fontSmall, ww, -600, -600, 520, {255, 255, 255, 255});
+        drawTextWrapped(ren, fontSmall, ww, -600, -600, 520, {251, 191, 36, 255});
+        SDL_PumpEvents();
+    }
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
         SDL_SetRenderDrawColor(ren, 10, 36, 22, 255);
@@ -2413,15 +2447,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 playSfx(gSfxPlay);
                 btnUp = false;
             } else if (kDown & HidNpadButton_B) {
-            } else if (btnUp) {
-                if (hasSelfAct) {
-                    selfBtnFocus = 0; // 优先聚焦【自摸胡/暗杠/加杠】按钮
-                } else {
-                    gameTopFocus = 0; // 无动作按钮时直接聚焦右上角【游戏设置】
-                }
-                playSfx(gSfxPlay);
-                btnUp = false;
-            } else if (kDown & HidNpadButton_B) {
                 gameTopFocus = 1; // 牌局中无弹窗时按遥控器【返回键】聚焦右上角【返回大厅】
                 statusMsg = "已选中右上角按钮：左右切换，按确认执行，按【下】或【返回】回到牌局";
                 playSfx(gSfxPlay);
@@ -3368,6 +3393,7 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
                 SDL_RenderDrawRect(ren, &g1);
                 SDL_RenderDrawRect(ren, &g2);
             }
+        }
         if (gWinFlashTimer > 0 && SDL_GetTicks() - gWinFlashTimer < 900) {
             Uint8 alpha = (Uint8)(140 * (900 - (SDL_GetTicks() - gWinFlashTimer)) / 900);
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
@@ -3545,6 +3571,5 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
     romfsExit();
 #endif
     return 0;
-}
 }
 
