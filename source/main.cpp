@@ -1068,7 +1068,16 @@ int main(int argc, char* argv[]) {
     SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "1");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
-    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
+    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK);
+#ifndef __SWITCH__
+    SDL_GameControllerEventState(SDL_ENABLE);
+    SDL_JoystickEventState(SDL_ENABLE);
+    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+        if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
+        else SDL_JoystickOpen(i);
+    }
+#endif
+
     TTF_Init();
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
     if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) == 0) {
@@ -1967,12 +1976,73 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         }
         prevTouch = touchState;
 #else
+        static int padAxisX = 0, padAxisY = 0;
+        static Uint32 padStickRepeatTick = 0;
+        static bool padTrigL = false, padTrigR = false;
+
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT) {
 #ifndef __ANDROID__
                 appRunning = false;
 #endif
+            } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
+                if (SDL_IsGameController(ev.cdevice.which)) SDL_GameControllerOpen(ev.cdevice.which);
+            } else if (ev.type == SDL_JOYDEVICEADDED) {
+                if (!SDL_IsGameController(ev.jdevice.which)) SDL_JoystickOpen(ev.jdevice.which);
+            } else if (ev.type == SDL_CONTROLLERBUTTONDOWN) {
+                switch (ev.cbutton.button) {
+                    case SDL_CONTROLLER_BUTTON_DPAD_UP:    btnUp = true; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_DOWN:  btnDown = true; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_LEFT:  btnLeft = true; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: btnRight = true; break;
+                    case SDL_CONTROLLER_BUTTON_A:             kDown |= HidNpadButton_A; break;
+                    case SDL_CONTROLLER_BUTTON_B:             kDown |= HidNpadButton_B; break;
+                    case SDL_CONTROLLER_BUTTON_X:             kDown |= HidNpadButton_X; break;
+                    case SDL_CONTROLLER_BUTTON_Y:             kDown |= HidNpadButton_Y; break;
+                    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  kDown |= HidNpadButton_L; break;
+                    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: kDown |= HidNpadButton_R; break;
+                    case SDL_CONTROLLER_BUTTON_START:         kDown |= HidNpadButton_Plus; break;
+                    case SDL_CONTROLLER_BUTTON_BACK:          kDown |= HidNpadButton_Minus; break;
+                }
+            } else if (ev.type == SDL_CONTROLLERAXISMOTION) {
+                if (ev.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
+                    padAxisX = (std::abs((int)ev.caxis.value) > 14000) ? (int)ev.caxis.value : 0;
+                } else if (ev.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
+                    padAxisY = (std::abs((int)ev.caxis.value) > 14000) ? (int)ev.caxis.value : 0;
+                } else if (ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT) {
+                    bool pressed = (ev.caxis.value > 16000);
+                    if (pressed && !padTrigL) kDown |= HidNpadButton_ZL;
+                    padTrigL = pressed;
+                } else if (ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) {
+                    bool pressed = (ev.caxis.value > 16000);
+                    if (pressed && !padTrigR) kDown |= HidNpadButton_ZR;
+                    padTrigR = pressed;
+                }
+            } else if (ev.type == SDL_JOYHATMOTION) {
+                // 兼容未收录进标准库的老款/杂牌蓝牙手柄十字键
+                if (ev.jhat.value & SDL_HAT_UP)    btnUp = true;
+                if (ev.jhat.value & SDL_HAT_DOWN)  btnDown = true;
+                if (ev.jhat.value & SDL_HAT_LEFT)  btnLeft = true;
+                if (ev.jhat.value & SDL_HAT_RIGHT) btnRight = true;
+            } else if (ev.type == SDL_JOYAXISMOTION) {
+                if (!SDL_IsGameController(ev.jaxis.which)) {
+                    if (ev.jaxis.axis == 0) padAxisX = (std::abs((int)ev.jaxis.value) > 14000) ? (int)ev.jaxis.value : 0;
+                    else if (ev.jaxis.axis == 1) padAxisY = (std::abs((int)ev.jaxis.value) > 14000) ? (int)ev.jaxis.value : 0;
+                }
+            } else if (ev.type == SDL_JOYBUTTONDOWN) {
+                if (!SDL_IsGameController(ev.jbutton.which)) {
+                    switch (ev.jbutton.button) {
+                        case 0: kDown |= HidNpadButton_A; break;
+                        case 1: kDown |= HidNpadButton_B; break;
+                        case 2: kDown |= HidNpadButton_X; break;
+                        case 3: kDown |= HidNpadButton_Y; break;
+                        case 4: kDown |= HidNpadButton_L; break;
+                        case 5: kDown |= HidNpadButton_R; break;
+                        case 6: kDown |= HidNpadButton_Minus; break;
+                        case 7: kDown |= HidNpadButton_Plus; break;
+                    }
+                }
             } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
                 switch (ev.key.keysym.sym) {
                     case SDLK_UP: case SDLK_w: btnUp = true; break;
@@ -2005,6 +2075,22 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 touchX = ev.button.x;
                 touchY = ev.button.y;
             }
+        }
+        // 处理蓝牙手柄左摇杆方向触发与顺滑连发
+        if (padAxisX != 0 || padAxisY != 0) {
+            Uint32 nowT = SDL_GetTicks();
+            if (nowT >= padStickRepeatTick) {
+                if (std::abs(padAxisX) >= std::abs(padAxisY)) {
+                    if (padAxisX < 0) btnLeft = true;
+                    else btnRight = true;
+                } else {
+                    if (padAxisY < 0) btnUp = true;
+                    else btnDown = true;
+                }
+                padStickRepeatTick = nowT + (padStickRepeatTick == 0 ? 260 : 130);
+            }
+        } else {
+            padStickRepeatTick = 0;
         }
 #endif
 
