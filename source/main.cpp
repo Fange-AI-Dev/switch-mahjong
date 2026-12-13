@@ -3546,3 +3546,5 @@ else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = "等待牌友出牌...";
 #endif
     return 0;
 }
+}
+
