@@ -1659,8 +1659,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         bool noVoidLeft = !hasVoidTiles(playerHand, voidSuit.at(3));
         if (playerRiichiDeclared || (gameMode == 7 && seatKnocked[3])) {
             bool isKnock = (gameMode == 7 && seatKnocked[3]);
-            statusMsg = isKnock ? "(已敲牌锁定) 自动摸牌：按(A)摸切打出" : "(立直中) 自动摸牌：按(A)摸切打出";
-            if (canWinShape(playerHand, true, true)) statusMsg += (isKnock ? " | ★可自摸胡牌！" : " | 按(Y)立直自摸！");
+            if (canSeatWin(playerHand, allow7)) {
+                statusMsg = isKnock ? "★敲牌自摸！请点击【自摸胡！】确认胡牌" : "★立直自摸！请点击【自摸胡！】确认胡牌";
+            } else {
+                statusMsg = isKnock ? "(已敲牌锁定) 正在自动托管摸切，等待胡牌..." : "(立直中) 正在自动托管摸切，等待荣和/自摸...";
+            }
         } else if ((gameMode == 2 || gameMode == 4) && !noVoidLeft) {
             statusMsg = "(四川定缺:缺" + suitNameCN(voidSuit.at(3)) + ") 请优先打出【" + suitNameCN(voidSuit.at(3)) + "】字牌！";
         } else {
@@ -2553,17 +2556,19 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     touchTapped = false;
                 }
             }
-          if (phase == 0 && gameMode == 4 && playerXueliuAuto && !playerHand.empty()) {
-            static Uint32 autoPlayTick = 0;
-            if (autoPlayTick == 0) autoPlayTick = SDL_GetTicks();
-            if (SDL_GetTicks() - autoPlayTick >= 600) {
-                autoPlayTick = 0;
-                bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
-                if (noVoid && canWinShape(playerHand, true, true)) {
-                    playVoice(gSfxHu, nullptr, true);
-                    handleSeatWin(evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, true, justDidGang,
-                                                  false, false, actualDora, -1, streakCount, wall), true, -1);
-                } else {
+        bool isPlayerLockedAuto = !playerHand.empty() && (
+            (gameMode == 4 && playerXueliuAuto) ||
+            (gameMode == 1 && playerRiichiDeclared) ||
+            (gameMode == 7 && seatKnocked[3])
+        );
+        if (phase == 0 && isPlayerLockedAuto) {
+            bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
+            bool canSelfHu = noVoid && canSeatWin(playerHand, allow7);
+            if (!canSelfHu) {
+                static Uint32 lockAutoTick = 0;
+                if (lockAutoTick == 0) lockAutoTick = SDL_GetTicks();
+                if (SDL_GetTicks() - lockAutoTick >= 650) {
+                    lockAutoTick = 0;
                     cursor = (int)playerHand.size() - 1;
                     kDown |= HidNpadButton_A;
                 }
