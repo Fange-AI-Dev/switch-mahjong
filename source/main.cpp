@@ -1881,7 +1881,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), gameMode == 6);
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[seat].push_back(out); lastDiscardSeat = seat;
+                seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat);
                 turn = nextActiveSeat(seat);
                 if (!checkPlayerReactions(out, seat)) {
                     if (turn == 3) playerDrawAndEnterTurn(false);
@@ -1903,7 +1903,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), gameMode == 6);
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[seat].push_back(out); lastDiscardSeat = seat;
+                seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat);
                 turn = nextActiveSeat(seat);
                 if (!checkPlayerReactions(out, seat)) {
                     if (turn == 3) playerDrawAndEnterTurn(false);
@@ -1941,7 +1941,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int dropIdx = pickAIDiscard(ai.hand, -1, gameMode == 6);
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[nextSeat].push_back(out); lastDiscardSeat = nextSeat;
+                seatDiscards[nextSeat].push_back(out); lastDiscardSeat = nextSeat; triggerHandSlap(nextSeat);
                 turn = nextActiveSeat(nextSeat);
                 if (!checkPlayerReactions(out, nextSeat)) {
                     if (turn == 3) playerDrawAndEnterTurn(false);
@@ -2189,20 +2189,18 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         }
 
         if (showSettings) {
-            // settingsCursor: 0=BGM, 1=语音, 2=音效, 3=保存并返回(底栏默认), 4=退出游戏
+            // settingsCursor: 0=BGM, 1=语音, 2=音效, 3=主题皮肤, 4=我的形象(男/女), 5=保存并返回, 6=退出游戏
             bool triggerExitNow = false;
             if (btnUp) {
-                if (settingsCursor == 5 || settingsCursor == 6) settingsCursor = 2;
+                if (settingsCursor == 5 || settingsCursor == 6) settingsCursor = 4;
                 else if (settingsCursor > 0) settingsCursor--;
-                else if (settingsCursor == 3) { gThemeMode = 1 - gThemeMode; saveVolumeConfig(); playSfx(gSfxPlay); }
-                else if (settingsCursor == 4) { gPlayerGender = 1 - gPlayerGender; saveVolumeConfig(); playSfx(gSfxPlay); }
-                else settingsCursor = 3;
+                else settingsCursor = 5;
                 confirmExitMode = false;
                 playSfx(gSfxPlay);
             }
             if (btnDown) {
-                if (settingsCursor < 2) settingsCursor++;
-                else if (settingsCursor == 2) settingsCursor = 3; // 从音效按【下】默认聚焦【保存并返回】
+                if (settingsCursor < 4) settingsCursor++;
+                else if (settingsCursor == 4) settingsCursor = 5; // 从第5行按【下】默认聚焦【保存并返回】
                 else settingsCursor = 0;
                 confirmExitMode = false;
                 playSfx(gSfxPlay);
@@ -2210,41 +2208,57 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             if (touchTapped) {
                 if (touchX >= 665 && touchX <= 1005 && touchY >= 543 && touchY <= 595) {
-                    settingsCursor = 3;
+                    settingsCursor = 5;
                     kDown |= HidNpadButton_B;
                 } else if (touchX < 190 || touchX > 1090 || touchY < 105 || touchY > 615) {
                     kDown |= HidNpadButton_B;
                 } else if (touchX >= 275 && touchX <= 615 && touchY >= 543 && touchY <= 595) {
-                    settingsCursor = 4;
+                    settingsCursor = 6;
                     if (confirmExitMode) triggerExitNow = true;
                     else { confirmExitMode = true; playSfx(gSfxPlay); }
                 } else if (touchX >= 220 && touchX <= 690) {
-                    for (int i = 0; i < 3; ++i) {
-                        int ry = 220 + i * 116;
-                        if (touchY >= ry && touchY <= ry + 72) {
+                    for (int i = 0; i < 5; ++i) {
+                        int ry = 215 + i * 62;
+                        if (touchY >= ry && touchY <= ry + 52) {
                             settingsCursor = i;
                             confirmExitMode = false;
-                            if (touchX < 525) btnLeft = true;
-                            else btnRight = true;
+                            if (i < 3) {
+                                if (touchX < 525) btnLeft = true;
+                                else btnRight = true;
+                            } else {
+                                btnRight = true; // 点击主题或男女角色行直接切换并保存
+                            }
                             break;
                         }
                     }
                 }
             }
 
-            if (settingsCursor == 3 || settingsCursor == 4) {
+            if (settingsCursor == 5 || settingsCursor == 6) {
                 if (btnLeft || btnRight) {
-                    settingsCursor = (settingsCursor == 3) ? 4 : 3;
+                    settingsCursor = (settingsCursor == 5) ? 6 : 5;
                     confirmExitMode = false;
                     playSfx(gSfxPlay);
                 }
                 if (kDown & HidNpadButton_A) {
-                    if (settingsCursor == 3) {
+                    if (settingsCursor == 5) {
                         kDown |= HidNpadButton_B;
                     } else {
                         if (confirmExitMode) triggerExitNow = true;
                         else { confirmExitMode = true; playSfx(gSfxPlay); }
                     }
+                }
+            } else if (settingsCursor == 3) {
+                if (btnLeft || btnRight || (kDown & HidNpadButton_A)) {
+                    gThemeMode = 1 - gThemeMode;
+                    saveVolumeConfig();
+                    playSfx(gSfxPlay);
+                }
+            } else if (settingsCursor == 4) {
+                if (btnLeft || btnRight || (kDown & HidNpadButton_A)) {
+                    gPlayerGender = 1 - gPlayerGender;
+                    saveVolumeConfig();
+                    playSfx(gSfxPlay);
                 }
             } else {
                 int delta = 0;
@@ -2252,7 +2266,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 if (btnRight) {
                     int curV = (settingsCursor == 0) ? gVolBgm : (settingsCursor == 1 ? gVolVoice : gVolSfx);
                     if (curV >= 100) {
-                        settingsCursor = 3; // 音量满100%继续按右，自动切入【保存并返回】
+                        settingsCursor = 5; // 音量满100%继续按右，自动切入【保存并返回】
                         playSfx(gSfxPlay);
                     } else {
                         delta = 8;
@@ -2777,7 +2791,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     playVoice(gSfxRiichi, gSfxPlay, true);
                     Tile out = playerHand.at(cursor);
                     playerHand.erase(playerHand.begin() + cursor);
-                    seatDiscards[3].push_back(out); lastDiscardSeat = 3;
+                    seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3);
                     std::sort(playerHand.begin(), playerHand.end());
                     if (!tryAIReactions(out, 3)) {
                         turn = nextActiveSeat(3); phase = 1; aiTimer = SDL_GetTicks();
@@ -2794,7 +2808,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     playVoice(gSfxKnock, gSfxPlay, true);
                     Tile out = playerHand.at(cursor);
                     playerHand.erase(playerHand.begin() + cursor);
-                    seatDiscards[3].push_back(out); lastDiscardSeat = 3;
+                    seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3);
                     std::sort(playerHand.begin(), playerHand.end());
                     if (!tryAIReactions(out, 3)) {
                         turn = nextActiveSeat(3); phase = 1; aiTimer = SDL_GetTicks();
@@ -2850,7 +2864,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     statusMsg = "【四川规则】手里还有定缺【" + suitNameCN(voidSuit.at(3)) + "】，必须先打完定缺牌！";
                 } else {
                     playerHand.erase(playerHand.begin() + cursor);
-                    seatDiscards[3].push_back(out); lastDiscardSeat = 3;
+                    seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3);
                     playSfx(gSfxPlay);
                     justDidGang = false;
                     if (playerRiichiDeclared) playerIppatsu = false;
@@ -2931,7 +2945,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(turn), gameMode == 6);
                         Tile out = ai.hand.at(dropIdx);
                         ai.hand.erase(ai.hand.begin() + dropIdx);
-                        seatDiscards[turn].push_back(out); lastDiscardSeat = turn;
+                        seatDiscards[turn].push_back(out); lastDiscardSeat = turn; triggerHandSlap(turn);
                       if (gameMode == 7 && !seatKnocked[turn] && !getTenpaiTiles(ai.hand, false).empty()) {
                             seatKnocked[turn] = true;
                             ai.bubble = "敲牌啦！大家小心点炮！";
