@@ -1156,6 +1156,9 @@ int main(int argc, char* argv[]) {
     SDL_GameControllerEventState(SDL_ENABLE);
     SDL_JoystickEventState(SDL_ENABLE);
     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+        const char* jName = SDL_JoystickNameForIndex(i);
+        std::string jStr = jName ? jName : "";
+        if (jStr.find("Accelerometer") != std::string::npos || jStr.find("Sensor") != std::string::npos || jStr.find("Gyro") != std::string::npos) continue;
         if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
         else SDL_JoystickOpen(i);
     }
@@ -2126,7 +2129,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
                 if (SDL_IsGameController(ev.cdevice.which)) SDL_GameControllerOpen(ev.cdevice.which);
             } else if (ev.type == SDL_JOYDEVICEADDED) {
-                if (!SDL_IsGameController(ev.jdevice.which)) SDL_JoystickOpen(ev.jdevice.which);
+                const char* jName = SDL_JoystickNameForIndex(ev.jdevice.which);
+                std::string jStr = jName ? jName : "";
+                if (jStr.find("Accelerometer") == std::string::npos && jStr.find("Sensor") == std::string::npos && jStr.find("Gyro") == std::string::npos) {
+                    if (!SDL_IsGameController(ev.jdevice.which)) SDL_JoystickOpen(ev.jdevice.which);
+                }
             } else if (ev.type == SDL_CONTROLLERBUTTONDOWN) {
                 switch (ev.cbutton.button) {
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:    btnUp = true; break;
@@ -3217,7 +3224,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
         {
             SDL_Rect topBox = {435, 36, 410, 84};
-            SDL_SetRenderDrawColor(ren, 12, 48, 30, 255);
+            if (gThemeMode == 1) SDL_SetRenderDrawColor(ren, 42, 18, 24, 255); else SDL_SetRenderDrawColor(ren, 12, 48, 30, 255);
             SDL_RenderFillRect(ren, &topBox);
 
             SDL_Rect av = {topBox.x + 8, topBox.y + 6, 72, 72};
@@ -3257,7 +3264,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
         {
             SDL_Rect leftBox = {14, 150, 198, 315};
-            SDL_SetRenderDrawColor(ren, 12, 48, 30, 255);
+            if (gThemeMode == 1) SDL_SetRenderDrawColor(ren, 42, 18, 24, 255); else SDL_SetRenderDrawColor(ren, 12, 48, 30, 255);
             SDL_RenderFillRect(ren, &leftBox);
 
             SDL_Rect av = {leftBox.x + 53, leftBox.y + 12, 92, 92};
@@ -3301,7 +3308,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 }
         {
             SDL_Rect rightBox = {1068, 150, 198, 315};
-            SDL_SetRenderDrawColor(ren, 12, 48, 30, 255);
+            if (gThemeMode == 1) SDL_SetRenderDrawColor(ren, 42, 18, 24, 255); else SDL_SetRenderDrawColor(ren, 12, 48, 30, 255);
             SDL_RenderFillRect(ren, &rightBox);
 
             SDL_Rect av = {rightBox.x + 53, rightBox.y + 12, 92, 92};
@@ -3398,7 +3405,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
         // 1. 中央信息圆角盘（镶嵌在四家牌河正中间，互不遮挡）
         SDL_Rect centerHub = {468, 258, 344, 108};
-        SDL_SetRenderDrawColor(ren, 10, 42, 26, 245);
+        if (gThemeMode == 1) SDL_SetRenderDrawColor(ren, 38, 16, 22, 245);
+        else SDL_SetRenderDrawColor(ren, 10, 42, 26, 245);
         SDL_RenderFillRect(ren, &centerHub);
         SDL_SetRenderDrawColor(ren, 217, 155, 38, 255);
         SDL_RenderDrawRect(ren, &centerHub);
