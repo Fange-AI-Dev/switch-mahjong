@@ -387,6 +387,11 @@ void analyzeTraits(const std::vector<Tile>& hand, const std::vector<Meld>& melds
     isFlush = (numSuits == 1 && !suitUsed.at(3));
     isHalfFlush = (numSuits == 1 && suitUsed.at(3));
 }
+bool hasTileVal(const std::vector<Tile>& hand, int suit, int val) {
+    for (const auto& x : hand) if (x.suit == suit && x.val == val) return true;
+    return false;
+}
+
 WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const std::vector<Tile>& hand, const std::vector<Meld>& melds,
                           int gameMode, bool isSelfDraw, bool isGangBloom, bool declaredRiichi, bool isIppatsu,
                           const Tile& doraTile, int loserSeat, int streakCount, std::vector<Tile>& wall) {
@@ -718,11 +723,6 @@ int countTile(const std::vector<Tile>& hand, const Tile& t) {
     int c = 0;
     for (const auto& x : hand) if (x == t) c++;
     return c;
-}
-
-bool hasTileVal(const std::vector<Tile>& hand, int suit, int val) {
-    for (const auto& x : hand) if (x.suit == suit && x.val == val) return true;
-    return false;
 }
 
 int pickAIDiscard(const std::vector<Tile>& hand, int voidSuit = -1, int laiziSuit = -1, int laiziVal = -1) {
@@ -2546,12 +2546,12 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                  "・144 张全副牌（含春夏秋冬梅兰竹菊 8 张花牌），摸花自动补牌",
                  "・独创【敲牌报听】机制：听牌后点击宣言敲牌锁定手牌，无敲不胡",
                  "・底花 1 花起算，叠加门清、自摸、清一色与补花，设 20 花勒子封顶",
-                 "・初始筹码：30,000 分（负分破产结算）", {217, 119, 6, 255}}
-                 {"9. 天津麻将", "9. 天津麻将", "混儿・捉五魁",
+                 "・初始筹码：30,000 分（负分破产结算）", {217, 119, 6, 255}},
+                {"9. 天津麻将", "9. 天津麻将", "混儿・捉五魁",
                  "・136 张全副牌，开局翻出指示牌，下一张即为本局万能【混儿牌】",
                  "・支持天津招牌大胡：捉五魁(单吊五万)、混儿吊、一条龙、本混儿龙",
                  "・没混儿硬胡翻倍，自摸、杠开、清一色、碰碰胡全番型倍数叠加",
-                 "・初始筹码：30,000 分（负分破产结算）", {29, 78, 216, 255}},
+                 "・初始筹码：30,000 分（负分破产结算）", {29, 78, 216, 255}}
             };
 
             // 左侧：2 列紧凑玩法按钮矩阵（共 9 大玩法）
