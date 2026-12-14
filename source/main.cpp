@@ -1067,25 +1067,6 @@ int main(int argc, char* argv[]) {
     std::vector<Confetti> gParticles;
     Uint32 gWinFlashTimer = 0;
 
-    struct HandSlapAnim {
-        bool active = false;
-        int seat = 3; // 0=下家女, 1=对家男, 2=上家男, 3=玩家(按gPlayerGender区分男女)
-        Uint32 startTick = 0;
-        int targetX = 640, targetY = 360;
-    } gHandAnim;
-
-    auto triggerHandSlap = [&](int seat) {
-        gHandAnim.active = true;
-        gHandAnim.seat = seat;
-        gHandAnim.startTick = SDL_GetTicks();
-        int sz = (int)seatDiscards[seat].size();
-        int idx = std::max(0, sz - 1);
-        if (seat == 3) { int c = idx % 9, r = idx / 9; gHandAnim.targetX = 492 + c * 38; gHandAnim.targetY = 392 + r * 46; }
-        else if (seat == 1) { int c = idx % 9, r = idx / 9; gHandAnim.targetX = 492 + (8 - c) * 38; gHandAnim.targetY = 232 - r * 46; }
-        else if (seat == 2) { int r = idx % 6, c = idx / 6; gHandAnim.targetX = 430 - c * 45; gHandAnim.targetY = 196 + r * 38; }
-        else if (seat == 0) { int r = idx % 6, c = idx / 6; gHandAnim.targetX = 840 + c * 45; gHandAnim.targetY = 196 + (5 - r) * 38; }
-    };
-
     auto spawnWinParticles = [&]() {
         gParticles.clear();
         gWinFlashTimer = SDL_GetTicks();
@@ -1322,6 +1303,25 @@ int main(int argc, char* argv[]) {
     std::vector<Tile> seatFlowers[4];  // 上海敲麻：四家已亮出的花牌
     bool seatKnocked[4] = {false, false, false, false}; // 上海敲麻：四家是否已宣言敲牌
     int lastDiscardSeat = -1;
+
+    struct HandSlapAnim {
+        bool active = false;
+        int seat = 3;
+        Uint32 startTick = 0;
+        int targetX = 640, targetY = 360;
+    } gHandAnim;
+
+    auto triggerHandSlap = [&](int seat) {
+        gHandAnim.active = true;
+        gHandAnim.seat = seat;
+        gHandAnim.startTick = SDL_GetTicks();
+        int sz = (int)seatDiscards[seat].size();
+        int idx = std::max(0, sz - 1);
+        if (seat == 3) { int c = idx % 9, r = idx / 9; gHandAnim.targetX = 492 + c * 38; gHandAnim.targetY = 392 + r * 46; }
+        else if (seat == 1) { int c = idx % 9, r = idx / 9; gHandAnim.targetX = 492 + (8 - c) * 38; gHandAnim.targetY = 232 - r * 46; }
+        else if (seat == 2) { int r = idx % 6, c = idx / 6; gHandAnim.targetX = 430 - c * 45; gHandAnim.targetY = 196 + r * 38; }
+        else if (seat == 0) { int r = idx % 6, c = idx / 6; gHandAnim.targetX = 840 + c * 45; gHandAnim.targetY = 196 + (5 - r) * 38; }
+    };
     Tile doraIndicator{0, 1, "1万"};
     Tile actualDora{0, 2, "2万"};
 
@@ -3285,8 +3285,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         // 外圈深色立体桌框（上宽 710, 下宽 830）
         drawQuad(285, 162, 995, 162, 1055, 472, 225, 472, {48, 22, 18, 255});
         // 桌面主绒布梯形（上宽 694, 下宽 810）
-        SDL_Color feltTop = {std::max(0, bgCol.r - 8), std::max(0, bgCol.g - 18), std::max(0, bgCol.b - 10), 255};
-        SDL_Color feltBot = {std::min(255, bgCol.r + 6), std::min(255, bgCol.g + 12), std::min(255, bgCol.b + 8), 255};
+        SDL_Color feltTop = {(Uint8)std::max(0, (int)bgCol.r - 8), (Uint8)std::max(0, (int)bgCol.g - 18), (Uint8)std::max(0, (int)bgCol.b - 10), 255};
+        SDL_Color feltBot = {(Uint8)std::min(255, (int)bgCol.r + 6), (Uint8)std::min(255, (int)bgCol.g + 12), (Uint8)std::min(255, (int)bgCol.b + 8), 255};
         SDL_Vertex feltVerts[4] = {
             {{293, 168}, feltTop, {0, 0}},
             {{987, 168}, feltTop, {0, 0}},
