@@ -679,65 +679,9 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
             res.scoreDeltas.at(winnerSeat) = pay;
         }
         res.details = desc;
-    } else if (gameMode == 8) {
-        int mult = 1;
-        std::string desc = "天津平胡(1倍)";
-        int hunCnt = 0;
-        for (const auto& t : hand) if (t == doraTile) hunCnt++;
-
-        // 检测一条龙 (同花色1~9齐全)
-        bool hasDragonLine = false;
-        int dragonSuit = -1;
-        for (int s = 0; s < 3; ++s) {
-            int covered = 0;
-            for (int v = 1; v <= 9; ++v) {
-                bool found = false;
-                for (const auto& t : hand) if (t.suit == s && t.val == v) { found = true; break; }
-                if (!found) {
-                    for (const auto& m : melds) for (const auto& t : m.tiles) if (t.suit == s && t.val == v) { found = true; break; }
-                }
-                if (found) covered++;
-            }
-            if (covered + hunCnt >= 9 && covered >= 7) { hasDragonLine = true; dragonSuit = s; break; }
-        }
-
-        // 检测捉五魁 (胡牌张为五万且手牌含4万、6万)
-        Tile lastT = hand.empty() ? Tile{-1, -1, ""} : hand.back();
-        bool isZhuoWuKui = (lastT.suit == 0 && lastT.val == 5 && !(doraTile.suit == 0 && doraTile.val == 5) &&
-                            hasTileVal(hand, 0, 4) && hasTileVal(hand, 0, 6));
-        // 检测混儿吊 (最后一张胡牌本身就是混儿牌)
-        bool isHunDiao = (!hand.empty() && lastT == doraTile);
-
-        if (hunCnt == 4) { mult *= 8; desc += " + 四混儿天胡(×8)"; }
-        else if (hunCnt == 0) { mult *= 2; desc += " + 没混儿硬胡(×2)"; }
-        if (isSelfDraw) { mult *= 2; desc += " + 自摸(×2)"; }
-        if (isGangBloom) { mult *= 2; desc += " + 杠上开花(×2)"; }
-        if (isZhuoWuKui) { mult *= 4; desc += " + 捉五魁(×4)"; }
-        if (isHunDiao) { mult *= 2; desc += " + 混儿吊(×2)"; }
-        if (hasDragonLine) {
-            if (dragonSuit == doraTile.suit) { mult *= 8; desc += " + 本混儿龙(×8)"; }
-            else { mult *= 4; desc += " + 一条龙(×4)"; }
-        }
-        if (isToitoi) { mult *= 2; desc += " + 碰碰胡(×2)"; }
-        if (isFlush) { mult *= 4; desc += " + 清一色(×4)"; }
-        else if (isHalfFlush) { mult *= 2; desc += " + 混一色(×2)"; }
-
-        int unit = 400 * mult;
-        if (isSelfDraw) {
-            res.title = "(天津麻将) " + winnerName + " 自摸！总计 " + std::to_string(mult) + " 倍";
-            for (int i = 0; i < 4; ++i) if (i != winnerSeat) res.scoreDeltas.at(i) = -unit;
-            res.scoreDeltas.at(winnerSeat) = unit * 3;
-        } else {
-            int pay = unit * 2;
-            res.title = "(天津麻将) " + winnerName + " 点炮胡！总计 " + std::to_string(mult) + " 倍";
-            res.scoreDeltas.at(loserSeat) = -pay;
-            res.scoreDeltas.at(winnerSeat) = pay;
-        }
-        res.details = desc;
     }
     return res;
 }
-
 bool checkHasValidRiichiYaku(
 const std::vector<Tile>& hand, const std::vector<Meld>& melds, bool isSelfDraw, bool declaredRiichi) {
     if (declaredRiichi || isSelfDraw) return true;
@@ -791,7 +735,7 @@ int pickAIDiscard(const std::vector<Tile>& hand, int voidSuit = -1, int laiziSui
     for (int i = 0; i < (int)hand.size(); ++i) {
         int score = 0;
         const Tile& t = hand.at(i);
-        if (laiziSuit >= 0 && t.suit == laiziSuit && t.val == laiziVal) { score += 50000; }
+        if (laiziSuit >= 0 && t.suit == laiziSuit && t.val == laiziVal) { score += 30000; }
         for (int j = 0; j < (int)hand.size(); ++j) {
             if (i == j) continue;
             if (hand.at(j) == t) score += 10;
@@ -1763,10 +1707,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             bool anyBroke = (playerScore <= 0 || ais.at(0).score <= 0 || ais.at(1).score <= 0 || ais.at(2).score <= 0);
             if (anyBroke || roundNum >= 8) {
                 matchOverByBankrupt = true;
-                lastWinResult.title = anyBroke ? ("【破产打飞・" + mTag + "清盘】") : ("【打满8局・" + mTag + "清盘】");
+                lastWinResult.title = anyBroke ? "【破产打飞・比赛清盘】" : "【打满8局・比赛清盘】";
                 statusMsg = "本场大赛已清盘！查看最终排名，点击【重新开始比赛】开启新征程";
             } else {
-                statusMsg = mTag + "第" + std::to_string(roundNum) + "/8局结束！按(R)下一局 | (-)回大厅";
+                statusMsg = "第" + std::to_string(roundNum) + "/8局结束！按(R)下一局 | (-)回大厅";
             }
             hasWinPanel = true; winBtnFocus = 1;
             phase = 3;
@@ -1802,16 +1746,16 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             std::string mTag = (gameMode == 4) ? "四川血流成河" : "四川血战到底";
             lastWinResult.title = mTag + "・本局总结算 (共 " + std::to_string(xuezhanLogs.size()) + " 次胡/杠)";
             lastWinResult.details = xuezhanLogs.back();
-            if (hasWonSeat.at(3) || playerScore >= 50000) totalWins++;
+            if (hasWonSeat.at(3) || playerScore >= 30000) totalWins++;
             else totalLosses++;
 
-            if (playerScore < 0 || ais.at(0).score < 0 || ais.at(1).score < 0 || ais.at(2).score < 0) {
-                if (anyBroke || roundNum >= 8) {
+            bool anyBroke = (playerScore <= 0 || ais.at(0).score <= 0 || ais.at(1).score <= 0 || ais.at(2).score <= 0);
+            if (anyBroke || roundNum >= 8) {
                 matchOverByBankrupt = true;
-                lastWinResult.title = "【破产打飞・" + mTag + "结束】";
-                statusMsg = "有人负分破产，比赛结束！按(R)重置30000分新开比赛 | (-)回大厅";
+                lastWinResult.title = anyBroke ? ("【破产打飞・" + mTag + "清盘】") : ("【打满8局・" + mTag + "清盘】");
+                statusMsg = "本场大赛已清盘！查看最终排名，点击【重新开始比赛】开启新征程";
             } else {
-                statusMsg = mTag + "结束！按(R)下一局 | (L+R)重置筹码 | (-)切换玩法";
+                statusMsg = mTag + "第" + std::to_string(roundNum) + "/8局结束！按(R)下一局 | (-)回大厅";
             }
             hasWinPanel = true; winBtnFocus = 1;
             phase = 3;
@@ -1884,7 +1828,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
     auto startNewGame = [&](bool resetAll) {
         hasPausedGame = false;
-        int startChips = 50000;
+        int startChips = 30000;
         int initTiles = (gameMode == 0) ? 16 : 13;
         if (resetAll || matchOverByBankrupt) {
             dealerSeat = 3; diceNeedPickDealer = true;
@@ -1998,7 +1942,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                                                   false, false, (gameMode == 8 ? tjHunTile : actualDora), -1, ((gameMode == 7) ? (int)seatFlowers[seat].size() : 0), wall), true, -1);
                     return true;
                 }
-                pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)))
+                int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
                 seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat);
@@ -2020,7 +1964,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 ai.bubble = ai.pengLine;
                 if (!ai.pengVoice) ai.pengVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_peng.wav").c_str());
                 playVoice(ai.pengVoice, gSfxPeng ? gSfxPeng : gSfxPlay, true);
-                pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)))
+                int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
                 seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat);
@@ -2058,7 +2002,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 ai.bubble = ai.chiLine;
                 if (!ai.chiVoice) ai.chiVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(nextSeat) + "_chi.wav").c_str());
                 playVoice(ai.chiVoice, gSfxChi ? gSfxChi : gSfxPlay, true);
-                pickAIDiscard(ai.hand, -1, (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)))
+                int dropIdx = pickAIDiscard(ai.hand, -1, (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
                 seatDiscards[nextSeat].push_back(out); lastDiscardSeat = nextSeat; triggerHandSlap(nextSeat);
@@ -2567,47 +2511,47 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                  "・起手 16 张牌，凑齐 5 组顺刻 + 1 对将眼即可胡牌",
                  "・经典台数制：底台、门清、自摸、三元刻、碰碰胡、一色",
                  "・支持庄家连庄加台，连庄次数越高结算翻倍越爽快",
-                 "・初始筹码：50,000 分（任意一家负分即破产结算）", {220, 38, 38, 255}},
+                 "・初始筹码：30,000 分（任意一家负分即破产结算）", {220, 38, 38, 255}},
                 {"2. 日本立直", "2. 日本 13 张立直麻将", "立直・宝牌",
                  "・起手 13 张牌，支持七对子、宝牌指示牌翻倍加成",
                  "・门前清听牌时可点击【宣言立直】投入 1000 点拍棒立直",
                  "・支持一发、断幺九、役牌、满贯、跳满、倍满至累计役满",
-                 "・初始点数：50,000 点（负分击飞结束比赛）", {37, 99, 235, 255}},
+                 "・初始点数：30,000 点（负分击飞结束比赛）", {37, 99, 235, 255}},
                 {"3. 四川血战", "3. 四川血战到底", "定缺・血战",
                  "・108 张纯万筒条（无字牌），开局必须选定一门定缺花色",
                  "・支持刮风下雨（明暗杠实时收税）、暗七对、清一色、带根加番",
                  "・一家胡牌不散场，直到三家胡牌或摸光牌墙才结束本局！",
-                 "・初始筹码：50,000 分（负分破产结算）", {217, 119, 6, 255}},
+                 "・初始筹码：30,000 分（负分破产结算）", {217, 119, 6, 255}},
                 {"4. 广东推倒胡", "4. 广东推倒胡", "翻4张买马",
                  "・起手 13 张快节奏规则（可碰可杠不可吃），支持七对子、混/清一色",
                  "・每次胡牌后自动从牌墙尾部翻开 4 张【买马牌】",
                  "・翻出 1、5、9 或东风即算中马，每中 1 马总倍数直接叠加！",
-                 "・初始筹码：50,000 分（负分破产结算）", {5, 150, 105, 255}},
+                 "・初始筹码：30,000 分（负分破产结算）", {5, 150, 105, 255}},
                 {"5. 四川血流", "5. 四川血流成河", "无限连胡",
                  "・108 张万筒条，开局定缺、刮风下雨实时收税",
                  "・胡牌后不离场，自动进入托管摸切并支持无限次连续胡牌！",
                  "・直到整副牌墙全部摸光才进行最终总算账，极度刺激！",
-                 "・初始筹码：50,000 分（负分破产结算）", {147, 51, 234, 255}},
+                 "・初始筹码：30,000 分（负分破产结算）", {147, 51, 234, 255}},
                 {"6. 经典大众", "6. 经典大众麻将", "全国通用",
                  "・136 张全国通用标准规则，支持吃牌、碰牌、明暗杠与七对子",
                  "・无起胡番数限制，平胡、门清、箭刻、碰碰胡、清一色经典算番",
                  "・规则直观易上手，适合全家老少随时开一局休闲娱乐",
-                 "・初始筹码：50,000 分（负分破产结算）", {13, 148, 136, 255}},
+                 "・初始筹码：30,000 分（负分破产结算）", {13, 148, 136, 255}},
                 {"7. 红中赖子", "7. 红中赖子麻将", "百搭・买马",
                  "・112 张极速牌局：108 张万筒条 + 4 张【红中】万能百搭赖子",
                  "・红中可替代任意一张牌凑顺刻或七对子（不可打出，起手4红中天胡）",
                  "・仅限自摸胡牌，胡牌后自动翻开 4 张奖马牌（1/5/9及红中中马翻倍）",
-                 "・初始筹码：50,000 分（负分破产结算）", {220, 38, 38, 255}},
+                 "・初始筹码：30,000 分（负分破产结算）", {220, 38, 38, 255}},
                 {"8. 上海敲麻", "8. 上海敲麻", "花牌・敲牌",
                  "・144 张全副牌（含春夏秋冬梅兰竹菊 8 张花牌），摸花自动补牌",
                  "・独创【敲牌报听】机制：听牌后点击宣言敲牌锁定手牌，无敲不胡",
                  "・底花 1 花起算，叠加门清、自摸、清一色与补花，设 20 花勒子封顶",
-                 "・初始筹码：50,000 分（负分破产结算）", {217, 119, 6, 255}}
+                 "・初始筹码：30,000 分（负分破产结算）", {217, 119, 6, 255}}
                  {"9. 天津麻将", "9. 天津麻将", "混儿・捉五魁",
                  "・136 张全副牌，开局翻出指示牌，下一张即为本局万能【混儿牌】",
                  "・支持天津招牌大胡：捉五魁(单吊五万)、混儿吊、一条龙、本混儿龙",
                  "・没混儿硬胡翻倍，自摸、杠开、清一色、碰碰胡全番型倍数叠加",
-                 "・初始筹码：50,000 分（负分破产结算）", {29, 78, 216, 255}}
+                 "・初始筹码：30,000 分（负分破产结算）", {29, 78, 216, 255}},
             };
 
             // 左侧：2 列紧凑玩法按钮矩阵（共 9 大玩法）
@@ -2985,9 +2929,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 Tile out = playerHand.at(cursor);
                 if (gameMode == 6 && out.suit == 3 && out.val == 5) {
     statusMsg = "【红中规则】红中为万能百搭赖子牌，不可打出！";
-}  else if (gameMode == 8 && out == tjHunTile) {
+} else if (gameMode == 8 && out == tjHunTile) {
     statusMsg = "【天津规则】本局混儿牌【" + tjHunTile.label + "】为万能百搭，不可打出！";
-   else if ((gameMode == 2 || gameMode == 4) && !noVoidLeft && out.suit != voidSuit.at(3)) {
+} else if ((gameMode == 2 || gameMode == 4) && !noVoidLeft && out.suit != voidSuit.at(3)) {
                     statusMsg = "【四川规则】手里还有定缺【" + suitNameCN(voidSuit.at(3)) + "】，必须先打完定缺牌！";
                 } else {
                     playerHand.erase(playerHand.begin() + cursor);
@@ -3069,7 +3013,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         handleSeatWin(evaluateWinFull(turn, ai.name, ai.hand, ai.melds, gameMode, true, aiDidSelfGang,
                                                       false, false, (gameMode == 8 ? tjHunTile : actualDora), -1, paramExtra, wall), true, -1);
                     } else {
-                        pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)))
+                        int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(turn), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                         Tile out = ai.hand.at(dropIdx);
                         ai.hand.erase(ai.hand.begin() + dropIdx);
                         seatDiscards[turn].push_back(out); lastDiscardSeat = turn; triggerHandSlap(turn);
