@@ -3619,15 +3619,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     bool isWinCard = (lastWinResult.winnerSeat == 2 && k == cnt - 1);
                     drawRotatedTile(ais.at(2).hand.at(k), hr, isWinCard, 90.0);
                 }
-
-            } else {
-                int tw = 32, th = 15;
-                int startY = 315 - (cnt * (th + 1)) / 2;
-                for (int k = 0; k < cnt; ++k) {
-                    int yPos = startY + k * (th + 1);
-                    int slopeX = 285 - (yPos - 180) * 42 / 260;
-                    drawTileBack3D(ren, {slopeX, yPos, tw, th}, 1);
-                }
             }
 
           int mx = 14, my = 42;
@@ -3670,14 +3661,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     bool isWinCard = (lastWinResult.winnerSeat == 0 && k == cnt - 1);
                     SDL_Rect hr = {1036, 172 + (cnt - 1 - k) * stepY, 38, std::max(16, stepY - 1)};
                     drawRotatedTile(ais.at(0).hand.at(k), hr, isWinCard, 270.0);
-                }
-            } else {
-                int tw = 32, th = 15;
-                int startY = 315 - (cnt * (th + 1)) / 2;
-                for (int k = 0; k < cnt; ++k) {
-                    int yPos = startY + k * (th + 1);
-                    int slopeX = 963 + (yPos - 180) * 42 / 260;
-                    drawTileBack3D(ren, {slopeX, yPos, tw, th}, 2);
                 }
             }
 
@@ -3723,87 +3706,116 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         drawQuad(204, 468, 242, 468, 240, 482, 200, 482, {217, 155, 38, 255});
         drawQuad(1038, 468, 1076, 468, 1080, 482, 1040, 482, {217, 155, 38, 255});
 
-        if (gThemeMode == 1) {
-            // 4. 新中式翡翠玉璧罗盘与八卦方位金线
+        // 4. 新中式翡翠玉璧罗盘（亮金粗环+翡翠玉带+外延光芒，清晰可见不被信息框遮挡）
+        {
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-            auto drawRing = [&](int cx, int cy, int rad, SDL_Color col) {
+            auto drawThickRing = [&](int cx, int cy, int rad, int thick, SDL_Color col) {
                 SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, col.a);
-                for (int deg = 0; deg < 360; ++deg) {
-                    float a1 = deg * 3.14159f / 180.0f, a2 = (deg + 1) * 3.14159f / 180.0f;
-                    SDL_RenderDrawLine(ren, cx + (int)(std::cos(a1) * rad), cy + (int)(std::sin(a1) * rad),
-                                            cx + (int)(std::cos(a2) * rad), cy + (int)(std::sin(a2) * rad));
+                for (int r = rad; r < rad + thick; ++r) {
+                    for (int deg = 0; deg < 360; ++deg) {
+                        float a1 = deg * 3.14159f / 180.0f, a2 = (deg + 1) * 3.14159f / 180.0f;
+                        SDL_RenderDrawLine(ren, cx + (int)(std::cos(a1) * r), cy + (int)(std::sin(a1) * r),
+                                                cx + (int)(std::cos(a2) * r), cy + (int)(std::sin(a2) * r));
+                    }
                 }
             };
-            drawRing(640, 314, 148, {251, 191, 36, 130});
-            drawRing(640, 314, 138, {52, 211, 153, 100});
-            drawRing(640, 314, 106, {217, 155, 38, 90});
-            for (int k = 0; k < 12; ++k) {
-                float ang = k * 3.14159f / 6.0f;
-                SDL_SetRenderDrawColor(ren, 251, 191, 36, 85);
-                SDL_RenderDrawLine(ren, 640 + (int)(std::cos(ang) * 106), 314 + (int)(std::sin(ang) * 106),
-                                        640 + (int)(std::cos(ang) * 148), 314 + (int)(std::sin(ang) * 148));
+            drawThickRing(640, 314, 168, 3, {251, 191, 36, 175}); // 外金环
+            drawThickRing(640, 314, 152, 8, {16, 185, 129, 70});  // 翡翠玉璧环带
+            drawThickRing(640, 314, 148, 2, {254, 240, 138, 165}); // 内金环
+            for (int k = 0; k < 24; ++k) {
+                float ang = k * 3.14159f / 12.0f;
+                int rIn = (k % 2 == 0) ? 148 : 155;
+                SDL_SetRenderDrawColor(ren, 253, 224, 71, (k % 2 == 0) ? 185 : 110);
+                SDL_RenderDrawLine(ren, 640 + (int)(std::cos(ang) * rIn), 314 + (int)(std::sin(ang) * rIn),
+                                        640 + (int)(std::cos(ang) * 170), 314 + (int)(std::sin(ang) * 170));
             }
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
         }
 
-        // 5. 四面实体双层 3D 牌山（随剩余牌墙 wall.size() 实时减少！）
+        // 5. 写实 2.5D 玉背骨白双层牌山（每面17墩，带桌面投影、象牙白夹层、翡翠顶面与镜面高光）
         {
             int remPairs = ((int)wall.size() + 1) / 2;
-            int perSideMax = 15; // 每面最多显示15墩（30张）
-            auto drawWallStack = [&](int x, int y, int w, int h, bool hasTop) {
-                // 下层牌墩
-                SDL_Rect bot = {x, y + 4, w, h};
-                SDL_SetRenderDrawColor(ren, 16, 115, 62, 255); SDL_RenderFillRect(ren, &bot);
-                SDL_SetRenderDrawColor(ren, 235, 235, 225, 255); SDL_RenderDrawRect(ren, &bot);
+            int perSideMax = 17;
+            auto drawRealisticStack = [&](int x, int y, int w, int h, bool hasTop, bool horiz) {
+                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+                SDL_Rect sh = {x + 2, y + 6, w, h};
+                SDL_SetRenderDrawColor(ren, 6, 18, 12, 140); SDL_RenderFillRect(ren, &sh);
+                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+
+                // 下层牌墩（骨白侧壁 + 翡翠玉背）
+                SDL_Rect bBone = {x, y + 4, w, h};
+                SDL_SetRenderDrawColor(ren, 226, 220, 204, 255); SDL_RenderFillRect(ren, &bBone);
+                SDL_Rect bJade = horiz ? SDL_Rect{x, y + 4, w, h - 3} : SDL_Rect{x + 2, y + 4, w - 4, h - 2};
+                SDL_SetRenderDrawColor(ren, 15, 108, 58, 255); SDL_RenderFillRect(ren, &bJade);
+                SDL_SetRenderDrawColor(ren, 12, 70, 38, 255); SDL_RenderDrawRect(ren, &bBone);
+
                 if (hasTop) {
-                    // 上层叠放牌墩（错位3像素体现双层立体厚度）
-                    SDL_Rect top = {x, y, w, h};
-                    SDL_SetRenderDrawColor(ren, 24, 158, 86, 255); SDL_RenderFillRect(ren, &top);
-                    SDL_SetRenderDrawColor(ren, 250, 250, 242, 255); SDL_RenderDrawRect(ren, &top);
+                    // 上层叠放牌墩（错位4像素，带象牙白立体中层与抛光高光边）
+                    SDL_Rect tBone = {x, y, w, h};
+                    SDL_SetRenderDrawColor(ren, 244, 240, 228, 255); SDL_RenderFillRect(ren, &tBone);
+                    SDL_Rect tJade = horiz ? SDL_Rect{x + 1, y, w - 2, h - 4} : SDL_Rect{x + 2, y, w - 4, h - 3};
+                    SDL_SetRenderDrawColor(ren, 22, 148, 80, 255); SDL_RenderFillRect(ren, &tJade);
+                    SDL_SetRenderDrawColor(ren, 90, 210, 140, 255);
+                    SDL_RenderDrawLine(ren, tJade.x + 1, tJade.y + 1, tJade.x + tJade.w - 2, tJade.y + 1);
+                    SDL_SetRenderDrawColor(ren, 14, 88, 48, 255); SDL_RenderDrawRect(ren, &tBone);
                 }
             };
-            // 依次分配到四面牌山：0=对家前方, 1=右家前方, 2=玩家前方, 3=左家前方
+
             int sideCounts[4] = {0, 0, 0, 0};
             int leftP = remPairs;
             for (int s = 0; s < 4 && leftP > 0; ++s) {
                 sideCounts[s] = std::min(perSideMax, leftP);
                 leftP -= sideCounts[s];
             }
-            // 对家前方牌山（顶部横排）
             if (sideCounts[0] > 0) {
-                int sx = 640 - (sideCounts[0] * 19) / 2;
+                int sx = 640 - (sideCounts[0] * 18) / 2;
                 for (int k = 0; k < sideCounts[0]; ++k) {
                     bool topOk = !(k == sideCounts[0] - 1 && (int)wall.size() % 2 == 1 && leftP == 0 && sideCounts[1] == 0);
-                    drawWallStack(sx + k * 19, 164, 18, 22, topOk);
+                    drawRealisticStack(sx + k * 18, 165, 17, 23, topOk, true);
                 }
             }
-            // 玩家前方牌山（底部横排）
             if (sideCounts[2] > 0) {
-                int sx = 640 - (sideCounts[2] * 21) / 2;
+                int sx = 640 - (sideCounts[2] * 20) / 2;
                 for (int k = 0; k < sideCounts[2]; ++k) {
                     bool topOk = !(k == sideCounts[2] - 1 && (int)wall.size() % 2 == 1 && sideCounts[3] == 0);
-                    drawWallStack(sx + k * 21, 442, 20, 24, topOk);
+                    drawRealisticStack(sx + k * 20, 438, 19, 25, topOk, true);
                 }
             }
-            // 上家（左）前方牌山（左侧斜向纵列）
             if (sideCounts[3] > 0) {
-                int sy = 314 - (sideCounts[3] * 15) / 2;
+                int sy = 314 - (sideCounts[3] * 14) / 2;
                 for (int k = 0; k < sideCounts[3]; ++k) {
-                    int yP = sy + k * 15;
-                    int xP = 326 - (yP - 180) * 32 / 260;
+                    int yP = sy + k * 14;
+                    int xP = 322 - (yP - 180) * 32 / 260;
                     bool topOk = !(k == sideCounts[3] - 1 && (int)wall.size() % 2 == 1);
-                    drawWallStack(xP, yP, 24, 14, topOk);
+                    drawRealisticStack(xP, yP, 25, 13, topOk, false);
                 }
             }
-            // 下家（右）前方牌山（右侧斜向纵列）
             if (sideCounts[1] > 0) {
-                int sy = 314 - (sideCounts[1] * 15) / 2;
+                int sy = 314 - (sideCounts[1] * 14) / 2;
                 for (int k = 0; k < sideCounts[1]; ++k) {
-                    int yP = sy + k * 15;
-                    int xP = 930 + (yP - 180) * 32 / 260;
+                    int yP = sy + k * 14;
+                    int xP = 932 + (yP - 180) * 32 / 260;
                     bool topOk = !(k == sideCounts[1] - 1 && (int)wall.size() % 2 == 1 && sideCounts[2] == 0);
-                    drawWallStack(xP, yP, 24, 14, topOk);
+                    drawRealisticStack(xP, yP, 25, 13, topOk, false);
                 }
+            }
+        }
+
+        // 6. 上家（左）和下家（右）立牌摆放在桌面左右斜边上（在桌布之上绘制，绝不被遮挡）
+        if (phase != 3) {
+            int cntL = (int)ais.at(2).hand.size();
+            int thL = 15, startYL = 315 - (cntL * (thL + 1)) / 2;
+            for (int k = 0; k < cntL; ++k) {
+                int yPos = startYL + k * (thL + 1);
+                int slopeX = 278 - (yPos - 180) * 44 / 260;
+                drawTileBack3D(ren, {slopeX, yPos, 32, thL}, 1);
+            }
+            int cntR = (int)ais.at(0).hand.size();
+            int thR = 15, startYR = 315 - (cntR * (thR + 1)) / 2;
+            for (int k = 0; k < cntR; ++k) {
+                int yPos = startYR + k * (thR + 1);
+                int slopeX = 970 + (yPos - 180) * 44 / 260;
+                drawTileBack3D(ren, {slopeX, yPos, 32, thR}, 2);
             }
         }
 
@@ -4427,32 +4439,44 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     float ease = 1.0f - (1.0f - t) * (1.0f - t);
                     int hx = (int)(gHandAnim.startX + (gHandAnim.targetX - gHandAnim.startX) * ease);
                     int hy = (int)(gHandAnim.startY + (gHandAnim.targetY - gHandAnim.startY) * ease);
-                    bool isLeftSeat = (gHandAnim.seat == 2); // 2=上家(左侧往右伸), 0=下家(右侧往左伸)
-                    if (goingOut && gHandAnim.hasHeldTile) {
-                        SDL_Rect heldR = {hx - 21, hy - 28, 42, 56};
-                        drawMahjongTile(ren, fontBig, fontSmall, gHandAnim.heldTile, heldR, true, 0);
-                    }
-                    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-                    SDL_Rect palm = {isLeftSeat ? (hx - 54) : (hx - 16), hy - 28, 70, 56};
-                    SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
-                    SDL_RenderFillRect(ren, &palm);
+                    bool isLeftSeat = (gHandAnim.seat == 2); // 2=上家(左往右伸), 0=下家(右往左伸)
                     int fLen = goingOut ? 16 : 26;
-                    for (int f = -2; f <= 2; ++f) {
-                        SDL_Rect fg = {isLeftSeat ? (hx + 16) : (hx - 16 - fLen), hy + f * 11 - 4, fLen, 9};
-                        SDL_RenderFillRect(ren, &fg);
-                        if (isFemale) {
-                            SDL_SetRenderDrawColor(ren, 244, 114, 182, 255);
-                            SDL_Rect nail = {isLeftSeat ? (fg.x + fg.w - 5) : fg.x, fg.y + 1, 5, 5};
-                            SDL_RenderFillRect(ren, &nail);
-                            SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
+                    int fOffY[5] = {-21, -10, 0, 10, 20};
+                    int fLens[5] = {fLen - 7, fLen, fLen + 3, fLen - 1, fLen - 6};
+
+                    if (isLeftSeat) {
+                        for (int f = 0; f < 5; ++f) {
+                            int fy = hy + fOffY[f];
+                            drawCapsuleH(hx - 10, hx + 12 + fLens[f], fy, (f == 0) ? 6 : 5, skinCol, shadeCol);
+                            if (isFemale) drawCircle(ren, hx + 11 + fLens[f], fy, 3, {244, 114, 182, 255});
                         }
+                        drawCapsuleV(hx - 16, hy - 16, hy + 16, 19, skinCol, shadeCol);
+                        drawCapsuleV(hx - 13, hy - 9, hy + 9, 10, hiCol, hiCol);
+                        if (goingOut && gHandAnim.hasHeldTile) {
+                            SDL_Rect heldR = {hx + 6, hy - 22, 34, 44};
+                            drawMahjongTile(ren, fontSmall, fontSmall, gHandAnim.heldTile, heldR, true, 0);
+                        }
+                        drawCapsuleV(hx - 37, hy - 19, hy + 19, 5, isFemale ? SDL_Color{52, 211, 153, 255} : SDL_Color{236, 253, 245, 255}, {20, 120, 80, 255});
+                        SDL_Rect sleeve = {hx - 82, hy - 28, 44, 56};
+                        SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255); SDL_RenderFillRect(ren, &sleeve);
+                        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &sleeve);
+                    } else {
+                        for (int f = 0; f < 5; ++f) {
+                            int fy = hy + fOffY[f];
+                            drawCapsuleH(hx - 12 - fLens[f], hx + 10, fy, (f == 0) ? 6 : 5, skinCol, shadeCol);
+                            if (isFemale) drawCircle(ren, hx - 11 - fLens[f], fy, 3, {244, 114, 182, 255});
+                        }
+                        drawCapsuleV(hx + 16, hy - 16, hy + 16, 19, skinCol, shadeCol);
+                        drawCapsuleV(hx + 13, hy - 9, hy + 9, 10, hiCol, hiCol);
+                        if (goingOut && gHandAnim.hasHeldTile) {
+                            SDL_Rect heldR = {hx - 40, hy - 22, 34, 44};
+                            drawMahjongTile(ren, fontSmall, fontSmall, gHandAnim.heldTile, heldR, true, 0);
+                        }
+                        drawCapsuleV(hx + 37, hy - 19, hy + 19, 5, isFemale ? SDL_Color{52, 211, 153, 255} : SDL_Color{236, 253, 245, 255}, {20, 120, 80, 255});
+                        SDL_Rect sleeve = {hx + 38, hy - 28, 44, 56};
+                        SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255); SDL_RenderFillRect(ren, &sleeve);
+                        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &sleeve);
                     }
-                    SDL_Rect sleeve = {isLeftSeat ? (hx - 106) : (hx + 54), hy - 34, 52, 68};
-                    SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255);
-                    SDL_RenderFillRect(ren, &sleeve);
-                    SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
-                    SDL_RenderDrawRect(ren, &sleeve);
-                    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
                 }
             }
         }
