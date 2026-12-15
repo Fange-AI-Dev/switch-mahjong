@@ -844,8 +844,19 @@ void drawCircle(SDL_Renderer* ren, int cx, int cy, int r, SDL_Color col) {
 
 void drawPip(SDL_Renderer* ren, int cx, int cy, int r, SDL_Color outerCol) {
     drawCircle(ren, cx, cy, r, outerCol);
-    drawCircle(ren, cx, cy, std::max(2, r - 3), {250, 250, 245, 255});
-    drawCircle(ren, cx, cy, std::max(1, r / 2), outerCol);
+    int rIn = std::max(2, r - 2);
+    drawCircle(ren, cx, cy, rIn, {252, 250, 244, 255});
+    if (r >= 5) {
+        int petalOff = std::max(2, rIn * 48 / 100);
+        int petalR = std::max(1, rIn * 36 / 100);
+        drawCircle(ren, cx, cy - petalOff, petalR, outerCol);
+        drawCircle(ren, cx, cy + petalOff, petalR, outerCol);
+        drawCircle(ren, cx - petalOff, cy, petalR, outerCol);
+        drawCircle(ren, cx + petalOff, cy, petalR, outerCol);
+        drawCircle(ren, cx, cy, std::max(1, petalR - 1), {252, 250, 244, 255});
+    } else {
+        drawCircle(ren, cx, cy, std::max(1, r / 2), outerCol);
+    }
 }
 
 void drawBamboo(SDL_Renderer* ren, int x, int y, int w, int h, SDL_Color col) {
@@ -859,23 +870,48 @@ void drawBamboo(SDL_Renderer* ren, int x, int y, int w, int h, SDL_Color col) {
 }
 void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, const Tile& t, SDL_Rect rect, bool selected, int perspSide = 0) {
     int sideOff = (perspSide < 0) ? 3 : ((perspSide > 0) ? -3 : 0);
+    // 1. 《雀魂》级桌面柔和投影（选中浮起时投影更深）
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+    SDL_Rect dropSh = {rect.x + sideOff + 2, rect.y + (selected ? 10 : 7), rect.w, rect.h};
+    SDL_SetRenderDrawColor(ren, 8, 16, 12, selected ? 145 : 110);
+    SDL_RenderFillRect(ren, &dropSh);
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+
+    // 2. 双层翡翠玉背 + 象牙骨白中层（带高光渐变侧边）
     SDL_Rect jadeBase = {rect.x + sideOff, rect.y + 5, rect.w, rect.h};
-    SDL_SetRenderDrawColor(ren, 14, 98, 58, 255);
+    SDL_SetRenderDrawColor(ren, 12, 92, 52, 255);
     SDL_RenderFillRect(ren, &jadeBase);
+    SDL_SetRenderDrawColor(ren, 28, 138, 82, 255);
+    SDL_RenderDrawLine(ren, jadeBase.x, jadeBase.y + jadeBase.h - 1, jadeBase.x + jadeBase.w - 1, jadeBase.y + jadeBase.h - 1);
 
     SDL_Rect boneBase = {rect.x + sideOff / 2, rect.y + 2, rect.w, rect.h};
-    SDL_SetRenderDrawColor(ren, 226, 222, 208, 255);
+    SDL_SetRenderDrawColor(ren, 218, 212, 196, 255);
     SDL_RenderFillRect(ren, &boneBase);
 
-    SDL_SetRenderDrawColor(ren, selected ? 255 : 253, selected ? 251 : 251, selected ? 205 : 244, 255);
+    // 3. 温润象牙白抛光牌面主体
+    SDL_SetRenderDrawColor(ren, selected ? 255 : 252, selected ? 250 : 249, selected ? 204 : 241, 255);
     SDL_RenderFillRect(ren, &rect);
 
-    SDL_SetRenderDrawColor(ren, selected ? 234 : 165, selected ? 179 : 158, selected ? 8 : 140, 255);
+    // 4. 《雀魂》式顶部镜面高光带 + 底部温润过渡阴影
+    if (rect.h >= 36) {
+        SDL_Rect topGloss = {rect.x + 2, rect.y + 2, rect.w - 4, std::max(4, rect.h * 16 / 100)};
+        SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
+        SDL_RenderFillRect(ren, &topGloss);
+        SDL_Rect botShade = {rect.x + 2, rect.y + rect.h - std::max(4, rect.h * 12 / 100), rect.w - 4, std::max(3, rect.h * 10 / 100)};
+        SDL_SetRenderDrawColor(ren, selected ? 248 : 242, selected ? 236 : 237, selected ? 175 : 224, 255);
+        SDL_RenderFillRect(ren, &botShade);
+    }
+
+    // 5. 立体倒角高光框（左/上亮白高光，右/下暖灰暗边，选中金色流光）
+    SDL_SetRenderDrawColor(ren, selected ? 234 : 158, selected ? 179 : 150, selected ? 8 : 132, 255);
     SDL_RenderDrawRect(ren, &rect);
-    if (rect.w >= 34 && rect.h >= 42) {
-        SDL_Rect inner = {rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4};
-        SDL_SetRenderDrawColor(ren, selected ? 251 : 238, selected ? 191 : 234, selected ? 36 : 220, 255);
-        SDL_RenderDrawRect(ren, &inner);
+    if (rect.w >= 30 && rect.h >= 36) {
+        SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
+        SDL_RenderDrawLine(ren, rect.x + 1, rect.y + 1, rect.x + rect.w - 2, rect.y + 1);
+        SDL_RenderDrawLine(ren, rect.x + 1, rect.y + 1, rect.x + 1, rect.y + rect.h - 2);
+        SDL_SetRenderDrawColor(ren, selected ? 245 : 228, selected ? 185 : 222, selected ? 24 : 206, 255);
+        SDL_RenderDrawLine(ren, rect.x + 1, rect.y + rect.h - 2, rect.x + rect.w - 2, rect.y + rect.h - 2);
+        SDL_RenderDrawLine(ren, rect.x + rect.w - 2, rect.y + 1, rect.x + rect.w - 2, rect.y + rect.h - 2);
     }
 
     SDL_Color cRed = {205, 30, 30, 255};
@@ -1084,14 +1120,32 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
         }
     } else if (t.suit == 4) {
         std::vector<std::string> fNames = {"春", "夏", "秋", "冬", "梅", "兰", "竹", "菊"};
-        SDL_Color fCol = (t.val <= 4) ? cRed : cGreen;
-        drawText(ren, fontSmall, std::to_string(((t.val - 1) % 4) + 1), rect.x + 5, rect.y + 3, fCol);
-        if (isHandLarge) {
-            drawCenteredText(fontBig, fNames.at(std::max(0, std::min(7, t.val - 1))), cy - 16, fCol);
-            drawCenteredText(fontSmall, "花", rect.y + rect.h - 28, cBlue);
-        } else {
-            drawCenteredText(fontBig, fNames.at(std::max(0, std::min(7, t.val - 1))), cy - 14, fCol);
+        int fIdx = std::max(0, std::min(7, t.val - 1));
+        int numTag = (fIdx % 4) + 1;
+        SDL_Color mainCol = (t.val <= 4) ? cRed : cGreen;
+        SDL_Color subCol  = (t.val <= 4) ? cGreen : cRed;
+
+        // 左上角：季节/花名 + 右上角小数字 1~4（完全还原实体花牌角标）
+        drawText(ren, fontSmall, fNames.at(fIdx), rect.x + 5, rect.y + 4, cBlack);
+        drawText(ren, fontSmall, std::to_string(numTag), rect.x + 24, rect.y + 2, mainCol);
+
+        // 右下占满牌面的古典红绿双色缠枝牡丹纹饰
+        int fx = rect.x + rect.w * 56 / 100;
+        int fy = rect.y + rect.h * 60 / 100;
+        int fr = std::max(6, std::min(rect.w, rect.h) * 28 / 100);
+        // 翠绿/朱红枝叶托底
+        drawCircle(ren, fx - fr * 65 / 100, fy + fr * 45 / 100, std::max(3, fr * 55 / 100), subCol);
+        drawCircle(ren, fx + fr * 55 / 100, fy - fr * 55 / 100, std::max(3, fr * 50 / 100), subCol);
+        drawCircle(ren, fx + fr * 45 / 100, fy + fr * 60 / 100, std::max(3, fr * 48 / 100), subCol);
+        // 盛开的多瓣牡丹花朵
+        for (int p = 0; p < 5; ++p) {
+            float ang = p * 1.2566f - 0.3f;
+            int px = fx + (int)(std::cos(ang) * (fr * 52 / 100));
+            int py = fy + (int)(std::sin(ang) * (fr * 52 / 100));
+            drawCircle(ren, px, py, std::max(3, fr * 48 / 100), mainCol);
         }
+        drawCircle(ren, fx, fy, std::max(2, fr * 35 / 100), {252, 250, 244, 255});
+        drawCircle(ren, fx, fy, std::max(1, fr * 20 / 100), subCol);
     } else {
         if (t.val == 7) {
             int padX = std::max(5, rect.w * 16 / 100), padY = std::max(6, rect.h * 15 / 100);
