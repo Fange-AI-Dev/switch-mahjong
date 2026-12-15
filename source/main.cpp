@@ -2144,7 +2144,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat);
+                seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat, &out);
                 turn = nextActiveSeat(seat);
                 if (!checkPlayerReactions(out, seat)) {
                     if (turn == 3) playerDrawAndEnterTurn(false);
@@ -4321,9 +4321,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 if (ai.tileVoices[s][v]) Mix_FreeChunk(ai.tileVoices[s][v]);
     }
 
-    if (fontTitle) TTF_CloseFont(fontTitle);
-    if (fontBig)   TTF_CloseFont(fontBig);
-    if (fontSmall) TTF_CloseFont(fontSmall);
+    if (fontTitle)  TTF_CloseFont(fontTitle);
+    if (fontBig)    TTF_CloseFont(fontBig);
+    if (fontSmall)  TTF_CloseFont(fontSmall);
+    if (fontTileLg) TTF_CloseFont(fontTileLg);
+    if (fontTileMd) TTF_CloseFont(fontTileMd);
 
     if (ren) SDL_DestroyRenderer(ren);
     if (win) SDL_DestroyWindow(win);
