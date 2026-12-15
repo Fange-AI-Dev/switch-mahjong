@@ -890,7 +890,13 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
     auto drawCenteredText = [&](TTF_Font* f, const std::string& txt, int yPos, SDL_Color col) {
         int tw = 0, th = 0;
         if (TTF_SizeUTF8(f, txt.c_str(), &tw, &th) != 0) { tw = 20; th = 20; }
-        drawText(ren, f, txt, cx - tw / 2, yPos, col);
+        int tx = cx - tw / 2;
+        if (rect.h >= 60) {
+            drawText(ren, f, txt, tx + 1, yPos + 1, {255, 255, 255, 255}); // 凹槽右下反光边
+            drawText(ren, f, txt, tx - 1, yPos - 1, {175, 165, 145, 255}); // 凹槽左上暗影
+            drawText(ren, f, txt, tx + 1, yPos, col);                      // 笔锋加粗
+        }
+        drawText(ren, f, txt, tx, yPos, col);
     };
 
     if (t.suit == 0) {
@@ -1455,7 +1461,7 @@ int main(int argc, char* argv[]) {
         gHandAnim.mode = 1;
         gHandAnim.seat = 3;
         gHandAnim.startTick = SDL_GetTicks();
-        gHandAnim.startX = 760; gHandAnim.startY = 340; // 从牌山方向伸手摸牌
+        gHandAnim.startX = 740; gHandAnim.startY = 445; // 精准从底部实体牌山抓起牌
         gHandAnim.targetX = gLastSelectedCardX; gHandAnim.targetY = 560;
         gHandAnim.heldTile = drawn;
         gHandAnim.hasHeldTile = true;
@@ -3561,9 +3567,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
 
             } else {
-                int tw = 34, th = 16;
-                int startY = 315 - (cnt * (th + 2)) / 2;
-                for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {220, startY + k * (th + 2), tw, th}, 1);
+                int tw = 32, th = 15;
+                int startY = 315 - (cnt * (th + 1)) / 2;
+                for (int k = 0; k < cnt; ++k) {
+                    int yPos = startY + k * (th + 1);
+                    int slopeX = 285 - (yPos - 180) * 42 / 260;
+                    drawTileBack3D(ren, {slopeX, yPos, tw, th}, 1);
+                }
             }
 
           int mx = 14, my = 42;
@@ -3608,9 +3618,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     drawRotatedTile(ais.at(0).hand.at(k), hr, isWinCard, 270.0);
                 }
             } else {
-                int tw = 34, th = 16;
-                int startY = 315 - (cnt * (th + 2)) / 2;
-                for (int k = 0; k < cnt; ++k) drawTileBack3D(ren, {1026, startY + k * (th + 2), tw, th}, 2);
+                int tw = 32, th = 15;
+                int startY = 315 - (cnt * (th + 1)) / 2;
+                for (int k = 0; k < cnt; ++k) {
+                    int yPos = startY + k * (th + 1);
+                    int slopeX = 963 + (yPos - 180) * 42 / 260;
+                    drawTileBack3D(ren, {slopeX, yPos, tw, th}, 2);
+                }
             }
 
        int mx = 1068, my = 472;
@@ -3625,58 +3639,118 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
            }
        }
         } // <--- 补上这一个闭合 rightBox 独立作用域的 } ！
-        // 2.5D 梯形纵深透视牌桌（上窄下宽立体桌面 + 紫檀木框 + 鎏金双线内边）
         auto drawQuad = [&](float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, SDL_Color col) {
-            SDL_Vertex verts[4] = {
-                {{x1, y1}, col, {0, 0}},
-                {{x2, y2}, col, {0, 0}},
-                {{x3, y3}, col, {0, 0}},
-                {{x4, y4}, col, {0, 0}}
-            };
+            SDL_Vertex verts[4] = {{{x1, y1}, col, {0, 0}}, {{x2, y2}, col, {0, 0}}, {{x3, y3}, col, {0, 0}}, {{x4, y4}, col, {0, 0}}};
             int indices[6] = {0, 1, 2, 0, 2, 3};
             SDL_RenderGeometry(ren, nullptr, verts, 4, indices, 6);
         };
-        // 外圈深色立体桌框（上宽 710, 下宽 830）
-        drawQuad(285, 162, 995, 162, 1055, 472, 225, 472, {48, 22, 18, 255});
-        // 桌面主绒布梯形（上宽 694, 下宽 810）
-        SDL_Color feltTop = {(Uint8)std::max(0, (int)bgCol.r - 8), (Uint8)std::max(0, (int)bgCol.g - 18), (Uint8)std::max(0, (int)bgCol.b - 10), 255};
-        SDL_Color feltBot = {(Uint8)std::min(255, (int)bgCol.r + 6), (Uint8)std::min(255, (int)bgCol.g + 12), (Uint8)std::min(255, (int)bgCol.b + 8), 255};
-        SDL_Vertex feltVerts[4] = {
-            {{293, 168}, feltTop, {0, 0}},
-            {{987, 168}, feltTop, {0, 0}},
-            {{1045, 466}, feltBot, {0, 0}},
-            {{235, 466}, feltBot, {0, 0}}
-        };
+        // 1. 桌底阴影与3D紫檀厚木外框（前缘立体厚度板 + 两侧斜边木框）
+        drawQuad(262, 148, 1018, 148, 1086, 488, 194, 488, {36, 14, 12, 255});
+        drawQuad(194, 488, 1086, 488, 1080, 502, 200, 502, {72, 28, 22, 255}); // 前缘红木立面厚度
+        drawQuad(268, 153, 1012, 153, 1076, 482, 204, 482, {92, 36, 26, 255}); // 红木内沿高光框
+
+        // 2. 主绒布梯形桌面（新中式墨玉紫檀绒 / 经典翡翠御绒）
+        SDL_Color feltTop = (gThemeMode == 1) ? SDL_Color{24, 52, 42, 255} : SDL_Color{14, 72, 42, 255};
+        SDL_Color feltBot = (gThemeMode == 1) ? SDL_Color{34, 68, 55, 255} : SDL_Color{22, 96, 56, 255};
+        SDL_Vertex feltVerts[4] = {{{278, 160}, feltTop, {0, 0}}, {{1002, 160}, feltTop, {0, 0}}, {{1064, 474}, feltBot, {0, 0}}, {{216, 474}, feltBot, {0, 0}}};
         int feltIdx[6] = {0, 1, 2, 0, 2, 3};
         SDL_RenderGeometry(ren, nullptr, feltVerts, 4, feltIdx, 6);
 
-        // 鎏金梯形内边框线
-        SDL_SetRenderDrawColor(ren, 217, 155, 38, 200);
-        SDL_RenderDrawLine(ren, 293, 168, 987, 168);
-        SDL_RenderDrawLine(ren, 987, 168, 1045, 466);
-        SDL_RenderDrawLine(ren, 1045, 466, 235, 466);
-        SDL_RenderDrawLine(ren, 235, 466, 293, 168);
+        // 3. 双层鎏金内框线 + 四角新中式鎏金包角
+        SDL_SetRenderDrawColor(ren, 234, 179, 8, 230);
+        SDL_RenderDrawLine(ren, 278, 160, 1002, 160); SDL_RenderDrawLine(ren, 1002, 160, 1064, 474);
+        SDL_RenderDrawLine(ren, 1064, 474, 216, 474);  SDL_RenderDrawLine(ren, 216, 474, 278, 160);
+        SDL_SetRenderDrawColor(ren, 217, 155, 38, 130);
+        SDL_RenderDrawLine(ren, 284, 165, 996, 165); SDL_RenderDrawLine(ren, 996, 165, 1056, 469);
+        SDL_RenderDrawLine(ren, 1056, 469, 224, 469); SDL_RenderDrawLine(ren, 224, 469, 284, 165);
+        // 四角鎏金回纹角花
+        drawQuad(268, 153, 304, 153, 300, 166, 265, 166, {217, 155, 38, 255});
+        drawQuad(976, 153, 1012, 153, 1015, 166, 980, 166, {217, 155, 38, 255});
+        drawQuad(204, 468, 242, 468, 240, 482, 200, 482, {217, 155, 38, 255});
+        drawQuad(1038, 468, 1076, 468, 1080, 482, 1040, 482, {217, 155, 38, 255});
+
         if (gThemeMode == 1) {
-            // 新中式太极玉璧罗盘双圆环与八方位金线刻度
+            // 4. 新中式翡翠玉璧罗盘与八卦方位金线
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             auto drawRing = [&](int cx, int cy, int rad, SDL_Color col) {
                 SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, col.a);
                 for (int deg = 0; deg < 360; ++deg) {
-                    float a1 = deg * 3.14159f / 180.0f;
-                    float a2 = (deg + 1) * 3.14159f / 180.0f;
+                    float a1 = deg * 3.14159f / 180.0f, a2 = (deg + 1) * 3.14159f / 180.0f;
                     SDL_RenderDrawLine(ren, cx + (int)(std::cos(a1) * rad), cy + (int)(std::sin(a1) * rad),
                                             cx + (int)(std::cos(a2) * rad), cy + (int)(std::sin(a2) * rad));
                 }
             };
-            drawRing(640, 312, 138, {251, 191, 36, 110});
-            drawRing(640, 312, 130, {217, 155, 38, 85});
-            for (int k = 0; k < 8; ++k) {
-                float ang = k * 3.14159f / 4.0f;
-                SDL_SetRenderDrawColor(ren, 251, 191, 36, 75);
-                SDL_RenderDrawLine(ren, 640 + (int)(std::cos(ang) * 112), 312 + (int)(std::sin(ang) * 112),
-                                        640 + (int)(std::cos(ang) * 138), 312 + (int)(std::sin(ang) * 138));
+            drawRing(640, 314, 148, {251, 191, 36, 130});
+            drawRing(640, 314, 138, {52, 211, 153, 100});
+            drawRing(640, 314, 106, {217, 155, 38, 90});
+            for (int k = 0; k < 12; ++k) {
+                float ang = k * 3.14159f / 6.0f;
+                SDL_SetRenderDrawColor(ren, 251, 191, 36, 85);
+                SDL_RenderDrawLine(ren, 640 + (int)(std::cos(ang) * 106), 314 + (int)(std::sin(ang) * 106),
+                                        640 + (int)(std::cos(ang) * 148), 314 + (int)(std::sin(ang) * 148));
             }
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+        }
+
+        // 5. 四面实体双层 3D 牌山（随剩余牌墙 wall.size() 实时减少！）
+        {
+            int remPairs = ((int)wall.size() + 1) / 2;
+            int perSideMax = 15; // 每面最多显示15墩（30张）
+            auto drawWallStack = [&](int x, int y, int w, int h, bool hasTop) {
+                // 下层牌墩
+                SDL_Rect bot = {x, y + 4, w, h};
+                SDL_SetRenderDrawColor(ren, 16, 115, 62, 255); SDL_RenderFillRect(ren, &bot);
+                SDL_SetRenderDrawColor(ren, 235, 235, 225, 255); SDL_RenderDrawRect(ren, &bot);
+                if (hasTop) {
+                    // 上层叠放牌墩（错位3像素体现双层立体厚度）
+                    SDL_Rect top = {x, y, w, h};
+                    SDL_SetRenderDrawColor(ren, 24, 158, 86, 255); SDL_RenderFillRect(ren, &top);
+                    SDL_SetRenderDrawColor(ren, 250, 250, 242, 255); SDL_RenderDrawRect(ren, &top);
+                }
+            };
+            // 依次分配到四面牌山：0=对家前方, 1=右家前方, 2=玩家前方, 3=左家前方
+            int sideCounts[4] = {0, 0, 0, 0};
+            int leftP = remPairs;
+            for (int s = 0; s < 4 && leftP > 0; ++s) {
+                sideCounts[s] = std::min(perSideMax, leftP);
+                leftP -= sideCounts[s];
+            }
+            // 对家前方牌山（顶部横排）
+            if (sideCounts[0] > 0) {
+                int sx = 640 - (sideCounts[0] * 19) / 2;
+                for (int k = 0; k < sideCounts[0]; ++k) {
+                    bool topOk = !(k == sideCounts[0] - 1 && (int)wall.size() % 2 == 1 && leftP == 0 && sideCounts[1] == 0);
+                    drawWallStack(sx + k * 19, 164, 18, 22, topOk);
+                }
+            }
+            // 玩家前方牌山（底部横排）
+            if (sideCounts[2] > 0) {
+                int sx = 640 - (sideCounts[2] * 21) / 2;
+                for (int k = 0; k < sideCounts[2]; ++k) {
+                    bool topOk = !(k == sideCounts[2] - 1 && (int)wall.size() % 2 == 1 && sideCounts[3] == 0);
+                    drawWallStack(sx + k * 21, 442, 20, 24, topOk);
+                }
+            }
+            // 上家（左）前方牌山（左侧斜向纵列）
+            if (sideCounts[3] > 0) {
+                int sy = 314 - (sideCounts[3] * 15) / 2;
+                for (int k = 0; k < sideCounts[3]; ++k) {
+                    int yP = sy + k * 15;
+                    int xP = 326 - (yP - 180) * 32 / 260;
+                    bool topOk = !(k == sideCounts[3] - 1 && (int)wall.size() % 2 == 1);
+                    drawWallStack(xP, yP, 24, 14, topOk);
+                }
+            }
+            // 下家（右）前方牌山（右侧斜向纵列）
+            if (sideCounts[1] > 0) {
+                int sy = 314 - (sideCounts[1] * 15) / 2;
+                for (int k = 0; k < sideCounts[1]; ++k) {
+                    int yP = sy + k * 15;
+                    int xP = 930 + (yP - 180) * 32 / 260;
+                    bool topOk = !(k == sideCounts[1] - 1 && (int)wall.size() % 2 == 1 && sideCounts[2] == 0);
+                    drawWallStack(xP, yP, 24, 14, topOk);
+                }
+            }
         }
 
         // 1. 中央信息圆角盘（镶嵌在四家牌河正中间，留出充足间距）
