@@ -858,7 +858,6 @@ void drawBamboo(SDL_Renderer* ren, int x, int y, int w, int h, SDL_Color col) {
     SDL_RenderDrawLine(ren, x + w / 2, y + 2, x + w / 2, y + h - 2);
 }
 void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, const Tile& t, SDL_Rect rect, bool selected, int perspSide = 0) {
-    // 1. 双层立体底座（翡翠玉背 + 象牙骨白侧壁，支持左右动态透视）
     int sideOff = (perspSide < 0) ? 3 : ((perspSide > 0) ? -3 : 0);
     SDL_Rect jadeBase = {rect.x + sideOff, rect.y + 5, rect.w, rect.h};
     SDL_SetRenderDrawColor(ren, 14, 98, 58, 255);
@@ -868,11 +867,9 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
     SDL_SetRenderDrawColor(ren, 226, 222, 208, 255);
     SDL_RenderFillRect(ren, &boneBase);
 
-    // 2. 象牙白温润牌面主体
     SDL_SetRenderDrawColor(ren, selected ? 255 : 253, selected ? 251 : 251, selected ? 205 : 244, 255);
     SDL_RenderFillRect(ren, &rect);
 
-    // 3. 精雕外框与内嵌金丝细框
     SDL_SetRenderDrawColor(ren, selected ? 234 : 165, selected ? 179 : 158, selected ? 8 : 140, 255);
     SDL_RenderDrawRect(ren, &rect);
     if (rect.w >= 34 && rect.h >= 42) {
@@ -883,22 +880,32 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
 
     SDL_Color cRed = {205, 30, 30, 255};
     SDL_Color cBlue = {25, 80, 195, 255};
-    SDL_Color cGreen = {20, 135, 55, 255};
+    SDL_Color cGreen = {18, 128, 48, 255};
     SDL_Color cBlack = {25, 30, 40, 255};
 
     int cx = rect.x + rect.w / 2;
     int cy = rect.y + rect.h / 2;
+    bool isHandLarge = (rect.h >= 85 && rect.w >= 46);
+
+    auto drawCenteredText = [&](TTF_Font* f, const std::string& txt, int yPos, SDL_Color col) {
+        int tw = 0, th = 0;
+        if (TTF_SizeUTF8(f, txt.c_str(), &tw, &th) != 0) { tw = 20; th = 20; }
+        drawText(ren, f, txt, cx - tw / 2, yPos, col);
+    };
 
     if (t.suit == 0) {
         std::vector<std::string> nums = {"一", "二", "三", "四", "五", "六", "七", "八", "九"};
-        if (rect.w < 38) {
-            drawText(ren, fontSmall, nums.at(t.val - 1), rect.x + (rect.w - 16) / 2, rect.y, cBlack);
-            drawText(ren, fontSmall, "萬", rect.x + (rect.w - 16) / 2, rect.y + rect.h - 21, cRed);
+        if (isHandLarge) {
+            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 8, cBlack);
+            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 9, cBlack);
+            drawCenteredText(fontBig, "萬", rect.y + 44, cRed);
+            drawCenteredText(fontBig, "萬", rect.y + 45, cRed);
+        } else if (rect.w < 38) {
+            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 1, cBlack);
+            drawCenteredText(fontSmall, "萬", rect.y + rect.h - 21, cRed);
         } else {
-            int topY = rect.y + rect.h * 12 / 100;
-            int botY = rect.y + rect.h * 52 / 100;
-            drawText(ren, fontSmall, nums.at(t.val - 1), cx - 9, topY, cBlack);
-            drawText(ren, fontBig, "萬", cx - 12, botY, cRed);
+            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + rect.h * 10 / 100, cBlack);
+            drawCenteredText(fontBig, "萬", rect.y + rect.h * 48 / 100, cRed);
         }
     } else if (t.suit == 1) {
         int r = std::max(4, rect.w / 7);
@@ -906,9 +913,15 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
         int yT = rect.y + rect.h * 22 / 100, yM = cy, yB = rect.y + rect.h * 78 / 100;
 
         if (t.val == 1) {
-            drawPip(ren, cx, cy, rect.w / 3, {217, 119, 6, 255});
-            drawPip(ren, cx, cy, rect.w / 4, cRed);
-            drawCircle(ren, cx, cy, std::max(2, rect.w / 7), cBlue);
+            int bigR = std::min(rect.w, rect.h) * 38 / 100;
+            drawCircle(ren, cx, cy, bigR, cGreen);
+            drawCircle(ren, cx, cy, std::max(3, bigR - 3), {252, 250, 244, 255});
+            for (int deg = 0; deg < 360; deg += 30) {
+                float rad = deg * 3.14159f / 180.0f;
+                drawCircle(ren, cx + (int)(std::cos(rad) * (bigR - 2)), cy + (int)(std::sin(rad) * (bigR - 2)), 2, cRed);
+            }
+            drawPip(ren, cx, cy, std::max(4, bigR * 58 / 100), cRed);
+            drawCircle(ren, cx, cy, std::max(2, bigR / 5), cGreen);
         } else if (t.val == 2) {
             drawPip(ren, cx, rect.y + rect.h * 3 / 10, r + 2, cGreen);
             drawPip(ren, cx, rect.y + rect.h * 7 / 10, r + 2, cBlue);
@@ -953,9 +966,51 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
         int bh2 = (rect.h - 24) / 2, bh3 = (rect.h - 28) / 3;
 
         if (t.val == 1) {
-            drawCircle(ren, cx, cy + 4, rect.w / 4, cGreen);
-            drawCircle(ren, cx - 3, cy - 8, rect.w / 6, cRed);
-            drawBamboo(ren, cx - 2, cy + 8, 5, rect.h / 4, cGreen);
+            float sx = rect.w / 46.0f, sy = rect.h / 64.0f;
+            auto px = [&](float dx) { return cx + (int)(dx * sx); };
+            auto py = [&](float dy) { return cy + (int)(dy * sy); };
+            int rHead = std::max(3, (int)(5.5f * std::min(sx, sy)));
+            int rBody = std::max(4, (int)(7.5f * std::min(sx, sy)));
+
+            SDL_SetRenderDrawColor(ren, cRed.r, cRed.g, cRed.b, 255);
+            for (int w = -3; w <= 3; ++w) {
+                SDL_RenderDrawLine(ren, px(w), py(12), px(w - 2), py(22));
+                SDL_RenderDrawLine(ren, px(w - 2), py(22), px(w + 1), py(29));
+            }
+            SDL_SetRenderDrawColor(ren, cGreen.r, cGreen.g, cGreen.b, 255);
+            int barThick = std::max(2, (int)(2.2f * sy));
+            for (int dy = 0; dy < barThick; ++dy) {
+                SDL_RenderDrawLine(ren, px(-17), py(12) + dy, px(17), py(12) + dy);
+            }
+            int wingThick = std::max(2, (int)(2.5f * sx));
+            for (int tOff = 0; tOff < wingThick; ++tOff) {
+                SDL_RenderDrawLine(ren, px(-4), py(-6), px(-13) + tOff, py(-3));
+                SDL_RenderDrawLine(ren, px(-13) + tOff, py(-3), px(-11) + tOff, py(11));
+                SDL_RenderDrawLine(ren, px(-6), py(-3), px(-9) + tOff, py(8));
+                SDL_RenderDrawLine(ren, px(3), py(-7), px(14) - tOff, py(-3));
+                SDL_RenderDrawLine(ren, px(14) - tOff, py(-3), px(12) - tOff, py(8));
+                SDL_RenderDrawLine(ren, px(12) - tOff, py(8), px(3), py(12));
+                SDL_RenderDrawLine(ren, px(3), py(-3), px(9) - tOff, py(4));
+            }
+            SDL_RenderDrawLine(ren, px(-6), py(2), px(6), py(2));
+            for (int fx = -4; fx <= 4; fx += 2) {
+                SDL_RenderDrawLine(ren, px(fx), py(2), px(fx - 1), py(6));
+            }
+            drawCircle(ren, px(0), py(10), std::max(2, rBody / 2), cGreen);
+
+            drawCircle(ren, px(-1), py(-11), rHead, cRed);
+            drawCircle(ren, px(0), py(-7), rHead, cRed);
+            drawCircle(ren, px(-3), py(-18), std::max(2, rHead * 65 / 100), cRed);
+            drawCircle(ren, px(2), py(-20), std::max(2, rHead * 75 / 100), cRed);
+            drawCircle(ren, px(7), py(-22), std::max(2, rHead * 70 / 100), cRed);
+            drawCircle(ren, px(6), py(-16), std::max(2, rHead * 65 / 100), cRed);
+            SDL_SetRenderDrawColor(ren, cRed.r, cRed.g, cRed.b, 255);
+            for (int b = -2; b <= 1; ++b) {
+                SDL_RenderDrawLine(ren, px(-5), py(-12) + b, px(-10), py(-10));
+            }
+            SDL_RenderDrawLine(ren, px(-5), py(-8), px(-9), py(-7));
+            drawCircle(ren, px(-2), py(-11), std::max(2, rHead / 2), {255, 255, 255, 255});
+            drawCircle(ren, px(-2), py(-11), std::max(1, rHead / 4), cRed);
         } else if (t.val == 2) {
             drawBamboo(ren, xM, rect.y + 10, bw + 1, bh2, cBlue);
             drawBamboo(ren, xM, rect.y + 14 + bh2, bw + 1, bh2, cGreen);
@@ -1024,23 +1079,40 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
     } else if (t.suit == 4) {
         std::vector<std::string> fNames = {"春", "夏", "秋", "冬", "梅", "兰", "竹", "菊"};
         SDL_Color fCol = (t.val <= 4) ? cRed : cGreen;
-        drawText(ren, fontBig, fNames.at(std::max(0, std::min(7, t.val - 1))), cx - 12, cy - 16, fCol);
-        drawText(ren, fontSmall, "花", cx - 8, rect.y + rect.h - 22, cBlue);
+        drawText(ren, fontSmall, std::to_string(((t.val - 1) % 4) + 1), rect.x + 5, rect.y + 3, fCol);
+        if (isHandLarge) {
+            drawCenteredText(fontBig, fNames.at(std::max(0, std::min(7, t.val - 1))), cy - 16, fCol);
+            drawCenteredText(fontSmall, "花", rect.y + rect.h - 28, cBlue);
+        } else {
+            drawCenteredText(fontBig, fNames.at(std::max(0, std::min(7, t.val - 1))), cy - 14, fCol);
+        }
     } else {
         if (t.val == 7) {
-            int padX = std::max(4, rect.w / 5), padY = std::max(5, rect.h / 5);
-            SDL_Rect wb = {rect.x + padX, rect.y + padY, std::max(4, rect.w - 2 * padX), std::max(4, rect.h - 2 * padY)};
+            int padX = std::max(5, rect.w * 16 / 100), padY = std::max(6, rect.h * 15 / 100);
+            SDL_Rect wb = {rect.x + padX, rect.y + padY, std::max(6, rect.w - 2 * padX), std::max(6, rect.h - 2 * padY)};
             SDL_SetRenderDrawColor(ren, cBlue.r, cBlue.g, cBlue.b, 255);
             SDL_RenderDrawRect(ren, &wb);
-            if (wb.w > 8 && wb.h > 8) {
-                SDL_Rect wb2 = {wb.x + 2, wb.y + 2, wb.w - 4, wb.h - 4};
-                SDL_RenderDrawRect(ren, &wb2);
+            SDL_Rect wbMid = {wb.x + 1, wb.y + 1, wb.w - 2, wb.h - 2};
+            SDL_RenderDrawRect(ren, &wbMid);
+            if (wb.w > 12 && wb.h > 14) {
+                SDL_Rect wbIn = {wb.x + 4, wb.y + 4, wb.w - 8, wb.h - 8};
+                SDL_RenderDrawRect(ren, &wbIn);
+                SDL_RenderDrawLine(ren, wb.x, wb.y, wbIn.x, wbIn.y);
+                SDL_RenderDrawLine(ren, wb.x + wb.w - 1, wb.y, wbIn.x + wbIn.w - 1, wbIn.y);
+                SDL_RenderDrawLine(ren, wb.x, wb.y + wb.h - 1, wbIn.x, wbIn.y + wbIn.h - 1);
+                SDL_RenderDrawLine(ren, wb.x + wb.w - 1, wb.y + wb.h - 1, wbIn.x + wbIn.w - 1, wbIn.y + wbIn.h - 1);
             }
         } else {
             std::vector<std::string> zNames = {"東", "南", "西", "北", "中", "發"};
             SDL_Color zCol = (t.val == 5) ? cRed : ((t.val == 6) ? cGreen : cBlack);
-            if (rect.w < 38) drawText(ren, fontSmall, zNames.at(t.val - 1), cx - 9, cy - 10, zCol);
-            else drawText(ren, fontBig, zNames.at(t.val - 1), cx - 12, cy - 14, zCol);
+            if (isHandLarge) {
+                drawCenteredText(fontBig, zNames.at(t.val - 1), cy - 22, zCol);
+                drawCenteredText(fontBig, zNames.at(t.val - 1), cy - 21, zCol);
+            } else if (rect.w < 38) {
+                drawCenteredText(fontSmall, zNames.at(t.val - 1), cy - 10, zCol);
+            } else {
+                drawCenteredText(fontBig, zNames.at(t.val - 1), cy - 13, zCol);
+            }
         }
     }
 }
@@ -1232,6 +1304,8 @@ int main(int argc, char* argv[]) {
     TTF_Font* fontTitle = TTF_OpenFont(fontPath.c_str(), 34);
     TTF_Font* fontBig = TTF_OpenFont(fontPath.c_str(), 24);
     TTF_Font* fontSmall = TTF_OpenFont(fontPath.c_str(), 19);
+    TTF_Font* fontTileLg = TTF_OpenFont(fontPath.c_str(), 38);
+    TTF_Font* fontTileMd = TTF_OpenFont(fontPath.c_str(), 26);
     logStep("6: font ok");
 
     auto renderSplash = [&](int progressPct, const std::string& tipText) {
