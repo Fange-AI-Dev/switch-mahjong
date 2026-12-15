@@ -1,4 +1,4 @@
-name: Build Switch NRO
+name: Build Android APK
 on:
   push:
   release:
@@ -7,11 +7,38 @@ on:
 permissions:
   contents: write
 jobs:
-  prepare-assets:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare Font & TTS Voices
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          ref: SDL2
+          path: sdl_src/SDL
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_image
+          ref: SDL2
+          submodules: recursive
+          path: sdl_src/SDL_image
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_mixer
+          ref: SDL2
+          submodules: recursive
+          path: sdl_src/SDL_mixer
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL_ttf
+          ref: SDL2
+          submodules: recursive
+          path: sdl_src/SDL_ttf
+      - name: Prepare Assets & SDL2 Android Project
         run: |
           set -e
           sudo apt-get update && sudo apt-get install -y fonts-arphic-ukai fonts-wqy-microhei imagemagick python3-pip ffmpeg
@@ -78,33 +105,80 @@ jobs:
                           await gen(f"romfs/voices/ai{cid}_{fn}.wav", tx, cfg["v"], cfg["r"], cfg["p"])
           asyncio.run(main())
           EOF
-      - uses: actions/upload-artifact@v4
-        with:
-          name: switch-romfs-temp
-          path: romfs
-
-  build-nro:
-    needs: prepare-assets
-    runs-on: ubuntu-latest
-    container:
-      image: devkitpro/devkita64:latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: switch-romfs-temp
-          path: romfs
-      - name: Compile Switch NRO
+          cp -r sdl_src/SDL/android-project android_build
+          mkdir -p android_build/app/jni/SDL android_build/app/jni/SDL_image android_build/app/jni/SDL_mixer android_build/app/jni/SDL_ttf android_build/app/src/main/assets
+          cp -r sdl_src/SDL/* android_build/app/jni/SDL/
+          cp -r sdl_src/SDL_image/* android_build/app/jni/SDL_image/
+          cp -r sdl_src/SDL_mixer/* android_build/app/jni/SDL_mixer/
+          cp -r sdl_src/SDL_ttf/* android_build/app/jni/SDL_ttf/
+          cp source/main.cpp android_build/app/jni/src/
+          cp -r romfs/* android_build/app/src/main/assets/
+          SRC_ICON="icon.jpg"; [ ! -f "$SRC_ICON" ] && SRC_ICON="romfs/ai0.png"
+          if [ -f "$SRC_ICON" ]; then
+            for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+              dir="android_build/app/src/main/res/mipmap-${d%%:*}"
+              sz="${d##*:}"
+              mkdir -p "$dir"
+              convert "$SRC_ICON" -resize "${sz}x${sz}!" "$dir/ic_launcher.png"
+              cp "$dir/ic_launcher.png" "$dir/ic_launcher_round.png"
+            done
+            mkdir -p android_build/app/src/main/res/drawable
+            convert "$SRC_ICON" -resize 320x180 -gravity center -background "#0c301c" -extent 320x180 android_build/app/src/main/res/drawable/tv_banner.png
+            sed -i 's|<application|<application android:banner="@drawable/tv_banner"|g' android_build/app/src/main/AndroidManifest.xml
+          fi
+          printf "APP_STL := c++_static\nAPP_PLATFORM := android-24\nAPP_ABI := arm64-v8a armeabi-v7a x86_64\n" > android_build/app/jni/Application.mk
+          printf "LOCAL_PATH := \$(call my-dir)\ninclude \$(CLEAR_VARS)\nLOCAL_MODULE := main\nLOCAL_C_INCLUDES := \$(LOCAL_PATH)/../SDL/include \$(LOCAL_PATH)/../SDL_image/include \$(LOCAL_PATH)/../SDL_mixer/include \$(LOCAL_PATH)/../SDL_ttf\nLOCAL_SRC_FILES := main.cpp\nLOCAL_SHARED_LIBRARIES := SDL2 SDL2_image SDL2_mixer SDL2_ttf\nLOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid\nLOCAL_CPPFLAGS += -std=c++17\ninclude \$(BUILD_SHARED_LIBRARY)\n" > android_build/app/jni/src/Android.mk
+          sed -i 's|// "SDL2_image"|"SDL2_image"|g; s|// "SDL2_mixer"|"SDL2_mixer"|g; s|// "SDL2_ttf"|"SDL2_ttf"|g' android_build/app/src/main/java/org/libsdl/app/SDLActivity.java
+          sed -i 's/Game/今晚别想胡/g' android_build/app/src/main/res/values/strings.xml
+          mkdir -p android_build/app/src/main/java/com/fange/tonightnowin
+          printf "package com.fange.tonightnowin;\nimport org.libsdl.app.SDLActivity;\npublic class MainActivity extends SDLActivity {}\n" > android_build/app/src/main/java/com/fange/tonightnowin/MainActivity.java
+          sed -i 's|<category android:name="android.intent.category.LAUNCHER" />|<category android:name="android.intent.category.LAUNCHER" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" />|g' android_build/app/src/main/AndroidManifest.xml
+          sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
+          sed -i -E 's/android:name="\.?SDLActivity"/android:name="com.fange.tonightnowin.MainActivity"/g' android_build/app/src/main/AndroidManifest.xml
+          sed -i 's/org.libsdl.app/com.fange.tonightnowin/g' android_build/app/build.gradle
+          VER="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.3.${{ github.run_number }}"; fi
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android_build/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"$VER\"/g" android_build/app/build.gradle
+          sed -i -E 's/minSdk(Version)?[[:space:]]*=*[[:space:]]*[0-9]+/minSdkVersion 24/g' android_build/app/build.gradle
+          sed -i -E 's/targetSdk(Version)?[[:space:]]*=*[[:space:]]*[0-9]+/targetSdkVersion 33/g' android_build/app/build.gradle
+          sed -i -E "s/abiFilters[[:space:]].*/abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'/g" android_build/app/build.gradle
+      - name: Build & Sign APK with Fixed Keystore
+        working-directory: android_build
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.TONIGHTNOWIN_ANDROID }}
         run: |
-          source /etc/profile.d/devkit-env.sh || true
-          make clean && make
-      - name: Upload Switch NRO
+          set -e
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../TonightNoWin-raw.apk
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > ../use.jks
+            PASS="123456"
+            ALIAS="tonightnowin"
+          else
+            echo "❌ 错误：Secrets TONIGHTNOWIN_ANDROID 为空！"
+            exit 1
+          fi
+          "$BUILD_TOOLS/zipalign" -f -p 4 ../TonightNoWin-raw.apk ../TonightNoWin-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks ../use.jks \
+            --ks-pass "pass:$PASS" \
+            --ks-key-alias "$ALIAS" \
+            --key-pass "pass:$PASS" \
+            --out ../TonightNoWin.apk \
+            ../TonightNoWin-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --print-certs ../TonightNoWin.apk
+          rm -f ../use.jks ../TonightNoWin-raw.apk ../TonightNoWin-aligned.apk
+          echo "✅ 已使用永久固定证书完成正式签名！"
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: TonightNoWin-Switch
-          path: "*.nro"
-      - name: Attach Switch NRO to Release
+          name: TonightNoWin-Android
+          path: TonightNoWin.apk
+      - name: Attach Android APK to Release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          files: "*.nro"
+          files: TonightNoWin.apk
