@@ -1438,21 +1438,56 @@ int main(int argc, char* argv[]) {
 
     struct HandSlapAnim {
         bool active = false;
+        int mode = 0; // 0=抓牌打入牌河, 1=摸牌拿起来端详再放入手牌
         int seat = 3;
         Uint32 startTick = 0;
+        int startX = 640, startY = 580;
         int targetX = 640, targetY = 360;
+        Tile heldTile{0, 1, ""};
+        bool hasHeldTile = false;
     } gHandAnim;
 
-    auto triggerHandSlap = [&](int seat) {
+    int gLastSelectedCardX = 640; // 记录玩家当前选牌光标的屏幕X坐标
+
+    auto triggerHandDrawPeek = [&](const Tile& drawn) {
         gHandAnim.active = true;
+        gHandAnim.mode = 1;
+        gHandAnim.seat = 3;
+        gHandAnim.startTick = SDL_GetTicks();
+        gHandAnim.startX = 760; gHandAnim.startY = 340; // 从牌山方向伸手摸牌
+        gHandAnim.targetX = gLastSelectedCardX; gHandAnim.targetY = 560;
+        gHandAnim.heldTile = drawn;
+        gHandAnim.hasHeldTile = true;
+    };
+
+    auto triggerHandSlap = [&](int seat, const Tile* cardPtr = nullptr, int fromX = -1) {
+        gHandAnim.active = true;
+        gHandAnim.mode = 0;
         gHandAnim.seat = seat;
         gHandAnim.startTick = SDL_GetTicks();
+        gHandAnim.hasHeldTile = (cardPtr != nullptr);
+        if (cardPtr) gHandAnim.heldTile = *cardPtr;
+
         int sz = (int)seatDiscards[seat].size();
         int idx = std::max(0, sz - 1);
-        if (seat == 3) { int c = idx % 9, r = idx / 9; gHandAnim.targetX = 492 + c * 38; gHandAnim.targetY = 392 + r * 46; }
-        else if (seat == 1) { int c = idx % 9, r = idx / 9; gHandAnim.targetX = 492 + (8 - c) * 38; gHandAnim.targetY = 232 - r * 46; }
-        else if (seat == 2) { int r = idx % 6, c = idx / 6; gHandAnim.targetX = 430 - c * 45; gHandAnim.targetY = 196 + r * 38; }
-        else if (seat == 0) { int r = idx % 6, c = idx / 6; gHandAnim.targetX = 840 + c * 45; gHandAnim.targetY = 196 + (5 - r) * 38; }
+        if (seat == 3) {
+            gHandAnim.startX = (fromX > 0) ? fromX : gLastSelectedCardX;
+            gHandAnim.startY = 535;
+            int c = idx % 9, r = idx / 9;
+            gHandAnim.targetX = 492 + c * 38; gHandAnim.targetY = 392 + r * 46;
+        } else if (seat == 1) {
+            gHandAnim.startX = 640; gHandAnim.startY = 120;
+            int c = idx % 9, r = idx / 9;
+            gHandAnim.targetX = 492 + (8 - c) * 38; gHandAnim.targetY = 232 - r * 46;
+        } else if (seat == 2) {
+            gHandAnim.startX = 210; gHandAnim.startY = 310;
+            int r = idx % 6, c = idx / 6;
+            gHandAnim.targetX = 430 - c * 45; gHandAnim.targetY = 196 + r * 38;
+        } else if (seat == 0) {
+            gHandAnim.startX = 1070; gHandAnim.startY = 310;
+            int r = idx % 6, c = idx / 6;
+            gHandAnim.targetX = 840 + c * 45; gHandAnim.targetY = 196 + (5 - r) * 38;
+        }
     };
     Tile doraIndicator{0, 1, "1万"};
     Tile actualDora{0, 2, "2万"};
@@ -1961,6 +1996,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             return;
         }
         cursor = std::max(0, (int)playerHand.size() - 1);
+        if (!playerHand.empty()) triggerHandDrawPeek(playerHand.back());
         turn = 3; phase = 0; justDidGang = fromGang;
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         bool noVoidLeft = !hasVoidTiles(playerHand, voidSuit.at(3));
@@ -2129,12 +2165,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat);
+                seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat, &out);
                 turn = nextActiveSeat(seat);
-                if (!checkPlayerReactions(out, seat)) {
-                    if (turn == 3) playerDrawAndEnterTurn(false);
-                    else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = ai.name + " 碰牌后打出 (" + out.label + ")"; }
-                }
+          if (!checkPlayerReactions(out, seat)) {
+          if (turn == 3) playerDrawAndEnterTurn(false);
+          else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = ai.name + " 碰牌后打出 (" + out.label + ")"; }
+
+                  }
                 return true;
             }
         }
@@ -2166,7 +2203,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int dropIdx = pickAIDiscard(ai.hand, -1, (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[nextSeat].push_back(out); lastDiscardSeat = nextSeat; triggerHandSlap(nextSeat);
+                seatDiscards[nextSeat].push_back(out); lastDiscardSeat = nextSeat; triggerHandSlap(nextSeat, &out);
                 turn = nextActiveSeat(nextSeat);
                 if (!checkPlayerReactions(out, nextSeat)) {
                     if (turn == 3) playerDrawAndEnterTurn(false);
@@ -3106,7 +3143,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     playVoice(gSfxRiichi, gSfxPlay, true);
                     Tile out = playerHand.at(cursor);
                     playerHand.erase(playerHand.begin() + cursor);
-                    seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3);
+                    seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3, &out, gLastSelectedCardX);
                     std::sort(playerHand.begin(), playerHand.end());
                     if (!tryAIReactions(out, 3)) {
                         turn = nextActiveSeat(3); phase = 1; aiTimer = SDL_GetTicks();
@@ -3123,7 +3160,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     playVoice(gSfxKnock, gSfxPlay, true);
                     Tile out = playerHand.at(cursor);
                     playerHand.erase(playerHand.begin() + cursor);
-                    seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3);
+                    seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3, &out, gLastSelectedCardX);
                     std::sort(playerHand.begin(), playerHand.end());
                     if (!tryAIReactions(out, 3)) {
                         turn = nextActiveSeat(3); phase = 1; aiTimer = SDL_GetTicks();
@@ -3180,8 +3217,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 } else if ((gameMode == 2 || gameMode == 4) && !noVoidLeft && out.suit != voidSuit.at(3)) {
                     statusMsg = "【四川规则】手里还有定缺【" + suitNameCN(voidSuit.at(3)) + "】，必须先打完定缺牌！";
                 } else {
-                    playerHand.erase(playerHand.begin() + cursor);
-                    seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3);
+                playerHand.erase(playerHand.begin() + cursor);
+                seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3, &out, gLastSelectedCardX);
                     playSfx(gSfxPlay);
                     justDidGang = false;
                     if (playerRiichiDeclared) playerIppatsu = false;
@@ -3259,7 +3296,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(turn), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                         Tile out = ai.hand.at(dropIdx);
                         ai.hand.erase(ai.hand.begin() + dropIdx);
-                        seatDiscards[turn].push_back(out); lastDiscardSeat = turn; triggerHandSlap(turn);
+                        seatDiscards[turn].push_back(out); lastDiscardSeat = turn; triggerHandSlap(turn, &out);
                       if (gameMode == 7 && !seatKnocked[turn] && !getTenpaiTiles(ai.hand, false).empty()) {
                             seatKnocked[turn] = true;
                             ai.bubble = ai.knockLine;
@@ -3843,11 +3880,51 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
    int availW = 1015 - drawX - (hasDrawnTile ? 18 : 0);
         int cardW = std::min(64, availW / std::max(1, (int)playerHand.size()) - 4);
         for (int i = 0; i < (int)playerHand.size(); ++i) {
+            bool isLastDrawnPeek = (gHandAnim.active && gHandAnim.mode == 1 && i == (int)playerHand.size() - 1);
             bool selected = (i == cursor && phase == 0) || (phase == 3 && lastWinResult.winnerSeat == 3 && i == (int)playerHand.size() - 1);
             int extraGap = (hasDrawnTile && i == (int)playerHand.size() - 1) ? 18 : 0;
             SDL_Rect card = {drawX + i * (cardW + 4) + extraGap, selected ? 515 : 545, cardW, 105};
-            int pSide = (card.x + cardW / 2 < 560) ? -1 : ((card.x + cardW / 2 > 720) ? 1 : 0);
-            drawMahjongTile(ren, fontBig, fontSmall, playerHand.at(i), card, selected, pSide);
+            if (i == cursor) gLastSelectedCardX = card.x + cardW / 2;
+            if (!isLastDrawnPeek) {
+                int pSide = (card.x + cardW / 2 < 560) ? -1 : ((card.x + cardW / 2 > 720) ? 1 : 0);
+                drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, playerHand.at(i), card, selected, pSide);
+            }
+        }
+        // 玩家选牌光标跟随大手（当没有摸牌端详或抓牌送出动画时，大手食指精准指在当前选中牌下方）
+        if (phase == 0 && !playerHand.empty() && !gHandAnim.active) {
+            int fx = gLastSelectedCardX;
+            int fy = 656;
+            bool isFem = (gPlayerGender == 1);
+            SDL_Color skin = isFem ? SDL_Color{255, 224, 206, 250} : SDL_Color{235, 198, 170, 250};
+            SDL_Color sleeve = isFem ? SDL_Color{153, 27, 45, 255} : SDL_Color{24, 34, 52, 255};
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+            // 伸出的食指（指尖点在选中牌底边）
+            SDL_Rect idxFinger = {fx - 7, fy - 24, 14, 34};
+            SDL_SetRenderDrawColor(ren, skin.r, skin.g, skin.b, 250);
+            SDL_RenderFillRect(ren, &idxFinger);
+            if (isFem) {
+                SDL_SetRenderDrawColor(ren, 244, 114, 182, 255);
+                SDL_Rect nail = {idxFinger.x + 2, idxFinger.y, 10, 6};
+                SDL_RenderFillRect(ren, &nail);
+                SDL_SetRenderDrawColor(ren, skin.r, skin.g, skin.b, 250);
+            }
+            // 其余弯曲手指与宽大手掌
+            for (int f = 1; f <= 3; ++f) {
+                SDL_Rect curled = {fx + f * 13 - 4, fy - 4, 12, 20};
+                SDL_RenderFillRect(ren, &curled);
+            }
+            SDL_Rect palm = {fx - 18, fy + 8, 66, 44};
+            SDL_RenderFillRect(ren, &palm);
+            // 手腕玉镯 / 白玉扳指与华丽袖口
+            SDL_Rect band = {fx - 20, fy + 48, 70, 10};
+            SDL_SetRenderDrawColor(ren, isFem ? 52 : 236, isFem ? 211 : 253, isFem ? 153 : 245, 255);
+            SDL_RenderFillRect(ren, &band);
+            SDL_Rect slv = {fx - 26, fy + 58, 82, 30};
+            SDL_SetRenderDrawColor(ren, sleeve.r, sleeve.g, sleeve.b, 255);
+            SDL_RenderFillRect(ren, &slv);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
+            SDL_RenderDrawRect(ren, &slv);
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
         }
         if (phase == 3 && hasWinPanel) {
             // 紧凑居中悬浮框 (x: 300~980, y: 168~424)，四周完全让出三家旋转摊牌与底部手牌
@@ -4106,70 +4183,104 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
         if (gHandAnim.active) {
             Uint32 el = SDL_GetTicks() - gHandAnim.startTick;
-            if (el >= 280) {
+            Uint32 dur = (gHandAnim.mode == 1) ? 520 : 380;
+            if (el >= dur) {
                 gHandAnim.active = false;
             } else {
-                float t = (el < 140) ? (el / 140.0f) : (1.0f - (el - 140) / 140.0f);
-                float ease = 1.0f - (1.0f - t) * (1.0f - t);
-
-                int sx = 640, sy = 760;
-                if (gHandAnim.seat == 1) { sx = 640; sy = -40; }
-                else if (gHandAnim.seat == 2) { sx = -40; sy = 310; }
-                else if (gHandAnim.seat == 0) { sx = 1320; sy = 310; }
-
-                int hx = (int)(sx + (gHandAnim.targetX - sx) * ease);
-                int hy = (int)(sy + (gHandAnim.targetY - sy) * ease);
-
                 bool isFemale = (gHandAnim.seat == 0) || (gHandAnim.seat == 3 && gPlayerGender == 1);
-                SDL_Color skinCol = isFemale ? SDL_Color{255, 224, 206, 245} : SDL_Color{235, 198, 170, 245};
+                SDL_Color skinCol = isFemale ? SDL_Color{255, 224, 206, 248} : SDL_Color{235, 198, 170, 248};
                 SDL_Color sleeveCol = isFemale ? SDL_Color{153, 27, 45, 255} : SDL_Color{24, 34, 52, 255};
 
-                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-                if (gHandAnim.seat == 3 || gHandAnim.seat == 1) {
-                    int dir = (gHandAnim.seat == 3) ? 1 : -1;
-                    SDL_Rect palm = {hx - 22, hy - 14 * dir, 44, 52};
-                    SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 245);
+                auto drawBigVerticalHand = [&](int hx, int hy, int dir, bool grippingTile) {
+                    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+                    // 放大 1.5 倍手掌与五指
+                    SDL_Rect palm = {hx - 34, hy - 18 * dir, 68, 74};
+                    SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
                     SDL_RenderFillRect(ren, &palm);
                     for (int f = -2; f <= 2; ++f) {
-                        SDL_Rect fg = {hx + f * 9 - 3, hy - 26 * dir, 7, 18};
+                        int fLen = grippingTile ? 18 : 28;
+                        SDL_Rect fg = {hx + f * 13 - 5, hy - (16 + fLen) * dir, 11, fLen};
                         SDL_RenderFillRect(ren, &fg);
                         if (isFemale) {
                             SDL_SetRenderDrawColor(ren, 244, 114, 182, 255);
-                            SDL_Rect nail = {fg.x + 1, (dir > 0) ? fg.y : (fg.y + fg.h - 4), 5, 4};
+                            SDL_Rect nail = {fg.x + 2, (dir > 0) ? fg.y : (fg.y + fg.h - 5), 7, 5};
                             SDL_RenderFillRect(ren, &nail);
-                            SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 245);
+                            SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
                         }
                     }
-                    SDL_Rect band = {hx - 23, hy + (dir > 0 ? 26 : -32), 46, 8};
+                    SDL_Rect band = {hx - 36, hy + (dir > 0 ? 44 : -48), 72, 11};
                     SDL_SetRenderDrawColor(ren, isFemale ? 52 : 236, isFemale ? 211 : 253, isFemale ? 153 : 245, 255);
                     SDL_RenderFillRect(ren, &band);
-                    SDL_Rect sleeve = {hx - 28, hy + (dir > 0 ? 34 : -68), 56, 36};
+                    SDL_Rect sleeve = {hx - 42, hy + (dir > 0 ? 55 : -102), 84, 48};
                     SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255);
                     SDL_RenderFillRect(ren, &sleeve);
                     SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
                     SDL_RenderDrawRect(ren, &sleeve);
+                    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+                };
+
+                if (gHandAnim.mode == 1) {
+                    // 阶段A(0~280ms): 从牌山摸起牌拿到眼前放大端详；阶段B(280~520ms): 放入手牌最右侧
+                    int px = 640, py = 430;
+                    int cardW = 64, cardH = 108;
+                    if (el < 280) {
+                        float t = el / 280.0f;
+                        float ease = 1.0f - (1.0f - t) * (1.0f - t);
+                        px = (int)(gHandAnim.startX + (640 - gHandAnim.startX) * ease);
+                        py = (int)(gHandAnim.startY + (430 - gHandAnim.startY) * ease);
+                        cardW = (int)(44 + 26 * ease);
+                        cardH = (int)(62 + 54 * ease);
+                    } else {
+                        float t = (el - 280) / 240.0f;
+                        float ease = t * t * (3.0f - 2.0f * t);
+                        px = (int)(640 + (gLastSelectedCardX - 640) * ease);
+                        py = (int)(430 + (545 - 430) * ease);
+                        cardW = (int)(70 - 12 * ease);
+                        cardH = (int)(116 - 11 * ease);
+                    }
+                    SDL_Rect peekCard = {px - cardW / 2, py - cardH / 2, cardW, cardH};
+                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, gHandAnim.heldTile, peekCard, true, 0);
+                    drawBigVerticalHand(px, py + cardH / 2 - 6, 1, true);
+                } else if (gHandAnim.seat == 3 || gHandAnim.seat == 1) {
+                    // 抓着牌送入牌河（前半程握牌飞向牌河落点，后半程松手撤回）
+                    int dir = (gHandAnim.seat == 3) ? 1 : -1;
+                    bool goingOut = (el < dur / 2);
+                    float t = goingOut ? (el / (float)(dur / 2)) : (1.0f - (el - dur / 2) / (float)(dur / 2));
+                    float ease = 1.0f - (1.0f - t) * (1.0f - t);
+                    int hx = (int)(gHandAnim.startX + (gHandAnim.targetX - gHandAnim.startX) * ease);
+                    int hy = (int)(gHandAnim.startY + (gHandAnim.targetY - gHandAnim.startY) * ease);
+                    if (goingOut && gHandAnim.hasHeldTile) {
+                        SDL_Rect heldR = {hx - 21, hy - 34 * dir, 42, 56};
+                        drawMahjongTile(ren, fontBig, fontSmall, gHandAnim.heldTile, heldR, true, 0);
+                    }
+                    drawBigVerticalHand(hx, hy, dir, goingOut);
                 } else {
+                    float t = (el < dur / 2) ? (el / (float)(dur / 2)) : (1.0f - (el - dur / 2) / (float)(dur / 2));
+                    float ease = 1.0f - (1.0f - t) * (1.0f - t);
+                    int hx = (int)(gHandAnim.startX + (gHandAnim.targetX - gHandAnim.startX) * ease);
+                    int hy = (int)(gHandAnim.startY + (gHandAnim.targetY - gHandAnim.startY) * ease);
                     int dir = (gHandAnim.seat == 2) ? -1 : 1;
-                    SDL_Rect palm = {hx + (dir < 0 ? -46 : 0), hy - 20, 48, 40};
-                    SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 245);
+                    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+                    SDL_Rect palm = {hx + (dir < 0 ? -68 : 0), hy - 28, 70, 56};
+                    SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
                     SDL_RenderFillRect(ren, &palm);
                     for (int f = -2; f <= 2; ++f) {
-                        SDL_Rect fg = {hx + (dir < 0 ? 2 : -18), hy + f * 8 - 3, 18, 6};
+                        SDL_Rect fg = {hx + (dir < 0 ? 2 : -26), hy + f * 11 - 4, 26, 9};
                         SDL_RenderFillRect(ren, &fg);
                         if (isFemale) {
                             SDL_SetRenderDrawColor(ren, 244, 114, 182, 255);
-                            SDL_Rect nail = {(dir < 0) ? (fg.x + fg.w - 4) : fg.x, fg.y + 1, 4, 4};
+                            SDL_Rect nail = {(dir < 0) ? (fg.x + fg.w - 5) : fg.x, fg.y + 1, 5, 5};
                             SDL_RenderFillRect(ren, &nail);
-                            SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 245);
+                            SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
                         }
                     }
-                    SDL_Rect sleeve = {hx + (dir < 0 ? -82 : 46), hy - 25, 38, 50};
+                    SDL_Rect sleeve = {hx + (dir < 0 ? -118 : 68), hy - 34, 52, 68};
                     SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255);
                     SDL_RenderFillRect(ren, &sleeve);
                     SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
                     SDL_RenderDrawRect(ren, &sleeve);
+                    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
                 }
-                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
             }
         }
         SDL_RenderPresent(ren);
