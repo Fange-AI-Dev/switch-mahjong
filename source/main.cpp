@@ -1176,6 +1176,7 @@ int main(int argc, char* argv[]) {
     logStep("1: start main");
 
     loadVolumeConfig();
+    saveVolumeConfig();
 
 #ifdef __SWITCH__
     std::srand((unsigned int)(svcGetSystemTick() ^ std::time(nullptr)));
@@ -1305,7 +1306,7 @@ int main(int argc, char* argv[]) {
     TTF_Font* fontBig = TTF_OpenFont(fontPath.c_str(), 24);
     TTF_Font* fontSmall = TTF_OpenFont(fontPath.c_str(), 19);
     TTF_Font* fontTileLg = TTF_OpenFont(fontPath.c_str(), 38);
-    TTF_Font* fontTileMd = TTF_OpenFont(fontPath.c_str(), 26);
+    TTF_Font* fontTileMd = TTF_OpenFont(fontPath.c_str(), 31);
     logStep("6: font ok");
 
     auto renderSplash = [&](int progressPct, const std::string& tipText) {
@@ -2033,6 +2034,15 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         int initTiles = (gameMode == 0) ? 16 : 13;
         if (resetAll || matchOverByBankrupt) {
             shuffleSeatsFromPool();
+            for (auto& ai : ais) {
+                std::string pfx = "voices/ai" + std::to_string(ai.charId) + "_";
+                if (!ai.huVoice)    ai.huVoice    = Mix_LoadWAV(getAssetPath(pfx + "hu.wav").c_str());
+                if (!ai.loseVoice)  ai.loseVoice  = Mix_LoadWAV(getAssetPath(pfx + "lose.wav").c_str());
+                if (!ai.chiVoice)   ai.chiVoice   = Mix_LoadWAV(getAssetPath(pfx + "chi.wav").c_str());
+                if (!ai.pengVoice)  ai.pengVoice  = Mix_LoadWAV(getAssetPath(pfx + "peng.wav").c_str());
+                if (!ai.gangVoice)  ai.gangVoice  = Mix_LoadWAV(getAssetPath(pfx + "gang.wav").c_str());
+                if (!ai.knockVoice) ai.knockVoice = Mix_LoadWAV(getAssetPath(pfx + "knock.wav").c_str());
+            }
             dealerSeat = 3; diceNeedPickDealer = true;
             playerScore = startChips; roundNum = 1; streakCount = 0;
             totalWins = 0; totalLosses = 0;
@@ -3024,7 +3034,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                      playSfx(gSfxPlay);
                  }
              }
-     if (kDown & HidNpadButton_R) startNewGame((kHeld & HidNpadButton_L) != 0);
+     if (phase == 3 && (kDown & HidNpadButton_R)) startNewGame((kHeld & HidNpadButton_L) != 0);
 
         if (phase == 5) {
             Uint32 el = SDL_GetTicks() - diceAnimStart;
@@ -3528,7 +3538,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_Rect av = {leftBox.x + 53, leftBox.y + 12, 92, 92};
             if (getAiAvatar(2)) SDL_RenderCopy(ren, getAiAvatar(2), nullptr, &av);
 
-            drawText(ren, fontSmall, "上家・" + ais.at(2).name, leftBox.x + 14, leftBox.y + 116, cWhite);
+            SDL_Rect tagL = {leftBox.x + 8, leftBox.y + 8, 42, 22};
+            SDL_SetRenderDrawColor(ren, 30, 64, 175, 255); SDL_RenderFillRect(ren, &tagL);
+            drawText(ren, fontSmall, "上家", tagL.x + 3, tagL.y, cCyan);
+            int nwL = 0, nhL = 0; TTF_SizeUTF8(fontSmall, ais.at(2).name.c_str(), &nwL, &nhL);
+            drawText(ren, fontSmall, ais.at(2).name, leftBox.x + (leftBox.w - nwL) / 2, leftBox.y + 116, cWhite);
             drawText(ren, fontSmall, "点数: " + std::to_string(ais.at(2).score), leftBox.x + 40, leftBox.y + 144, cGold);
             drawText(ren, fontSmall, "手牌: " + std::to_string(ais.at(2).hand.size()) + "张", leftBox.x + 48, leftBox.y + 172, cCyan);
 
@@ -3572,7 +3586,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_Rect av = {rightBox.x + 53, rightBox.y + 12, 92, 92};
             if (getAiAvatar(0)) SDL_RenderCopy(ren, getAiAvatar(0), nullptr, &av);
 
-            drawText(ren, fontSmall, "下家・" + ais.at(0).name, rightBox.x + 14, rightBox.y + 116, cWhite);
+            SDL_Rect tagR = {rightBox.x + rightBox.w - 50, rightBox.y + 8, 42, 22};
+            SDL_SetRenderDrawColor(ren, 30, 64, 175, 255); SDL_RenderFillRect(ren, &tagR);
+            drawText(ren, fontSmall, "下家", tagR.x + 3, tagR.y, cCyan);
+            int nwR = 0, nhR = 0; TTF_SizeUTF8(fontSmall, ais.at(0).name.c_str(), &nwR, &nhR);
+            drawText(ren, fontSmall, ais.at(0).name, rightBox.x + (rightBox.w - nwR) / 2, rightBox.y + 116, cWhite);
             drawText(ren, fontSmall, "点数: " + std::to_string(ais.at(0).score), rightBox.x + 40, rightBox.y + 144, cGold);
             drawText(ren, fontSmall, "手牌: " + std::to_string(ais.at(0).hand.size()) + "张", rightBox.x + 48, rightBox.y + 172, cCyan);
 
@@ -3661,8 +3679,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
         }
 
-        // 1. 中央信息圆角盘（镶嵌在四家牌河正中间，互不遮挡）
-        SDL_Rect centerHub = {468, 258, 344, 108};
+        // 1. 中央信息圆角盘（镶嵌在四家牌河正中间，留出充足间距）
+        SDL_Rect centerHub = {484, 266, 312, 96};
         if (gThemeMode == 1) SDL_SetRenderDrawColor(ren, 38, 16, 22, 245);
         else SDL_SetRenderDrawColor(ren, 10, 42, 26, 245);
         SDL_RenderFillRect(ren, &centerHub);
@@ -3709,24 +3727,20 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 double angle = 0.0;
 
                 if (seat == 3) {
-                    // 你（下方）：先排靠中央第一排，从左往右，再往外排第二排
                     int c = idx % 9, r = idx / 9;
-                    tr = {474 + c * 38, 372 + r * 46, 35, 42};
+                    tr = {474 + c * 38, 374 + r * 45, 35, 42};
                     angle = 0.0;
                 } else if (seat == 1) {
-                    // 对家（上方）：对家视角从左往右 = 画面从右往左，先排靠中央内排，再往外排
                     int c = idx % 9, r = idx / 9;
-                    tr = {474 + (8 - c) * 38, 212 - r * 46, 35, 42};
+                    tr = {474 + (8 - c) * 38, 206 - r * 45, 35, 42};
                     angle = 180.0;
                 } else if (seat == 2) {
-                    // 上家（左侧）：上家视角从左往右 = 画面从上往下，先排靠中央内列，再往左外排
                     int r = idx % 6, c = idx / 6;
-                    tr = {411 - c * 45, 178 + r * 38, 42, 34};
+                    tr = {414 - c * 45, 178 + r * 38, 42, 34};
                     angle = 90.0;
                 } else if (seat == 0) {
-                    // 下家（右侧）：下家视角从左往右 = 画面从下往上，先排靠中央内列，再往右外排
                     int r = idx % 6, c = idx / 6;
-                    tr = {822 + c * 45, 178 + (5 - r) * 38, 42, 34};
+                    tr = {824 + c * 45, 178 + (5 - r) * 38, 42, 34};
                     angle = 270.0;
                 }
                 drawRotatedTile(seatDiscards[seat].at(i), tr, isLatest, angle);
@@ -3890,41 +3904,63 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, playerHand.at(i), card, selected, pSide);
             }
         }
-        // 玩家选牌光标跟随大手（当没有摸牌端详或抓牌送出动画时，大手食指精准指在当前选中牌下方）
+        auto drawCapsuleV = [&](int cx, int yTop, int yBot, int r, SDL_Color col, SDL_Color shade) {
+            if (yTop > yBot) std::swap(yTop, yBot);
+            drawCircle(ren, cx, yTop, r, shade);
+            drawCircle(ren, cx, yBot, r, shade);
+            SDL_SetRenderDrawColor(ren, shade.r, shade.g, shade.b, 255);
+            SDL_Rect bdOut = {cx - r, yTop, r * 2 + 1, yBot - yTop};
+            SDL_RenderFillRect(ren, &bdOut);
+            int rIn = std::max(1, r - 1);
+            drawCircle(ren, cx, yTop, rIn, col);
+            drawCircle(ren, cx, yBot, rIn, col);
+            SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, 255);
+            SDL_Rect bdIn = {cx - rIn, yTop, rIn * 2 + 1, yBot - yTop};
+            SDL_RenderFillRect(ren, &bdIn);
+        };
+        auto drawCapsuleH = [&](int xLeft, int xRight, int cy, int r, SDL_Color col, SDL_Color shade) {
+            if (xLeft > xRight) std::swap(xLeft, xRight);
+            drawCircle(ren, xLeft, cy, r, shade);
+            drawCircle(ren, xRight, cy, r, shade);
+            SDL_SetRenderDrawColor(ren, shade.r, shade.g, shade.b, 255);
+            SDL_Rect bdOut = {xLeft, cy - r, xRight - xLeft, r * 2 + 1};
+            SDL_RenderFillRect(ren, &bdOut);
+            int rIn = std::max(1, r - 1);
+            drawCircle(ren, xLeft, cy, rIn, col);
+            drawCircle(ren, xRight, cy, rIn, col);
+            SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, 255);
+            SDL_Rect bdIn = {xLeft, cy - rIn, xRight - xLeft, rIn * 2 + 1};
+            SDL_RenderFillRect(ren, &bdIn);
+        };
+
         if (phase == 0 && !playerHand.empty() && !gHandAnim.active) {
             int fx = gLastSelectedCardX;
             int fy = 656;
             bool isFem = (gPlayerGender == 1);
-            SDL_Color skin = isFem ? SDL_Color{255, 224, 206, 250} : SDL_Color{235, 198, 170, 250};
-            SDL_Color sleeve = isFem ? SDL_Color{153, 27, 45, 255} : SDL_Color{24, 34, 52, 255};
-            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-            // 伸出的食指（指尖点在选中牌底边）
-            SDL_Rect idxFinger = {fx - 7, fy - 24, 14, 34};
-            SDL_SetRenderDrawColor(ren, skin.r, skin.g, skin.b, 250);
-            SDL_RenderFillRect(ren, &idxFinger);
-            if (isFem) {
-                SDL_SetRenderDrawColor(ren, 244, 114, 182, 255);
-                SDL_Rect nail = {idxFinger.x + 2, idxFinger.y, 10, 6};
-                SDL_RenderFillRect(ren, &nail);
-                SDL_SetRenderDrawColor(ren, skin.r, skin.g, skin.b, 250);
-            }
-            // 其余弯曲手指与宽大手掌
-            for (int f = 1; f <= 3; ++f) {
-                SDL_Rect curled = {fx + f * 13 - 4, fy - 4, 12, 20};
-                SDL_RenderFillRect(ren, &curled);
-            }
-            SDL_Rect palm = {fx - 18, fy + 8, 66, 44};
-            SDL_RenderFillRect(ren, &palm);
-            // 手腕玉镯 / 白玉扳指与华丽袖口
-            SDL_Rect band = {fx - 20, fy + 48, 70, 10};
-            SDL_SetRenderDrawColor(ren, isFem ? 52 : 236, isFem ? 211 : 253, isFem ? 153 : 245, 255);
-            SDL_RenderFillRect(ren, &band);
-            SDL_Rect slv = {fx - 26, fy + 58, 82, 30};
-            SDL_SetRenderDrawColor(ren, sleeve.r, sleeve.g, sleeve.b, 255);
-            SDL_RenderFillRect(ren, &slv);
-            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
-            SDL_RenderDrawRect(ren, &slv);
-            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+            SDL_Color skin   = isFem ? SDL_Color{255, 224, 206, 255} : SDL_Color{236, 198, 168, 255};
+            SDL_Color shade  = isFem ? SDL_Color{218, 168, 148, 255} : SDL_Color{188, 145, 115, 255};
+            SDL_Color hiSkin = isFem ? SDL_Color{255, 240, 230, 255} : SDL_Color{248, 216, 190, 255};
+            SDL_Color sleeve = isFem ? SDL_Color{145, 24, 42, 255}   : SDL_Color{26, 36, 56, 255};
+
+            // 圆润大拇指（左侧自然斜伸）
+            drawCapsuleV(fx - 20, fy + 6, fy + 26, 7, skin, shade);
+            // 纤细食指（指尖圆润点在选中牌底边，带指节高光与美甲）
+            drawCapsuleV(fx, fy - 24, fy + 16, 7, skin, shade);
+            drawCircle(ren, fx, fy - 6, 3, hiSkin);
+            if (isFem) drawCircle(ren, fx, fy - 23, 4, {244, 114, 182, 255});
+            // 其余三根自然微曲的手指
+            drawCapsuleV(fx + 14, fy - 4, fy + 18, 6, skin, shade);
+            drawCapsuleV(fx + 27, fy + 0, fy + 20, 6, skin, shade);
+            drawCapsuleV(fx + 39, fy + 5, fy + 22, 5, skin, shade);
+            // 圆润手掌与手背高光
+            drawCapsuleH(fx - 12, fx + 34, fy + 24, 18, skin, shade);
+            drawCapsuleH(fx - 6, fx + 26, fy + 21, 10, hiSkin, hiSkin);
+            // 翡翠玉镯 / 白玉扳指手环 + 鎏金滚边丝绸袖口
+            drawCapsuleH(fx - 14, fx + 34, fy + 44, 5, isFem ? SDL_Color{52, 211, 153, 255} : SDL_Color{236, 253, 245, 255}, {20, 120, 80, 255});
+            SDL_Rect slv = {fx - 22, fy + 49, 68, 36};
+            SDL_SetRenderDrawColor(ren, sleeve.r, sleeve.g, sleeve.b, 255); SDL_RenderFillRect(ren, &slv);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &slv);
+            SDL_RenderDrawLine(ren, slv.x + 4, slv.y + 4, slv.x + slv.w - 4, slv.y + 4);
         }
         if (phase == 3 && hasWinPanel) {
             // 紧凑居中悬浮框 (x: 300~980, y: 168~424)，四周完全让出三家旋转摊牌与底部手牌
@@ -4191,32 +4227,35 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 SDL_Color skinCol = isFemale ? SDL_Color{255, 224, 206, 248} : SDL_Color{235, 198, 170, 248};
                 SDL_Color sleeveCol = isFemale ? SDL_Color{153, 27, 45, 255} : SDL_Color{24, 34, 52, 255};
 
+                SDL_Color shadeCol = isFemale ? SDL_Color{218, 168, 148, 255} : SDL_Color{188, 145, 115, 255};
+                SDL_Color hiCol    = isFemale ? SDL_Color{255, 240, 230, 255} : SDL_Color{248, 216, 190, 255};
                 auto drawBigVerticalHand = [&](int hx, int hy, int dir, bool grippingTile) {
-                    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-                    // 放大 1.5 倍手掌与五指
-                    SDL_Rect palm = {hx - 34, hy - 18 * dir, 68, 74};
-                    SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
-                    SDL_RenderFillRect(ren, &palm);
-                    for (int f = -2; f <= 2; ++f) {
-                        int fLen = grippingTile ? 18 : 28;
-                        SDL_Rect fg = {hx + f * 13 - 5, hy - (16 + fLen) * dir, 11, fLen};
-                        SDL_RenderFillRect(ren, &fg);
-                        if (isFemale) {
-                            SDL_SetRenderDrawColor(ren, 244, 114, 182, 255);
-                            SDL_Rect nail = {fg.x + 2, (dir > 0) ? fg.y : (fg.y + fg.h - 5), 7, 5};
-                            SDL_RenderFillRect(ren, &nail);
-                            SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
+                    int fLen = grippingTile ? 16 : 26;
+                    int fOffsets[5] = {-24, -12, 0, 12, 23};
+                    int fLens[5]    = {fLen - 8, fLen, fLen + 3, fLen - 1, fLen - 7};
+                    if (dir > 0) {
+                        for (int f = 0; f < 5; ++f) {
+                            int fx = hx + fOffsets[f];
+                            drawCapsuleV(fx, hy - 12 - fLens[f], hy + 10, (f == 0) ? 7 : 6, skinCol, shadeCol);
+                            if (isFemale) drawCircle(ren, fx, hy - 11 - fLens[f], 3, {244, 114, 182, 255});
                         }
+                        drawCapsuleH(hx - 18, hx + 18, hy + 16, 20, skinCol, shadeCol);
+                        drawCapsuleH(hx - 10, hx + 10, hy + 13, 11, hiCol, hiCol);
+                        drawCapsuleH(hx - 22, hx + 22, hy + 38, 5, isFemale ? SDL_Color{52, 211, 153, 255} : SDL_Color{236, 253, 245, 255}, {20, 120, 80, 255});
+                        SDL_Rect sleeve = {hx - 32, hy + 43, 64, 46};
+                        SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255); SDL_RenderFillRect(ren, &sleeve);
+                        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &sleeve);
+                    } else {
+                        for (int f = 0; f < 5; ++f) {
+                            int fx = hx + fOffsets[f];
+                            drawCapsuleV(fx, hy - 10, hy + 12 + fLens[f], (f == 0) ? 7 : 6, skinCol, shadeCol);
+                        }
+                        drawCapsuleH(hx - 18, hx + 18, hy - 16, 20, skinCol, shadeCol);
+                        drawCapsuleH(hx - 22, hx + 22, hy - 38, 5, {236, 253, 245, 255}, {20, 120, 80, 255});
+                        SDL_Rect sleeve = {hx - 32, hy - 89, 64, 46};
+                        SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255); SDL_RenderFillRect(ren, &sleeve);
+                        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &sleeve);
                     }
-                    SDL_Rect band = {hx - 36, hy + (dir > 0 ? 44 : -48), 72, 11};
-                    SDL_SetRenderDrawColor(ren, isFemale ? 52 : 236, isFemale ? 211 : 253, isFemale ? 153 : 245, 255);
-                    SDL_RenderFillRect(ren, &band);
-                    SDL_Rect sleeve = {hx - 42, hy + (dir > 0 ? 55 : -102), 84, 48};
-                    SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255);
-                    SDL_RenderFillRect(ren, &sleeve);
-                    SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
-                    SDL_RenderDrawRect(ren, &sleeve);
-                    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
                 };
 
                 if (gHandAnim.mode == 1) {
@@ -4255,26 +4294,32 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     }
                     drawBigVerticalHand(hx, hy, dir, goingOut);
                 } else {
-                    float t = (el < dur / 2) ? (el / (float)(dur / 2)) : (1.0f - (el - dur / 2) / (float)(dur / 2));
+                    bool goingOut = (el < dur / 2);
+                    float t = goingOut ? (el / (float)(dur / 2)) : (1.0f - (el - dur / 2) / (float)(dur / 2));
                     float ease = 1.0f - (1.0f - t) * (1.0f - t);
                     int hx = (int)(gHandAnim.startX + (gHandAnim.targetX - gHandAnim.startX) * ease);
                     int hy = (int)(gHandAnim.startY + (gHandAnim.targetY - gHandAnim.startY) * ease);
-                    int dir = (gHandAnim.seat == 2) ? -1 : 1;
+                    bool isLeftSeat = (gHandAnim.seat == 2); // 2=上家(左侧往右伸), 0=下家(右侧往左伸)
+                    if (goingOut && gHandAnim.hasHeldTile) {
+                        SDL_Rect heldR = {hx - 21, hy - 28, 42, 56};
+                        drawMahjongTile(ren, fontBig, fontSmall, gHandAnim.heldTile, heldR, true, 0);
+                    }
                     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-                    SDL_Rect palm = {hx + (dir < 0 ? -68 : 0), hy - 28, 70, 56};
+                    SDL_Rect palm = {isLeftSeat ? (hx - 54) : (hx - 16), hy - 28, 70, 56};
                     SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
                     SDL_RenderFillRect(ren, &palm);
+                    int fLen = goingOut ? 16 : 26;
                     for (int f = -2; f <= 2; ++f) {
-                        SDL_Rect fg = {hx + (dir < 0 ? 2 : -26), hy + f * 11 - 4, 26, 9};
+                        SDL_Rect fg = {isLeftSeat ? (hx + 16) : (hx - 16 - fLen), hy + f * 11 - 4, fLen, 9};
                         SDL_RenderFillRect(ren, &fg);
                         if (isFemale) {
                             SDL_SetRenderDrawColor(ren, 244, 114, 182, 255);
-                            SDL_Rect nail = {(dir < 0) ? (fg.x + fg.w - 5) : fg.x, fg.y + 1, 5, 5};
+                            SDL_Rect nail = {isLeftSeat ? (fg.x + fg.w - 5) : fg.x, fg.y + 1, 5, 5};
                             SDL_RenderFillRect(ren, &nail);
                             SDL_SetRenderDrawColor(ren, skinCol.r, skinCol.g, skinCol.b, 248);
                         }
                     }
-                    SDL_Rect sleeve = {hx + (dir < 0 ? -118 : 68), hy - 34, 52, 68};
+                    SDL_Rect sleeve = {isLeftSeat ? (hx - 106) : (hx + 54), hy - 34, 52, 68};
                     SDL_SetRenderDrawColor(ren, sleeveCol.r, sleeveCol.g, sleeveCol.b, 255);
                     SDL_RenderFillRect(ren, &sleeve);
                     SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
