@@ -2572,7 +2572,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
                 if (btnUp) {
                     if (menuCursor < 2) {
-                        menuTopFocus = 2; // 最上排卡片按【上】直达右上角【游戏设置】
+                        menuTopFocus = 3; // 最上排卡片按【上】直达右上角【游戏设置】
                         playSfx(gSfxPlay);
                     } else {
                         menuCursor -= 2;
