@@ -53,27 +53,55 @@ jobs:
           import asyncio, os, subprocess, edge_tts
           nums = ["一","二","三","四","五","六","七","八","九"]
           tiles = [(f"tile_{s}_{v}", nums[v-1]+n) for s,n in enumerate(["万","筒","条"]) for v in range(1,10)] + [(f"tile_3_{v}", n) for v,n in enumerate(["东风","南风","西风","北风","红中","发财","白板"],1)]
-          extra_voices = [
-              ("riichi", "立直！", "zh-CN-XiaoxiaoNeural"),
-              ("knock", "敲牌！大家小心咯！", "zh-CN-XiaoxiaoNeural"),
-              ("buhua", "补花！", "zh-CN-XiaoxiaoNeural"),
-              ("ai0_knock", "人家敲牌啦，不许点炮哦！", "zh-CN-XiaoyiNeural"),
-              ("ai1_knock", "局势已定，我敲牌了。", "zh-CN-YunxiNeural"),
-              ("ai2_knock", "老子敲牌了，都给我小心点！", "zh-CN-YunjianNeural"),
-          ]
+          chars = {
+              0: {"v": "zh-CN-XiaoyiNeural",  "r": "+12%", "p": "+10Hz", "lines": {
+                  "hu": "哈哈！我胡牌啦，给钱给钱！", "lose": "呜呜，人家点炮输惨了...",
+                  "chi": "吃！顺手牵羊啦~", "peng": "碰！人家也要凑一对~", "gang": "开杠！再补一张牌~",
+                  "knock": "敲牌啦！大家小心点炮哦~", "1": "哎呀，手滑打错了~", "2": "这张人家不要哦~", "3": "听牌啦听牌啦！"
+              }},
+              1: {"v": "zh-CN-YunxiNeural",   "r": "+0%",  "p": "-8Hz",  "lines": {
+                  "hu": "承让了，这局我胡牌。", "lose": "失算了，竟然被你胡了...",
+                  "chi": "妙计，正好成顺。", "peng": "承让，这张我碰了。", "gang": "开杠，局势已定。",
+                  "knock": "局势已明，本军师敲牌了。", "1": "嗯，稳扎稳打。", "2": "让我想想...", "3": "这把牌面不错。"
+              }},
+              2: {"v": "zh-CN-YunjianNeural", "r": "+15%", "p": "-14Hz", "lines": {
+                  "hu": "哈哈哈！老子胡牌了，拿钱来！", "lose": "可恶！这把居然输给你了！",
+                  "chi": "吃！算你小子识相！", "peng": "碰！都别跟老子抢！", "gang": "杠！准备接招吧！",
+                  "knock": "老子敲牌了！谁敢点炮！", "1": "这你都不信！", "2": "快点啦，磨磨蹭蹭的！", "3": "乱打小心点炮哦！"
+              }},
+              3: {"v": "zh-CN-XiaoyiNeural",  "r": "+15%", "p": "+22Hz", "lines": {
+                  "hu": "哼哼！果然还是本小姐最厉害！还不快点把筹码交出来！", "lose": "什、什么嘛！这次只是本小姐大意了，绝对不许笑！",
+                  "chi": "吃！这张牌本小姐勉为其难收下了！", "peng": "碰！谁准你们在桌子上乱丢牌的！", "gang": "开杠！见识一下本小姐的真正实力吧！",
+                  "knock": "听好了，本小姐现在要敲牌了！谁点炮谁是小狗！", "1": "勉强打这张好了，哼，才不是怕点炮呢！", "2": "别以为本小姐在放水，我只是在给你们留点面子！", "3": "本小姐离胡牌只差最后一步啦，你们颤抖吧！"
+              }},
+              4: {"v": "zh-CN-YunxiNeural",   "r": "-12%", "p": "-28Hz", "lines": {
+                  "hu": "呵呵呵，姜还是老的辣，老头子我胡啦！", "lose": "哎哟喂，老眼昏花，看走眼喽，失策失策……",
+                  "chi": "吃一张，顺顺气，不着急。", "peng": "碰！老夫也来凑个热闹！", "gang": "开杠！再摸一张好彩头！",
+                  "knock": "老头子敲牌喽，年轻人莫要随便放炮啊。", "1": "这张牌，牌池里可不多喽，看你们怎么接。", "2": "呵呵，你们年轻人打牌还是太急躁呀。", "3": "算得差不多咯，老头子我也快听牌喽。"
+              }},
+              5: {"v": "zh-CN-YunjianNeural", "r": "+18%", "p": "+8Hz",  "lines": {
+                  "hu": "成、成功了！算法验证通过，我真的胡了！", "lose": "Bug！绝对是牌运底层代码出了严重 Bug！",
+                  "chi": "吃、吃一张……那个，谢谢大佬……", "peng": "碰！对、对不起抢了你的牌，我不是故意的……", "gang": "开杠！触发隐藏分支，紧急补牌！",
+                  "knock": "那个……我敲牌了……请大家多多指教……", "1": "按概率论计算……这回合应该打这张最安全……", "2": "别、别一直盯着我看，我大脑 CPU 要烧干了……", "3": "听牌了……心跳好快，千万别报错啊……"
+              }},
+          }
+          async def gen(wp, tx, v_name, rate="+10%", pitch="+0Hz"):
+              if os.path.exists(wp): return
+              mp = f"/tmp/{os.path.basename(wp)}.mp3"
+              await edge_tts.Communicate(tx, v_name, rate=rate, pitch=pitch).save(mp)
+              subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              if os.path.exists(mp): os.remove(mp)
           async def main():
               for fn, tx in tiles:
-                  wp = f"romfs/voices/{fn}.wav"
-                  if os.path.exists(wp): continue
-                  mp = f"/tmp/{fn}.mp3"
-                  await edge_tts.Communicate(tx, "zh-CN-XiaoxiaoNeural", rate="+15%").save(mp)
-                  subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-              for fn, tx, v_name in extra_voices:
-                  wp = f"romfs/voices/{fn}.wav"
-                  if os.path.exists(wp): continue
-                  mp = f"/tmp/{fn}.mp3"
-                  await edge_tts.Communicate(tx, v_name, rate="+10%").save(mp)
-                  subprocess.run(["ffmpeg","-y","-i",mp,"-ar","44100","-ac","2",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                  await gen(f"romfs/voices/{fn}.wav", tx, "zh-CN-XiaoxiaoNeural", "+15%", "+0Hz")
+              for fn, tx in [("riichi","立直！"),("knock","敲牌！大家小心咯！"),("buhua","补花！")]:
+                  await gen(f"romfs/voices/{fn}.wav", tx, "zh-CN-XiaoxiaoNeural", "+10%", "+0Hz")
+              for cid, cfg in chars.items():
+                  for key, tx in cfg["lines"].items():
+                      await gen(f"romfs/voices/ai{cid}_{key}.wav", tx, cfg["v"], cfg["r"], cfg["p"])
+                  if cid >= 3:
+                      for fn, tx in tiles:
+                          await gen(f"romfs/voices/ai{cid}_{fn}.wav", tx, cfg["v"], cfg["r"], cfg["p"])
           asyncio.run(main())
           EOF
           cp -r sdl_src/SDL/android-project android_build
@@ -101,14 +129,12 @@ jobs:
           printf "LOCAL_PATH := \$(call my-dir)\ninclude \$(CLEAR_VARS)\nLOCAL_MODULE := main\nLOCAL_C_INCLUDES := \$(LOCAL_PATH)/../SDL/include \$(LOCAL_PATH)/../SDL_image/include \$(LOCAL_PATH)/../SDL_mixer/include \$(LOCAL_PATH)/../SDL_ttf\nLOCAL_SRC_FILES := main.cpp\nLOCAL_SHARED_LIBRARIES := SDL2 SDL2_image SDL2_mixer SDL2_ttf\nLOCAL_LDLIBS := -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid\nLOCAL_CPPFLAGS += -std=c++17\ninclude \$(BUILD_SHARED_LIBRARY)\n" > android_build/app/jni/src/Android.mk
           sed -i 's|// "SDL2_image"|"SDL2_image"|g; s|// "SDL2_mixer"|"SDL2_mixer"|g; s|// "SDL2_ttf"|"SDL2_ttf"|g' android_build/app/src/main/java/org/libsdl/app/SDLActivity.java
           sed -i 's/Game/今晚别想胡/g' android_build/app/src/main/res/values/strings.xml
-
           mkdir -p android_build/app/src/main/java/com/fange/tonightnowin
           printf "package com.fange.tonightnowin;\nimport org.libsdl.app.SDLActivity;\npublic class MainActivity extends SDLActivity {}\n" > android_build/app/src/main/java/com/fange/tonightnowin/MainActivity.java
           sed -i 's|<category android:name="android.intent.category.LAUNCHER" />|<category android:name="android.intent.category.LAUNCHER" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" />|g' android_build/app/src/main/AndroidManifest.xml
           sed -i 's/<activity /<activity android:screenOrientation="landscape" /g' android_build/app/src/main/AndroidManifest.xml
           sed -i -E 's/android:name="\.?SDLActivity"/android:name="com.fange.tonightnowin.MainActivity"/g' android_build/app/src/main/AndroidManifest.xml
           sed -i 's/org.libsdl.app/com.fange.tonightnowin/g' android_build/app/build.gradle
-
           VER="${GITHUB_REF_NAME#v}"
           if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.3.${{ github.run_number }}"; fi
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android_build/app/build.gradle
@@ -126,7 +152,6 @@ jobs:
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../TonightNoWin-raw.apk
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > ../use.jks
             PASS="123456"
@@ -135,7 +160,6 @@ jobs:
             echo "❌ 错误：Secrets TONIGHTNOWIN_ANDROID 为空！"
             exit 1
           fi
-
           "$BUILD_TOOLS/zipalign" -f -p 4 ../TonightNoWin-raw.apk ../TonightNoWin-aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks ../use.jks \
