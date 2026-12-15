@@ -77,6 +77,7 @@ struct Meld {
 };
 
 struct AIPlayer {
+    int charId = 0; // 对应资源前缀 ai0 ~ ai5
     std::string name;
     std::string bubble;
     int score;
@@ -88,12 +89,14 @@ struct AIPlayer {
     std::string chiLine;
     std::string pengLine;
     std::string gangLine;
+    std::string knockLine;
     std::vector<Mix_Chunk*> lineVoices;
     Mix_Chunk* huVoice = nullptr;
     Mix_Chunk* loseVoice = nullptr;
     Mix_Chunk* chiVoice = nullptr;
     Mix_Chunk* pengVoice = nullptr;
     Mix_Chunk* gangVoice = nullptr;
+    Mix_Chunk* knockVoice = nullptr;
     Mix_Chunk* tileVoices[4][10] = {};
 };
 
@@ -1299,21 +1302,13 @@ int main(int argc, char* argv[]) {
     renderSplash(55, "正在调试吃碰杠胡立体音效...");
     logStep("7: base audio ok");
 
-    std::vector<SDL_Texture*> aiNormal = {
-        IMG_LoadTexture(ren, getAssetPath("ai0.png").c_str()),
-        IMG_LoadTexture(ren, getAssetPath("ai1.png").c_str()),
-        IMG_LoadTexture(ren, getAssetPath("ai2.png").c_str())
-    };
-    std::vector<SDL_Texture*> aiWin = {
-        IMG_LoadTexture(ren, getAssetPath("ai0_win.png").c_str()),
-        IMG_LoadTexture(ren, getAssetPath("ai1_win.png").c_str()),
-        IMG_LoadTexture(ren, getAssetPath("ai2_win.png").c_str())
-    };
-    std::vector<SDL_Texture*> aiLose = {
-        IMG_LoadTexture(ren, getAssetPath("ai0_lose.png").c_str()),
-        IMG_LoadTexture(ren, getAssetPath("ai1_lose.png").c_str()),
-        IMG_LoadTexture(ren, getAssetPath("ai2_lose.png").c_str())
-    };
+    std::vector<SDL_Texture*> aiNormal(6, nullptr), aiWin(6, nullptr), aiLose(6, nullptr);
+    for (int id = 0; id < 6; ++id) {
+        std::string pfx = "ai" + std::to_string(id);
+        aiNormal[id] = IMG_LoadTexture(ren, getAssetPath(pfx + ".png").c_str());
+        aiWin[id]    = IMG_LoadTexture(ren, getAssetPath(pfx + "_win.png").c_str());
+        aiLose[id]   = IMG_LoadTexture(ren, getAssetPath(pfx + "_lose.png").c_str());
+    }
     SDL_Texture* texQrGithub = IMG_LoadTexture(ren, getAssetPath("qrcode_github.png").c_str());
     renderSplash(75, "正在精雕烘焙 2.5D 立体玉石牌面...");
 
@@ -1389,47 +1384,126 @@ int main(int argc, char* argv[]) {
     int totalWins = 0, totalLosses = 0;
     bool matchOverByBankrupt = false;
 
-    std::vector<AIPlayer> ais = {
+    std::vector<AIPlayer> allCharacterPool = {
         {
-            "下家・甜美辣妹", "人家今天手气超好的啦", 30000, {}, {},
-            {"哎呀，手滑打错了", "这张人家不要哦", "听牌啦听牌啦！"},
+            0, "甜美辣妹・小桃", "人家今天手气超好的啦~", 30000, {}, {},
+            {"哎呀，手滑打错了~", "这张人家不要哦~", "听牌啦听牌啦！"},
             "哈哈！我胡牌啦，给钱给钱！",
             "呜呜，人家点炮输惨了...",
             "吃！顺手牵羊啦~",
             "碰！人家也要凑一对~",
-            "开杠！再补一张牌~"
+            "开杠！再补一张牌~",
+            "敲牌啦！大家小心点炮哦~"
         },
         {
-            "对家・淡定军师", "不急，慢慢算牌。", 30000, {}, {},
+            1, "淡定军师・诸葛", "不急，慢慢算牌。", 30000, {}, {},
             {"嗯，稳扎稳打。", "让我想想...", "这把牌面不错。"},
             "承让了，这局我胡牌。",
             "失算了，竟然被你胡了...",
             "妙计，正好成顺。",
             "承让，这张我碰了。",
-            "开杠，局势已定。"
+            "开杠，局势已定。",
+            "局势已明，本军师敲牌了。"
         },
         {
-            "上家・暴躁大哥", "准备好被我横扫了吗？", 30000, {}, {},
+            2, "暴躁大哥・虎哥", "准备好被我横扫了吗？", 30000, {}, {},
             {"这你都不信！", "快点啦，磨磨蹭蹭的！", "乱打小心点炮哦！"},
             "哈哈哈！老子胡牌了，拿钱来！",
             "可恶！这把居然输给你了！",
             "吃！算你小子识相！",
             "碰！都别跟老子抢！",
-            "杠！准备接招吧！"
+            "杠！准备接招吧！",
+            "老子敲牌了！谁敢点炮！"
+        },
+        {
+            3, "傲娇大小姐・莉莉", "哼，本小姐才不会输给你们！", 30000, {}, {},
+            {"勉强打这张好了，哼！", "别以为本小姐在放水！", "本小姐离胡牌只差一步！"},
+            "哼哼，果然还是本小姐最厉害！",
+            "什、什么嘛！这次只是本小姐大意了！",
+            "吃！这张牌本小姐收下了！",
+            "碰！谁准你们乱丢牌的！",
+            "杠！见识一下本小姐的财力吧！",
+            "听好了，本小姐现在要敲牌了！"
+        },
+        {
+            4, "算牌老爷子・陈伯", "年轻人，打牌要沉得住气。", 30000, {}, {},
+            {"这张牌，池子里可不多喽。", "呵呵，你们年轻人太急躁。", "老头子我也快听牌咯。"},
+            "呵呵，姜还是老的辣，胡啦！",
+            "哎哟，老眼昏花，看走眼喽...",
+            "吃一张，顺顺气。",
+            "碰！老夫也来凑个热闹。",
+            "开杠！再摸一张好彩头！",
+            "老头子敲牌喽，莫要放炮啊。"
+        },
+        {
+            5, "社恐程序员・阿宅", "这、这局概率算出来能赢...", 30000, {}, {},
+            {"按概率论...应该打这张...", "别、别盯着我看，我压力好大...", "听牌了...心跳好快..."},
+            "成、成功了！算法验证通过，我胡了！",
+            "Bug...绝对是牌运出了严重Bug...",
+            "吃、吃一张...谢谢...",
+            "碰！对、对不起抢了你的牌...",
+            "杠！触发隐藏分支补牌！",
+            "那个...我敲牌了...请多指教..."
         }
     };
 
-    for (int i = 0; i < 3; ++i) {
-        ais[i].lineVoices = {nullptr, nullptr, nullptr};
-        ais[i].huVoice = nullptr;
-        ais[i].loseVoice = nullptr;
-        ais[i].chiVoice = nullptr;
-        ais[i].pengVoice = nullptr;
-        ais[i].gangVoice = nullptr;
-        for (int s = 0; s < 4; ++s)
-            for (int v = 1; v <= 9; ++v)
-                ais[i].tileVoices[s][v] = nullptr;
+    for (auto& ch : allCharacterPool) {
+        ch.lineVoices.assign(ch.lines.size(), nullptr);
     }
+
+    std::vector<AIPlayer> ais = {allCharacterPool[0], allCharacterPool[1], allCharacterPool[2]};
+
+    auto freeAiVoices = [&](AIPlayer& ai) {
+        for (auto*& c : ai.lineVoices) { if (c) { Mix_FreeChunk(c); c = nullptr; } }
+        if (ai.huVoice)    { Mix_FreeChunk(ai.huVoice);    ai.huVoice = nullptr; }
+        if (ai.loseVoice)  { Mix_FreeChunk(ai.loseVoice);  ai.loseVoice = nullptr; }
+        if (ai.chiVoice)   { Mix_FreeChunk(ai.chiVoice);   ai.chiVoice = nullptr; }
+        if (ai.pengVoice)  { Mix_FreeChunk(ai.pengVoice);  ai.pengVoice = nullptr; }
+        if (ai.gangVoice)  { Mix_FreeChunk(ai.gangVoice);  ai.gangVoice = nullptr; }
+        if (ai.knockVoice) { Mix_FreeChunk(ai.knockVoice); ai.knockVoice = nullptr; }
+        for (int s = 0; s < 4; ++s) {
+            for (int v = 1; v <= 9; ++v) {
+                if (ai.tileVoices[s][v]) { Mix_FreeChunk(ai.tileVoices[s][v]); ai.tileVoices[s][v] = nullptr; }
+            }
+        }
+    };
+
+    auto shuffleSeatsFromPool = [&]() {
+        for (auto& ai : ais) freeAiVoices(ai);
+        std::vector<int> idx = {0, 1, 2, 3, 4, 5};
+        for (int i = 5; i > 0; --i) {
+            int j = std::rand() % (i + 1);
+            std::swap(idx[i], idx[j]);
+        }
+        for (int seat = 0; seat < 3; ++seat) {
+            ais[seat] = allCharacterPool[idx[seat]];
+            ais[seat].lineVoices.assign(ais[seat].lines.size(), nullptr);
+        }
+    };
+    auto playAiActionVoice = [&](AIPlayer& ai, Mix_Chunk*& slot, const std::string& suffix, Mix_Chunk* fallback, bool interrupt = true) {
+        if (!slot) {
+            std::string path = "voices/ai" + std::to_string(ai.charId) + "_" + suffix + ".wav";
+            slot = Mix_LoadWAV(getAssetPath(path).c_str());
+        }
+        playVoice(slot, fallback, interrupt);
+    };
+
+    auto playAiTileVoice = [&](AIPlayer& ai, const Tile& out) {
+        if (!ai.tileVoices[out.suit][out.val]) {
+            std::string sv = std::to_string(out.suit) + "_" + std::to_string(out.val) + ".wav";
+            Mix_Chunk* loaded = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(ai.charId) + "_tile_" + sv).c_str());
+            if (!loaded) loaded = Mix_LoadWAV(getAssetPath("voices/tile_" + sv).c_str());
+            ai.tileVoices[out.suit][out.val] = loaded;
+        }
+        Mix_Chunk* tv = ai.tileVoices[out.suit][out.val];
+        if (tv) {
+            Mix_VolumeChunk(tv, (gVolVoice * MIX_MAX_VOLUME) / 100);
+            Mix_PlayChannel(1, tv, 0);
+        } else {
+            playSfx(gSfxPlay);
+        }
+    };
+
     renderSplash(100, "牌局准备就绪，祝您大杀四方！");
     playSfx(gSfxPlay);
     SDL_Delay(350);
@@ -1834,6 +1908,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         int startChips = 30000;
         int initTiles = (gameMode == 0) ? 16 : 13;
         if (resetAll || matchOverByBankrupt) {
+            shuffleSeatsFromPool();
             dealerSeat = 3; diceNeedPickDealer = true;
             playerScore = startChips; roundNum = 1; streakCount = 0;
             totalWins = 0; totalLosses = 0;
@@ -1910,8 +1985,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     std::sort(ais.at(seat).hand.begin(), ais.at(seat).hand.end());
                     ais.at(seat).hand.push_back(t);
                     ais.at(seat).bubble = ais.at(seat).huLine;
-                    if (!ais.at(seat).huVoice) ais.at(seat).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_hu.wav").c_str());
-                    playVoice(ais.at(seat).huVoice, gSfxHu, true);
+                    playAiActionVoice(ais.at(seat), ais.at(seat).huVoice, "hu", gSfxHu, true);
                     handleSeatWin(evaluateWinFull(seat, ais.at(seat).name, aiTest, ais.at(seat).melds, gameMode, false, false,
                                                   false, false, (gameMode == 8 ? tjHunTile : actualDora), fromSeat, ((gameMode == 7) ? (int)seatFlowers[seat].size() : 0), wall), false, fromSeat);
                     return true;
@@ -1933,14 +2007,12 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 for (int k = 0; k < 3; ++k) removeOneTile(ai.hand, t.suit, t.val);
                 ai.melds.push_back({2, {t, t, t, t}});
                 ai.bubble = ai.gangLine;
-                if (!ai.gangVoice) ai.gangVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_gang.wav").c_str());
-                playVoice(ai.gangVoice, gSfxGang ? gSfxGang : gSfxPlay, true);
+                playAiActionVoice(ai, ai.gangVoice, "gang", gSfxGang ? gSfxGang : gSfxPlay, true);
                 applySichuanGangMoney(seat, false);
                 drawWithFlowerReplace(ai.hand, seat);
                 if (!hasVoidTiles(ai.hand, voidSuit.at(seat)) && (gameMode != 7 || seatKnocked[seat]) && canWinShape(ai.hand, allow7, true)) {
                     ai.bubble = ai.huLine;
-                    if (!ais.at(seat).huVoice) ais.at(seat).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_hu.wav").c_str());
-                    playVoice(ai.huVoice, gSfxHu, true);
+                    playAiActionVoice(ai, ai.huVoice, "hu", gSfxHu, true);
                     handleSeatWin(evaluateWinFull(seat, ai.name, ai.hand, ai.melds, gameMode, true, true,
                                                   false, false, (gameMode == 8 ? tjHunTile : actualDora), -1, ((gameMode == 7) ? (int)seatFlowers[seat].size() : 0), wall), true, -1);
                     return true;
@@ -1965,8 +2037,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 removeOneTile(ai.hand, t.suit, t.val);
                 ai.melds.push_back({1, {t, t, t}});
                 ai.bubble = ai.pengLine;
-                if (!ai.pengVoice) ai.pengVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(seat) + "_peng.wav").c_str());
-                playVoice(ai.pengVoice, gSfxPeng ? gSfxPeng : gSfxPlay, true);
+                playAiActionVoice(ai, ai.pengVoice, "peng", gSfxPeng ? gSfxPeng : gSfxPlay, true);
                 int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
@@ -2003,8 +2074,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 std::sort(mt.begin(), mt.end());
                 ai.melds.push_back({0, mt});
                 ai.bubble = ai.chiLine;
-                if (!ai.chiVoice) ai.chiVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(nextSeat) + "_chi.wav").c_str());
-                playVoice(ai.chiVoice, gSfxChi ? gSfxChi : gSfxPlay, true);
+                playAiActionVoice(ai, ai.chiVoice, "chi", gSfxChi ? gSfxChi : gSfxPlay, true);
                 int dropIdx = pickAIDiscard(ai.hand, -1, (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
                 Tile out = ai.hand.at(dropIdx);
                 ai.hand.erase(ai.hand.begin() + dropIdx);
@@ -2990,8 +3060,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         for (int k = 0; k < 4; ++k) removeOneTile(ai.hand, aiGangTile.suit, aiGangTile.val);
                         ai.melds.push_back({3, {aiGangTile, aiGangTile, aiGangTile, aiGangTile}});
                         ai.bubble = ai.gangLine;
-                        if (!ai.gangVoice) ai.gangVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_gang.wav").c_str());
-                        playVoice(ai.gangVoice, gSfxGang ? gSfxGang : gSfxPlay, true);
+                        playAiActionVoice(ai, ai.gangVoice, "gang", gSfxGang ? gSfxGang : gSfxPlay, true);
                         applySichuanGangMoney(turn, true);
                         drawWithFlowerReplace(ai.hand, turn);
                     }
@@ -3002,8 +3071,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                                 removeOneTile(ai.hand, ft.suit, ft.val);
                                 m.type = 2; m.tiles = {ft, ft, ft, ft};
                                 ai.bubble = ai.gangLine;
-                                if (!ai.gangVoice) ai.gangVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_gang.wav").c_str());
-                                playVoice(ai.gangVoice, gSfxGang ? gSfxGang : gSfxPlay, true);
+                                playAiActionVoice(ai, ai.gangVoice, "gang", gSfxGang ? gSfxGang : gSfxPlay, true);
                                 applySichuanGangMoney(turn, false);
                                 drawWithFlowerReplace(ai.hand, turn);
                                 aiDidSelfGang = true; break;
@@ -3014,8 +3082,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     bool aiNoVoid = !hasVoidTiles(ai.hand, voidSuit.at(turn));
                     if (aiNoVoid && (gameMode != 7 || seatKnocked[turn]) && canSeatWin(ai.hand, allow7)) {
                         ai.bubble = ai.huLine;
-                        if (!ais.at(turn).huVoice) ais.at(turn).huVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_hu.wav").c_str());
-                        playVoice(ai.huVoice, gSfxHu, true);
+                        playAiActionVoice(ai, ai.huVoice, "hu", gSfxHu, true);
                         int paramExtra = (gameMode == 7) ? (int)seatFlowers[turn].size() : 0;
                         handleSeatWin(evaluateWinFull(turn, ai.name, ai.hand, ai.melds, gameMode, true, aiDidSelfGang,
                                                       false, false, (gameMode == 8 ? tjHunTile : actualDora), -1, paramExtra, wall), true, -1);
@@ -3026,39 +3093,24 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         seatDiscards[turn].push_back(out); lastDiscardSeat = turn; triggerHandSlap(turn);
                       if (gameMode == 7 && !seatKnocked[turn] && !getTenpaiTiles(ai.hand, false).empty()) {
                             seatKnocked[turn] = true;
-                            ai.bubble = "敲牌啦！大家小心点炮！";
-                            Mix_Chunk* kv = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(turn) + "_knock.wav").c_str());
-                            playVoice(kv ? kv : gSfxKnock, gSfxPlay, true);
+                            ai.bubble = ai.knockLine;
+                            playAiActionVoice(ai, ai.knockVoice, "knock", gSfxKnock ? gSfxKnock : gSfxPlay, true);
                         }
 
                         if (!aiDidSelfGang) {
-                            if (!ai.tileVoices[out.suit][out.val]) {
-                                std::string sv = std::to_string(out.suit) + "_" + std::to_string(out.val) + ".wav";
-                                std::string pfx = "voices/ai" + std::to_string(turn) + "_tile_" + sv;
-                                Mix_Chunk* loaded = Mix_LoadWAV(getAssetPath(pfx).c_str());
-                                if (!loaded) loaded = Mix_LoadWAV(getAssetPath("voices/tile_" + sv).c_str());
-                                ai.tileVoices[out.suit][out.val] = loaded;
-                            }
-                            Mix_Chunk* tv = ai.tileVoices[out.suit][out.val];
-                            if (tv) {
-                                Mix_VolumeChunk(tv, (gVolVoice * MIX_MAX_VOLUME) / 100);
-                                Mix_PlayChannel(1, tv, 0);
-                            } else {
-                                playSfx(gSfxPlay);
-                            }
+                            playAiTileVoice(ai, out);
 
                             if (std::rand() % 10 < 3) {
                                 int lineIdx = std::rand() % (int)ai.lines.size();
                                 ai.bubble = ai.lines.at(lineIdx);
-                                if (!ai.lineVoices.at(lineIdx)) {
-                                    std::string lp = "voices/ai" + std::to_string(turn) + "_" + std::to_string(lineIdx + 1) + ".wav";
-                                    ai.lineVoices.at(lineIdx) = Mix_LoadWAV(getAssetPath(lp).c_str());
-                                }
-                                playVoice(ai.lineVoices.at(lineIdx), nullptr, false);
+                                playAiActionVoice(ai, ai.lineVoices.at(lineIdx), std::to_string(lineIdx + 1), nullptr, false);
                             } else {
-                                if (turn == 0) ai.bubble = "打一张【" + out.label + "】~";
-                                else if (turn == 1) ai.bubble = "出牌，【" + out.label + "】。";
-                                else ai.bubble = "接招吧，【" + out.label + "】！";
+                                if (ai.charId == 0) ai.bubble = "打一张【" + out.label + "】~";
+                                else if (ai.charId == 1) ai.bubble = "出牌，【" + out.label + "】。";
+                                else if (ai.charId == 2) ai.bubble = "接招吧，【" + out.label + "】！";
+                                else if (ai.charId == 3) ai.bubble = "哼，就打这张【" + out.label + "】！";
+                                else if (ai.charId == 4) ai.bubble = "嗯...老夫出一张【" + out.label + "】。";
+                                else ai.bubble = "打、打出【" + out.label + "】...";
                             }
                         }
                         int whoDiscarded = turn;
@@ -3120,8 +3172,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 playerHand.push_back(lastDiscard);
                 if (lastDiscardFrom >= 0 && lastDiscardFrom < 3) {
                     ais.at(lastDiscardFrom).bubble = ais.at(lastDiscardFrom).loseLine;
-                    if (!ais.at(lastDiscardFrom).loseVoice) ais.at(lastDiscardFrom).loseVoice = Mix_LoadWAV(getAssetPath("voices/ai" + std::to_string(lastDiscardFrom) + "_lose.wav").c_str());
-                    playVoice(ais.at(lastDiscardFrom).loseVoice, gSfxHu);
+                    playAiActionVoice(ais.at(lastDiscardFrom), ais.at(lastDiscardFrom).loseVoice, "lose", gSfxHu, true);
                 } else {
                     playVoice(gSfxHu, nullptr, true);
                 }
@@ -3199,10 +3250,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         drawText(ren, fontSmall, topRight, 540, 8, cGold);
 
         auto getAiAvatar = [&](int aiIdx) -> SDL_Texture* {
-            SDL_Texture* cur = aiNormal.at(aiIdx);
+            int cid = ais.at(aiIdx).charId;
+            SDL_Texture* cur = aiNormal.at(cid);
             if (phase == 3 && hasWinPanel && lastWinResult.scoreDeltas.size() >= 4) {
-                if (lastWinResult.scoreDeltas.at(aiIdx) > 0 && aiWin.at(aiIdx)) cur = aiWin.at(aiIdx);
-                else if (lastWinResult.scoreDeltas.at(aiIdx) < 0 && aiLose.at(aiIdx)) cur = aiLose.at(aiIdx);
+                if (lastWinResult.scoreDeltas.at(aiIdx) > 0 && aiWin.at(cid)) cur = aiWin.at(cid);
+                else if (lastWinResult.scoreDeltas.at(aiIdx) < 0 && aiLose.at(cid)) cur = aiLose.at(cid);
             }
             return cur;
         };
@@ -3270,7 +3322,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_Rect av = {leftBox.x + 53, leftBox.y + 12, 92, 92};
             if (getAiAvatar(2)) SDL_RenderCopy(ren, getAiAvatar(2), nullptr, &av);
 
-            drawText(ren, fontSmall, "上家・暴躁大哥", leftBox.x + 28, leftBox.y + 116, cWhite);
+            drawText(ren, fontSmall, "上家・" + ais.at(2).name, leftBox.x + 14, leftBox.y + 116, cWhite);
             drawText(ren, fontSmall, "点数: " + std::to_string(ais.at(2).score), leftBox.x + 40, leftBox.y + 144, cGold);
             drawText(ren, fontSmall, "手牌: " + std::to_string(ais.at(2).hand.size()) + "张", leftBox.x + 48, leftBox.y + 172, cCyan);
 
@@ -3314,7 +3366,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_Rect av = {rightBox.x + 53, rightBox.y + 12, 92, 92};
             if (getAiAvatar(0)) SDL_RenderCopy(ren, getAiAvatar(0), nullptr, &av);
 
-            drawText(ren, fontSmall, "下家・甜美辣妹", rightBox.x + 28, rightBox.y + 116, cWhite);
+            drawText(ren, fontSmall, "下家・" + ais.at(0).name, rightBox.x + 14, rightBox.y + 116, cWhite);
             drawText(ren, fontSmall, "点数: " + std::to_string(ais.at(0).score), rightBox.x + 40, rightBox.y + 144, cGold);
             drawText(ren, fontSmall, "手牌: " + std::to_string(ais.at(0).hand.size()) + "张", rightBox.x + 48, rightBox.y + 172, cCyan);
 
@@ -3975,9 +4027,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         for (auto* c : ai.lineVoices) if (c) Mix_FreeChunk(c);
         if (ai.huVoice)   Mix_FreeChunk(ai.huVoice);
         if (ai.loseVoice) Mix_FreeChunk(ai.loseVoice);
-        if (ai.chiVoice)  Mix_FreeChunk(ai.chiVoice);
-        if (ai.pengVoice) Mix_FreeChunk(ai.pengVoice);
-        if (ai.gangVoice) Mix_FreeChunk(ai.gangVoice);
+        if (ai.chiVoice)   Mix_FreeChunk(ai.chiVoice);
+        if (ai.pengVoice)  Mix_FreeChunk(ai.pengVoice);
+        if (ai.gangVoice)  Mix_FreeChunk(ai.gangVoice);
+        if (ai.knockVoice) Mix_FreeChunk(ai.knockVoice);
         for (int s = 0; s < 4; ++s)
             for (int v = 1; v <= 9; ++v)
                 if (ai.tileVoices[s][v]) Mix_FreeChunk(ai.tileVoices[s][v]);
