@@ -90,6 +90,7 @@ struct AIPlayer {
     std::string pengLine;
     std::string gangLine;
     std::string knockLine;
+    std::string tauntReplyLine;
     std::vector<Mix_Chunk*> lineVoices;
     Mix_Chunk* huVoice = nullptr;
     Mix_Chunk* loseVoice = nullptr;
@@ -1345,9 +1346,12 @@ int main(int argc, char* argv[]) {
     int menuCursor = 0;
     int gameMode = 0;
     bool showSettings = false;
+    bool showRoster = false;
+    int rosterCursor = 0;
+    std::vector<int> customSeatIds; // 为空时默认随机抽3人；满3人时按指定角色入座
     int settingsCursor = 0;
     bool confirmExitMode = false;
-    int menuTopFocus = -1; // -1=玩法卡片区, 0=继续牌局, 1=切换BGM, 2=游戏设置
+    int menuTopFocus = -1; // -1=玩法卡片区, 0=继续牌局, 1=牌友名册, 2=切换BGM, 3=游戏设置
     int gameTopFocus = -1; // -1=手牌/牌桌区, 0=游戏设置, 1=返回大厅
 
     std::vector<Tile> wall;
@@ -1393,7 +1397,8 @@ int main(int argc, char* argv[]) {
             "吃！顺手牵羊啦~",
             "碰！人家也要凑一对~",
             "开杠！再补一张牌~",
-            "敲牌啦！大家小心点炮哦~"
+            "敲牌啦！大家小心点炮哦~",
+            "讨厌啦，催什么催，等下胡哭你哦~"
         },
         {
             1, "淡定军师・诸葛", "不急，慢慢算牌。", 30000, {}, {},
@@ -1403,7 +1408,8 @@ int main(int argc, char* argv[]) {
             "妙计，正好成顺。",
             "承让，这张我碰了。",
             "开杠，局势已定。",
-            "局势已明，本军师敲牌了。"
+            "局势已明，本军师敲牌了。",
+            "兵法有云：心浮气躁者必先点炮。"
         },
         {
             2, "暴躁大哥・虎哥", "准备好被我横扫了吗？", 30000, {}, {},
@@ -1413,7 +1419,8 @@ int main(int argc, char* argv[]) {
             "吃！算你小子识相！",
             "碰！都别跟老子抢！",
             "杠！准备接招吧！",
-            "老子敲牌了！谁敢点炮！"
+            "老子敲牌了！谁敢点炮！",
+            "喊什么喊！信不信老子一把清一色带走你！"
         },
         {
             3, "傲娇大小姐・莉莉", "哼，本小姐才不会输给你们！", 30000, {}, {},
@@ -1423,7 +1430,8 @@ int main(int argc, char* argv[]) {
             "吃！这张牌本小姐收下了！",
             "碰！谁准你们乱丢牌的！",
             "杠！见识一下本小姐的财力吧！",
-            "听好了，本小姐现在要敲牌了！"
+            "听好了，本小姐现在要敲牌了！",
+            "啰嗦死了！本小姐正在优雅地思考呢，哼！"
         },
         {
             4, "算牌老爷子・陈伯", "年轻人，打牌要沉得住气。", 30000, {}, {},
@@ -1433,7 +1441,8 @@ int main(int argc, char* argv[]) {
             "吃一张，顺顺气。",
             "碰！老夫也来凑个热闹。",
             "开杠！再摸一张好彩头！",
-            "老头子敲牌喽，莫要放炮啊。"
+            "老头子敲牌喽，莫要放炮啊。",
+            "呵呵，年轻人火气别这么大，小心点炮喽。"
         },
         {
             5, "社恐程序员・阿宅", "这、这局概率算出来能赢...", 30000, {}, {},
@@ -1443,7 +1452,8 @@ int main(int argc, char* argv[]) {
             "吃、吃一张...谢谢...",
             "碰！对、对不起抢了你的牌...",
             "杠！触发隐藏分支补牌！",
-            "那个...我敲牌了...请多指教..."
+            "那个...我敲牌了...请多指教...",
+            "哇啊！别突然大声说话，我CPU要过载了！"
         }
     };
 
@@ -1471,9 +1481,13 @@ int main(int argc, char* argv[]) {
     auto shuffleSeatsFromPool = [&]() {
         for (auto& ai : ais) freeAiVoices(ai);
         std::vector<int> idx = {0, 1, 2, 3, 4, 5};
-        for (int i = 5; i > 0; --i) {
-            int j = std::rand() % (i + 1);
-            std::swap(idx[i], idx[j]);
+        if ((int)customSeatIds.size() == 3) {
+            idx = customSeatIds;
+        } else {
+            for (int i = 5; i > 0; --i) {
+                int j = std::rand() % (i + 1);
+                std::swap(idx[i], idx[j]);
+            }
         }
         for (int seat = 0; seat < 3; ++seat) {
             ais[seat] = allCharacterPool[idx[seat]];
@@ -2309,11 +2323,29 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 #endif
 
         if (touchTapped && touchY >= 0 && touchY <= 48) {
-            if (inMenu && hasPausedGame && touchX >= 850 && touchX <= 965) { kDown |= HidNpadButton_B; touchTapped = false; }
-            else if (inMenu && touchX >= 980 && touchX <= 1090) { kDown |= HidNpadButton_ZL; touchTapped = false; }
-            else if (inMenu && touchX >= 1105 && touchX <= 1215) { kDown |= HidNpadButton_Plus; touchTapped = false; }
+            if (inMenu && !showRoster && hasPausedGame && touchX >= 725 && touchX <= 840) { kDown |= HidNpadButton_B; touchTapped = false; }
+            else if (inMenu && !showRoster && touchX >= 850 && touchX <= 965) { showRoster = true; rosterCursor = 0; playSfx(gSfxPlay); touchTapped = false; }
+            else if (inMenu && !showRoster && touchX >= 980 && touchX <= 1090) { kDown |= HidNpadButton_ZL; touchTapped = false; }
+            else if (inMenu && !showRoster && touchX >= 1105 && touchX <= 1215) { kDown |= HidNpadButton_Plus; touchTapped = false; }
+            else if (!inMenu && touchX >= 945 && touchX <= 1043) { kDown |= HidNpadButton_R; touchTapped = false; }
             else if (!inMenu && touchX >= 1055 && touchX <= 1153) { kDown |= HidNpadButton_Plus; touchTapped = false; }
             else if (!inMenu && touchX >= 1165 && touchX <= 1265) { kDown |= HidNpadButton_Minus; touchTapped = false; }
+        }
+        if (!inMenu && !showSettings && (kDown & HidNpadButton_R) && phase != 3) {
+            static Uint32 sLastTauntTick = 0;
+            if (SDL_GetTicks() - sLastTauntTick >= 1500) {
+                sLastTauntTick = SDL_GetTicks();
+                std::vector<std::string> myTaunts = {
+                    "你喊道：快点出牌啊，花儿都谢了！",
+                    "你喊道：这把牌我已经听啦，谁敢点炮？",
+                    "你喊道：别算了，赶紧打一张出来吧！",
+                    "你喊道：今晚谁也别想胡，这把归我了！"
+                };
+                statusMsg = myTaunts[std::rand() % myTaunts.size()];
+                playVoice(gSfxTaunt, gSfxPlay, true);
+                int targetAi = (turn >= 0 && turn < 3) ? turn : (std::rand() % 3);
+                ais.at(targetAi).bubble = ais.at(targetAi).tauntReplyLine;
+            }
         }
         if (touchTapped && !inMenu && (gameMode == 1 || gameMode == 7) && touchX >= 520 && touchX <= 760 && touchY >= 485 && touchY <= 529) {
             kDown |= HidNpadButton_ZR;
@@ -2444,25 +2476,84 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             continue;
         }
         if (inMenu) {
+            if (showRoster) {
+                auto togglePickChar = [&](int cid) {
+                    auto it = std::find(customSeatIds.begin(), customSeatIds.end(), cid);
+                    if (it != customSeatIds.end()) customSeatIds.erase(it);
+                    else {
+                        if ((int)customSeatIds.size() >= 3) customSeatIds.erase(customSeatIds.begin());
+                        customSeatIds.push_back(cid);
+                    }
+                    playSfx(gSfxPlay);
+                };
+                if (btnLeft)  { rosterCursor = (rosterCursor % 3 == 0) ? (rosterCursor + 2) : (rosterCursor - 1); playSfx(gSfxPlay); }
+                if (btnRight) { rosterCursor = (rosterCursor % 3 == 2) ? (rosterCursor - 2) : (rosterCursor + 1); playSfx(gSfxPlay); }
+                if (btnUp || btnDown) { rosterCursor = (rosterCursor + 3) % 6; playSfx(gSfxPlay); }
+                if (kDown & HidNpadButton_A) togglePickChar(rosterCursor);
+                if (kDown & HidNpadButton_X) { customSeatIds.clear(); playSfx(gSfxPlay); }
+                if (kDown & HidNpadButton_B) { showRoster = false; playSfx(gSfxPlay); }
+                if (touchTapped) {
+                    for (int i = 0; i < 6; ++i) {
+                        int col = i % 3, row = i / 3;
+                        SDL_Rect card = {145 + col * 335, 165 + row * 195, 315, 178};
+                        if (touchX >= card.x && touchX <= card.x + card.w && touchY >= card.y && touchY <= card.y + card.h) {
+                            rosterCursor = i; togglePickChar(i); break;
+                        }
+                    }
+                    if (touchX >= 340 && touchX <= 610 && touchY >= 575 && touchY <= 628) { customSeatIds.clear(); playSfx(gSfxPlay); }
+                    else if (touchX >= 670 && touchX <= 940 && touchY >= 575 && touchY <= 628) { showRoster = false; playSfx(gSfxPlay); }
+                }
+                SDL_SetRenderDrawColor(ren, 10, 36, 22, 255); SDL_RenderClear(ren);
+                SDL_Rect box = {110, 65, 1060, 590};
+                SDL_SetRenderDrawColor(ren, 16, 52, 34, 255); SDL_RenderFillRect(ren, &box);
+                SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &box);
+                SDL_Color cGold = {251, 191, 36, 255}, cWhite = {255, 255, 255, 255}, cCyan = {103, 232, 249, 255}, cDark = {20, 20, 20, 255};
+                drawText(ren, fontTitle, "六大性格牌友名册 & 自主点将台", 415, 82, cGold);
+                std::string rosterTip = ((int)customSeatIds.size() == 3)
+                    ? ("已锁定自选阵容（下家/对家/上家）：" + allCharacterPool[customSeatIds[0]].name + "、" + allCharacterPool[customSeatIds[1]].name + "、" + allCharacterPool[customSeatIds[2]].name)
+                    : ("当前为【每场随机抽3人】模式（点击卡片满3人即锁定，已选 " + std::to_string(customSeatIds.size()) + "/3 人）");
+                drawText(ren, fontSmall, rosterTip, 185, 128, ((int)customSeatIds.size() == 3) ? cGold : cCyan);
+                for (int i = 0; i < 6; ++i) {
+                    int col = i % 3, row = i / 3;
+                    SDL_Rect card = {145 + col * 335, 165 + row * 195, 315, 178};
+                    bool isFocus = (rosterCursor == i);
+                    auto pickedIt = std::find(customSeatIds.begin(), customSeatIds.end(), i);
+                    bool isPicked = (pickedIt != customSeatIds.end());
+                    SDL_SetRenderDrawColor(ren, isPicked ? 115 : 22, isPicked ? 28 : 74, isPicked ? 32 : 46, 255); SDL_RenderFillRect(ren, &card);
+                    SDL_SetRenderDrawColor(ren, isFocus ? 254 : (isPicked ? 251 : 52), isFocus ? 240 : (isPicked ? 191 : 145), isFocus ? 138 : (isPicked ? 36 : 92), 255); SDL_RenderDrawRect(ren, &card);
+                    SDL_Rect av = {card.x + 12, card.y + 16, 86, 86};
+                    if (aiNormal.at(i)) SDL_RenderCopy(ren, aiNormal.at(i), nullptr, &av);
+                    else { SDL_SetRenderDrawColor(ren, 12, 42, 26, 255); SDL_RenderFillRect(ren, &av); drawText(ren, fontSmall, "立绘待放入", av.x + 6, av.y + 32, cCyan); }
+                    drawText(ren, fontBig, allCharacterPool[i].name, card.x + 110, card.y + 14, cGold);
+                    drawTextWrapped(ren, fontSmall, "「" + allCharacterPool[i].bubble + "」", card.x + 110, card.y + 48, 195, cWhite);
+                    std::string badgeTxt = "点击点将出战";
+                    if (isPicked) {
+                        int so = (int)std::distance(customSeatIds.begin(), pickedIt);
+                        badgeTxt = (so == 0) ? "★已选：坐下家" : ((so == 1) ? "★已选：坐对家" : "★已选：坐上家");
+                    }
+                    SDL_Rect bdg = {card.x + 12, card.y + 122, 290, 42};
+                    SDL_SetRenderDrawColor(ren, isPicked ? 234 : 30, isPicked ? 179 : 58, isPicked ? 8 : 138, 255); SDL_RenderFillRect(ren, &bdg);
+                    drawText(ren, fontSmall, badgeTxt, bdg.x + 82, bdg.y + 11, isPicked ? cDark : cWhite);
+                }
+                SDL_Rect btnRand = {340, 575, 270, 52}, btnDone = {670, 575, 270, 52};
+                SDL_SetRenderDrawColor(ren, 30, 64, 175, 255); SDL_RenderFillRect(ren, &btnRand);
+                drawText(ren, fontBig, "恢复全随机阵容 (X)", btnRand.x + 36, btnRand.y + 13, cWhite);
+                SDL_SetRenderDrawColor(ren, 21, 128, 61, 255); SDL_RenderFillRect(ren, &btnDone);
+                drawText(ren, fontBig, "确认并返回大厅 (B)", btnDone.x + 36, btnDone.y + 13, cWhite);
+                SDL_RenderPresent(ren);
+                continue;
+            }
             int totalModes = 9;
             if (menuTopFocus >= 0) {
                 int minTop = hasPausedGame ? 0 : 1;
-                if (btnLeft) {
-                    menuTopFocus = (menuTopFocus > minTop) ? (menuTopFocus - 1) : 2;
-                    playSfx(gSfxPlay);
-                }
-                if (btnRight) {
-                    menuTopFocus = (menuTopFocus < 2) ? (menuTopFocus + 1) : minTop;
-                    playSfx(gSfxPlay);
-                }
-                if (btnDown) {
-                    menuTopFocus = -1;
-                    playSfx(gSfxPlay);
-                }
+                if (btnLeft) { menuTopFocus = (menuTopFocus > minTop) ? (menuTopFocus - 1) : 3; playSfx(gSfxPlay); }
+                if (btnRight) { menuTopFocus = (menuTopFocus < 3) ? (menuTopFocus + 1) : minTop; playSfx(gSfxPlay); }
+                if (btnDown) { menuTopFocus = -1; playSfx(gSfxPlay); }
                 if (kDown & HidNpadButton_A) {
                     if (menuTopFocus == 0 && hasPausedGame) { inMenu = false; menuTopFocus = -1; playSfx(gSfxPlay); continue; }
-                    else if (menuTopFocus == 1) { playRandomBgm(); playSfx(gSfxPlay); }
-                    else if (menuTopFocus == 2) { showSettings = true; settingsCursor = 0; confirmExitMode = false; playSfx(gSfxPlay); }
+                    else if (menuTopFocus == 1) { showRoster = true; rosterCursor = 0; playSfx(gSfxPlay); }
+                    else if (menuTopFocus == 2) { playRandomBgm(); playSfx(gSfxPlay); }
+                    else if (menuTopFocus == 3) { showSettings = true; settingsCursor = 0; confirmExitMode = false; playSfx(gSfxPlay); }
                 }
                 if (kDown & HidNpadButton_B) {
                     menuTopFocus = -1;
@@ -2566,20 +2657,24 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 SDL_RenderDrawRect(ren, &g2);
             };
             if (hasPausedGame) {
-                SDL_Rect btnResume = {850, 12, 115, 34};
+                SDL_Rect btnResume = {725, 12, 115, 34};
                 SDL_SetRenderDrawColor(ren, 21, 128, 61, 255); SDL_RenderFillRect(ren, &btnResume);
                 SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnResume);
                 if (menuTopFocus == 0) drawFocusGlow(btnResume);
                 drawText(ren, fontSmall, "继续牌局", btnResume.x + 18, btnResume.y + 6, cWhite);
             }
-            SDL_Rect btnBgm = {980, 12, 110, 34}, btnSet = {1105, 12, 110, 34};
+            SDL_Rect btnRoster = {850, 12, 115, 34}, btnBgm = {980, 12, 110, 34}, btnSet = {1105, 12, 110, 34};
+            SDL_SetRenderDrawColor(ren, 147, 51, 234, 255); SDL_RenderFillRect(ren, &btnRoster);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnRoster);
+            if (menuTopFocus == 1) drawFocusGlow(btnRoster);
+            drawText(ren, fontSmall, "牌友名册", btnRoster.x + 18, btnRoster.y + 6, cGold);
             SDL_SetRenderDrawColor(ren, 30, 58, 138, 255); SDL_RenderFillRect(ren, &btnBgm);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnBgm);
-            if (menuTopFocus == 1) drawFocusGlow(btnBgm);
+            if (menuTopFocus == 2) drawFocusGlow(btnBgm);
             drawText(ren, fontSmall, "切换BGM", btnBgm.x + 18, btnBgm.y + 6, cWhite);
             SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &btnSet);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnSet);
-            if (menuTopFocus == 2) drawFocusGlow(btnSet);
+            if (menuTopFocus == 3) drawFocusGlow(btnSet);
             drawText(ren, fontSmall, "游戏设置", btnSet.x + 16, btnSet.y + 6, cGold);
 
             struct ModeCard { std::string shortName, title, tag, l1, l2, l3, l4; SDL_Color tagCol; };
@@ -3818,10 +3913,15 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         }
 
-        SDL_Rect gBtnSet = {1055, 6, 98, 32}, gBtnHome = {1165, 6, 98, 32};
+        SDL_Rect gBtnTaunt = {945, 6, 98, 32}, gBtnSet = {1055, 6, 98, 32}, gBtnHome = {1165, 6, 98, 32};
+        SDL_SetRenderDrawColor(ren, 30, 64, 175, 255); SDL_RenderFillRect(ren, &gBtnTaunt);
+        SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnTaunt);
+        drawText(ren, fontSmall, "喊话互动", gBtnTaunt.x + 12, gBtnTaunt.y + 5, cCyan);
+
         SDL_SetRenderDrawColor(ren, 120, 53, 15, 255); SDL_RenderFillRect(ren, &gBtnSet);
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnSet);
         drawText(ren, fontSmall, "游戏设置", gBtnSet.x + 12, gBtnSet.y + 5, cGold);
+
         SDL_SetRenderDrawColor(ren, 127, 29, 29, 255); SDL_RenderFillRect(ren, &gBtnHome);
         SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnHome);
         drawText(ren, fontSmall, "返回大厅", gBtnHome.x + 12, gBtnHome.y + 5, cWhite);
