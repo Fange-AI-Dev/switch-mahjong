@@ -49,6 +49,7 @@ jobs:
           [ -z "$FONT_FILE" ] && FONT_FILE=$(find /usr/share/fonts -name "*.ttc" -o -name "*.ttf" | head -n 1)
           cp "$FONT_FILE" romfs/font.ttf
           mogrify -resize 160x160 romfs/ai*.png || true
+          [ -f romfs/compass.png ] && convert romfs/compass.png -fuzz 14% -fill none -draw "color 0,0 floodfill" -resize 260x260 romfs/compass.png || true
           for f in romfs/voices/*.wav romfs/voices/*.mp3; do [ -f "$f" ] && ffmpeg -y -i "$f" -acodec pcm_s16le -ar 22050 -ac 1 "${f%.*}_fixed.wav" && rm -f "$f" && mv "${f%.*}_fixed.wav" "${f%.*}.wav"; done
           python3 - << 'EOF'
           import asyncio, os, subprocess, edge_tts
