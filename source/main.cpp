@@ -3789,25 +3789,37 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 drawText(ren, fontSmall, windChars[wIdx], wb.x + 4, wb.y + 2, wCol);
             }
         }
-        // 5. 动态四面双层 3D 牌山（根据庄家 dealerSeat 与骰子点数确定真实开门位置，按顺时针逐墩减少！）
+        // 5. 动态四面双层 3D 牌山（掷骰子时模拟自动麻将机一墩墩码起，开局后按庄家与骰子开门逐墩减少）
         {
             int perSide = 17;
             int totalStacks = 68;
             bool stackPresent[68][2];
             for (int i = 0; i < totalStacks; ++i) { stackPresent[i][0] = false; stackPresent[i][1] = false; }
 
-            int seatToWallSide[4] = {1, 2, 3, 0};
-            int dealerWallSide = seatToWallSide[std::max(0, std::min(3, dealerSeat))];
-            int diceVal = std::max(2, std::min(12, dice1 + dice2));
-            int openSide = (dealerWallSide + (diceVal - 1)) % 4;
-            int deadEndIdx = (openSide * perSide + std::min(perSide - 1, diceVal)) % totalStacks;
+            if (phase == 5) {
+                // 掷骰子阶段：四面牌山从第 0 墩开始，像自动麻将机一样一墩墩顺时针码齐，绝不闪烁
+                Uint32 el = SDL_GetTicks() - diceAnimStart;
+                int builtStacks = std::min(totalStacks, (int)(el * totalStacks / 850));
+                int startSide = (dealerSeat + 1) % 4;
+                for (int k = 0; k < builtStacks; ++k) {
+                    int idx = (startSide * perSide + k) % totalStacks;
+                    stackPresent[idx][0] = true;
+                    stackPresent[idx][1] = true;
+                }
+            } else {
+                int seatToWallSide[4] = {1, 2, 3, 0};
+                int dealerWallSide = seatToWallSide[std::max(0, std::min(3, dealerSeat))];
+                int diceVal = std::max(2, std::min(12, dice1 + dice2));
+                int openSide = (dealerWallSide + (diceVal - 1)) % 4;
+                int deadEndIdx = (openSide * perSide + std::min(perSide - 1, diceVal)) % totalStacks;
 
-            int remTiles = (int)wall.size();
-            for (int t = 0; t < remTiles && t < totalStacks * 2; ++t) {
-                int stackOffset = t / 2;
-                int layer = (t % 2 == 0) ? 0 : 1;
-                int idx = (deadEndIdx - 1 - stackOffset + totalStacks * 4) % totalStacks;
-                stackPresent[idx][layer] = true;
+                int remTiles = (int)wall.size();
+                for (int t = 0; t < remTiles && t < totalStacks * 2; ++t) {
+                    int stackOffset = t / 2;
+                    int layer = (t % 2 == 0) ? 0 : 1;
+                    int idx = (deadEndIdx - 1 - stackOffset + totalStacks * 4) % totalStacks;
+                    stackPresent[idx][layer] = true;
+                }
             }
 
             auto drawRealisticStack = [&](int x, int y, int w, int h, bool hasBot, bool hasTop, bool horiz) {
