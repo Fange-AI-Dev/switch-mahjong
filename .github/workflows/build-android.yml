@@ -149,8 +149,9 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.TONIGHTNOWIN_ANDROID }}
         run: |
           set -e
+          sed -i 's|mavenCentral()|maven { url "https://aliyun.com" }\n        maven { url "https://maven.org" }\n        mavenCentral()|g' build.gradle app/build.gradle settings.gradle 2>/dev/null || true
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../TonightNoWin-raw.apk
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
