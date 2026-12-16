@@ -3718,7 +3718,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         SDL_RenderDrawLine(ren, 1048, 149, 1254, 720);
         SDL_RenderDrawLine(ren, 232, 149, 26, 720);
 
-        // 4. 中央罗盘（支持外部立绘 romfs/compass.png + 36道罗盘刻度 + 动态“東南西北”四方门风指示）
+        // 4. 精致紧凑中央罗盘（缩小尺寸给四家牌河让路 + 36道刻度 + 动态“東南西北”门风 + 方框四面光带指示）
         {
             int cx = 640, cy = 314;
             static SDL_Texture* compassTex = nullptr;
@@ -3728,10 +3728,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 compassTex = IMG_LoadTexture(ren, getAssetPath("compass.png").c_str());
             }
             if (compassTex) {
-                SDL_Rect cDst = {cx - 156, cy - 156, 312, 312};
+                SDL_Rect cDst = {cx - 110, cy - 110, 220, 220};
                 SDL_RenderCopy(ren, compassTex, nullptr, &cDst);
             } else {
-                float rOut = 156.0f, rIn = 142.0f;
+                float rOut = 112.0f, rIn = 101.0f;
                 for (int i = 0; i < 8; ++i) {
                     float a1 = (i * 45.0f + 22.5f) * 3.14159f / 180.0f;
                     float a2 = ((i + 1) * 45.0f + 22.5f) * 3.14159f / 180.0f;
@@ -3748,8 +3748,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 for (int k = 0; k < 36; ++k) {
                     float ang = k * 10.0f * 3.14159f / 180.0f;
                     bool isMajor = (k % 3 == 0);
-                    int rStart = isMajor ? 126 : 133;
-                    int rEnd   = 141;
+                    int rStart = isMajor ? 88 : 94;
+                    int rEnd   = 100;
                     SDL_SetRenderDrawColor(ren, isMajor ? 254 : 217, isMajor ? 240 : 155, isMajor ? 138 : 38, 255);
                     SDL_RenderDrawLine(ren, cx + (int)(std::cos(ang) * rStart), cy + (int)(std::sin(ang) * rStart),
                                             cx + (int)(std::cos(ang) * rEnd),   cy + (int)(std::sin(ang) * rEnd));
@@ -3758,35 +3758,37 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             std::vector<std::string> windChars = {"東", "南", "西", "北"};
             SDL_Rect windBoxes[4] = {
-                {732, 300, 28, 28}, // 0=下家(右)
-                {626, 254, 28, 28}, // 1=对家(上)
-                {520, 300, 28, 28}, // 2=上家(左)
-                {626, 344, 28, 28}  // 3=玩家(下)
+                {734, 301, 26, 26}, // 0=下家(右)
+                {627, 255, 26, 26}, // 1=对家(上)
+                {520, 301, 26, 26}, // 2=上家(左)
+                {627, 347, 26, 26}  // 3=玩家(下)
             };
             SDL_Rect turnBars[4] = {
-                {728, 287, 4, 54},
-                {552, 283, 176, 4},
-                {548, 287, 4, 54},
-                {552, 341, 176, 4}
+                {728, 287, 5, 54},
+                {552, 282, 176, 5},
+                {547, 287, 5, 54},
+                {552, 341, 176, 5}
             };
             for (int s = 0; s < 4; ++s) {
                 int wIdx = (s - dealerSeat + 4) % 4;
                 bool isActive = (turn == s);
+                SDL_Rect tb = turnBars[s];
+                SDL_SetRenderDrawColor(ren, isActive ? 254 : 85, isActive ? 240 : 60, isActive ? 138 : 24, 255);
+                SDL_RenderFillRect(ren, &tb);
+                if (isActive) {
+                    SDL_SetRenderDrawColor(ren, 234, 88, 12, 255);
+                    SDL_RenderDrawRect(ren, &tb);
+                }
+
                 SDL_Rect wb = windBoxes[s];
                 SDL_SetRenderDrawColor(ren, isActive ? 185 : 28, isActive ? 28 : 20, isActive ? 28 : 18, 245);
                 SDL_RenderFillRect(ren, &wb);
                 SDL_SetRenderDrawColor(ren, isActive ? 254 : 217, isActive ? 240 : 155, isActive ? 138 : 38, 255);
                 SDL_RenderDrawRect(ren, &wb);
                 SDL_Color wCol = isActive ? SDL_Color{254, 240, 138, 255} : ((wIdx == 0) ? SDL_Color{248, 113, 113, 255} : SDL_Color{234, 179, 8, 255});
-                drawText(ren, fontSmall, windChars[wIdx], wb.x + 5, wb.y + 3, wCol);
-
-                if (isActive) {
-                    SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
-                    SDL_RenderFillRect(ren, &turnBars[s]);
-                }
+                drawText(ren, fontSmall, windChars[wIdx], wb.x + 4, wb.y + 2, wCol);
             }
         }
-
         // 5. 动态四面双层 3D 牌山（根据庄家 dealerSeat 与骰子点数确定真实开门位置，按顺时针逐墩减少！）
         {
             int perSide = 17;
@@ -3836,23 +3838,23 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             for (int k = 0; k < perSide; ++k) {
                 int idx = 0 * perSide + k;
                 int xP = 640 + (perSide * 20) / 2 - (k + 1) * 20;
-                drawRealisticStack(xP, 438, 19, 25, stackPresent[idx][0], stackPresent[idx][1], true);
+                drawRealisticStack(xP, 446, 19, 25, stackPresent[idx][0], stackPresent[idx][1], true);
             }
             for (int k = 0; k < perSide; ++k) {
                 int idx = 1 * perSide + k;
                 int yP = 314 + (perSide * 14) / 2 - (k + 1) * 14;
-                int xP = 932 + (yP - 180) * 32 / 260;
+                int xP = 936 + (yP - 180) * 32 / 260;
                 drawRealisticStack(xP, yP, 25, 13, stackPresent[idx][0], stackPresent[idx][1], false);
             }
             for (int k = 0; k < perSide; ++k) {
                 int idx = 2 * perSide + k;
                 int xP = 640 - (perSide * 18) / 2 + k * 18;
-                drawRealisticStack(xP, 165, 17, 23, stackPresent[idx][0], stackPresent[idx][1], true);
+                drawRealisticStack(xP, 158, 17, 23, stackPresent[idx][0], stackPresent[idx][1], true);
             }
             for (int k = 0; k < perSide; ++k) {
                 int idx = 3 * perSide + k;
                 int yP = 314 - (perSide * 14) / 2 + k * 14;
-                int xP = 322 - (yP - 180) * 32 / 260;
+                int xP = 318 - (yP - 180) * 32 / 260;
                 drawRealisticStack(xP, yP, 25, 13, stackPresent[idx][0], stackPresent[idx][1], false);
             }
         }
@@ -3919,29 +3921,29 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
         auto drawSeatRiver = [&](int seat) {
             int sz = (int)seatDiscards[seat].size();
-            int maxShow = (seat == 1 || seat == 3) ? 18 : 24;
+            int maxShow = (seat == 1 || seat == 3) ? 20 : 18;
             int st = std::max(0, sz - maxShow);
             for (int i = st; i < sz; ++i) {
                 int idx = i - st;
                 bool isLatest = (seat == lastDiscardSeat && i == sz - 1);
-                SDL_Rect tr{0, 0, 35, 42};
+                SDL_Rect tr{0, 0, 31, 36};
                 double angle = 0.0;
 
                 if (seat == 3) {
-                    int c = idx % 9, r = idx / 9;
-                    tr = {474 + c * 38, 374 + r * 45, 35, 42};
+                    int c = idx % 10, r = idx / 10;
+                    tr = {475 + c * 33, 366 + r * 38, 31, 36};
                     angle = 0.0;
                 } else if (seat == 1) {
-                    int c = idx % 9, r = idx / 9;
-                    tr = {474 + (8 - c) * 38, 206 - r * 45, 35, 42};
+                    int c = idx % 10, r = idx / 10;
+                    tr = {475 + (9 - c) * 33, 227 - r * 38, 31, 36};
                     angle = 180.0;
                 } else if (seat == 2) {
                     int r = idx % 6, c = idx / 6;
-                    tr = {414 - c * 45, 178 + r * 38, 42, 34};
+                    tr = {474 - c * 40, 212 + r * 34, 38, 31};
                     angle = 90.0;
                 } else if (seat == 0) {
                     int r = idx % 6, c = idx / 6;
-                    tr = {824 + c * 45, 178 + (5 - r) * 38, 42, 34};
+                    tr = {768 + c * 40, 212 + (5 - r) * 34, 38, 31};
                     angle = 270.0;
                 }
                 drawRotatedTile(seatDiscards[seat].at(i), tr, isLatest, angle);
