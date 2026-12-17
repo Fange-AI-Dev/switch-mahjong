@@ -3614,7 +3614,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         };
 
-        // 专用于左右两家：沿着桌面斜率(-0.36 / +0.36)做平行四边形斜切透视，上下边完全对齐成直线！
+        // 专用于左右两家：沿着桌面斜率(-0.36 / +0.36)做平行四边形斜切透视 + 3D 玉背骨白立体厚度！
         auto drawSlantedSideTile = [&](const Tile& t, float xTop, float yTop, float w, float h, bool isLatest, bool isLeft) {
             int key = (t.suit * 100 + t.val) * 2 + (isLatest ? 1 : 0);
             SDL_Texture* tex = nullptr;
@@ -3636,12 +3636,29 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             float slope = isLeft ? -0.36f : 0.36f;
             float xBot = xTop + h * slope;
             float yBot = yTop + h;
+            float sideDir = isLeft ? -3.0f : 3.0f;
+
+            // 1. 桌面柔和接触投影
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+            drawQuad(xTop + sideDir, yTop + 5.0f, xTop + w + sideDir, yTop + 5.0f,
+                     xBot + w + sideDir, yBot + 5.0f, xBot + sideDir, yBot + 5.0f, {8, 18, 12, 130});
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+
+            // 2. 翡翠绿牌背底托（向下偏移 5px 形成立体厚底）
+            drawQuad(xTop + sideDir * 0.6f, yTop + 5.0f, xTop + w + sideDir * 0.6f, yTop + 5.0f,
+                     xBot + w + sideDir * 0.6f, yBot + 5.0f, xBot + sideDir * 0.6f, yBot + 5.0f, {14, 98, 54, 255});
+
+            // 3. 象牙白骨质中层侧壁（向下偏移 2.5px）
+            drawQuad(xTop + sideDir * 0.3f, yTop + 2.5f, xTop + w + sideDir * 0.3f, yTop + 2.5f,
+                     xBot + w + sideDir * 0.3f, yBot + 2.5f, xBot + sideDir * 0.3f, yBot + 2.5f, {222, 216, 198, 255});
+
+            // 4. 顶层斜切抛光牌面贴图（UV 裁切至 52/58 牌面区域避免重影）
             SDL_Color c{255, 255, 255, 255};
-            // 纹理 UV 映射：上家(90°顺时针)让牌头朝右(桌心)，下家(270°逆时针)让牌头朝左(桌心)
-            SDL_FPoint uvTL = isLeft ? SDL_FPoint{0.0f, 1.0f} : SDL_FPoint{1.0f, 0.0f};
-            SDL_FPoint uvTR = isLeft ? SDL_FPoint{0.0f, 0.0f} : SDL_FPoint{1.0f, 1.0f};
-            SDL_FPoint uvBR = isLeft ? SDL_FPoint{1.0f, 0.0f} : SDL_FPoint{0.0f, 1.0f};
-            SDL_FPoint uvBL = isLeft ? SDL_FPoint{1.0f, 1.0f} : SDL_FPoint{0.0f, 0.0f};
+            float vMax = 52.0f / 58.0f;
+            SDL_FPoint uvTL = isLeft ? SDL_FPoint{0.0f, vMax} : SDL_FPoint{1.0f, 0.0f};
+            SDL_FPoint uvTR = isLeft ? SDL_FPoint{0.0f, 0.0f} : SDL_FPoint{1.0f, vMax};
+            SDL_FPoint uvBR = isLeft ? SDL_FPoint{1.0f, 0.0f} : SDL_FPoint{0.0f, vMax};
+            SDL_FPoint uvBL = isLeft ? SDL_FPoint{1.0f, vMax} : SDL_FPoint{0.0f, 0.0f};
             SDL_Vertex verts[4] = {
                 {{xTop, yTop}, c, uvTL},
                 {{xTop + w, yTop}, c, uvTR},
@@ -3650,6 +3667,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             };
             int idx[6] = {0, 1, 2, 0, 2, 3};
             SDL_RenderGeometry(ren, tex, verts, 4, idx, 6);
+
+            // 5. 精致牌边描线
+            SDL_SetRenderDrawColor(ren, isLatest ? 234 : 155, isLatest ? 179 : 148, isLatest ? 8 : 130, 255);
+            SDL_RenderDrawLine(ren, (int)xTop, (int)yTop, (int)(xTop + w), (int)yTop);
+            SDL_RenderDrawLine(ren, (int)(xTop + w), (int)yTop, (int)(xBot + w), (int)yBot);
+            SDL_RenderDrawLine(ren, (int)(xBot + w), (int)yBot, (int)xBot, (int)yBot);
+            SDL_RenderDrawLine(ren, (int)xBot, (int)yBot, (int)xTop, (int)yTop);
         };
 
         // (对家圆形头像、手牌、摊牌与副露已移至牌桌绘制之后，确保浮在桌面上不被木沿遮挡)
@@ -4065,18 +4089,17 @@ SDL_SetRenderDrawColor(ren, 12, 78, 42, 255);
 SDL_RenderDrawLine(ren, (int)(xOut1 - greenW), (int)(y1 - 6), (int)xOut1, (int)(y1 - 8));
 }
 }
-for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
-const auto& m = ais.at(0).melds.at(idx);
-int baseY = 472 + (int)idx * 62;
-int baseX = (int)std::round(1018.0f + (baseY - 144.0f) * 0.36f);
-for (size_t k = 0; k < m.tiles.size(); ++k) {
-int ty = baseY + (int)(m.tiles.size() - 1 - k) * 18;
-int tx = baseX + (int)((m.tiles.size() - 1 - k) * 6);
-SDL_Rect mr = {tx, ty, 36, 17};
-if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 2);
-else drawRotatedTile(m.tiles.at(k), mr, false, 270.0);
-}
-}
+            for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
+                const auto& m = ais.at(0).melds.at(idx);
+                float baseY = 472.0f + idx * 62.0f;
+                for (size_t k = 0; k < m.tiles.size(); ++k) {
+                    float ty = baseY + (m.tiles.size() - 1 - k) * 18.0f;
+                    float tx = 1014.0f + (ty - 144.0f) * 0.36f;
+                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, {(int)tx, (int)ty, 36, 17}, 2);
+                    else drawSlantedSideTile(m.tiles.at(k), tx, ty, 38.0f, 18.0f, false, false);
+                }
+            }
+
 }
 
         // 1. 正方形中央罗盘核心（94×94，文字分成3~4行居中显示，与罗盘完美契合）
@@ -4643,10 +4666,11 @@ else drawRotatedTile(m.tiles.at(k), mr, false, 270.0);
             if (el >= dur) {
                 gHandAnim.active = false;
             } else {
-                bool isFemale = (gHandAnim.seat == 0) || (gHandAnim.seat == 3 && gPlayerGender == 1);
+                bool isFemale = (gHandAnim.seat == 3)
+                    ? (gPlayerGender == 1)
+                    : (ais.at(gHandAnim.seat).charId == 0 || ais.at(gHandAnim.seat).charId == 3);
                 SDL_Color skinCol = isFemale ? SDL_Color{255, 224, 206, 248} : SDL_Color{235, 198, 170, 248};
                 SDL_Color sleeveCol = isFemale ? SDL_Color{153, 27, 45, 255} : SDL_Color{24, 34, 52, 255};
-
                 SDL_Color shadeCol = isFemale ? SDL_Color{218, 168, 148, 255} : SDL_Color{188, 145, 115, 255};
                 SDL_Color hiCol    = isFemale ? SDL_Color{255, 240, 230, 255} : SDL_Color{248, 216, 190, 255};
                 auto drawBigVerticalHand = [&](int hx, int hy, int dir, bool grippingTile) {
