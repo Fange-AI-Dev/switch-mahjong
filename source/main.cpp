@@ -2040,7 +2040,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             int nxt = nextActiveSeat(w);
             statusMsg = res.title + (gameMode == 4 ? "！血流继续连胡，轮到下一家..." : "！血战继续，轮到下一家...");
             if (nxt == 3) {
-                playerDrawAndEnterTurn(false);
+                hideSelfActionBtn = false; selfBtnFocus = -1;
+                if (!wall.empty()) { playerHand.push_back(wall.back()); wall.pop_back(); }
+                cursor = std::max(0, (int)playerHand.size() - 1);
+                if (!playerHand.empty()) triggerHandDrawPeek(playerHand.back());
+                turn = 3; phase = 0; justDidGang = false;
+                bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
+                if (!hasVoidTiles(playerHand, voidSuit.at(3)) && canSeatWin(playerHand, allow7)) selfBtnFocus = 0;
             } else {
                 turn = nxt; phase = 1; aiTimer = SDL_GetTicks();
             }
