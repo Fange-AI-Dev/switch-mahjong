@@ -2028,13 +2028,19 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 } else {
                     removeOneTile(ais.at(w).hand, lastDiscard.suit, lastDiscard.val);
                 }
+            } else {
+                // 修复血流成河自摸胡牌后手牌多出1张(变14/15张相公)导致牌错乱丢失的Bug：移除最后自摸的胡牌张！
+                if (w == 3) {
+                    if (!playerHand.empty()) playerHand.pop_back();
+                    std::sort(playerHand.begin(), playerHand.end());
+                } else {
+                    if (!ais.at(w).hand.empty()) ais.at(w).hand.pop_back();
+                }
             }
             int nxt = nextActiveSeat(w);
             statusMsg = res.title + (gameMode == 4 ? "！血流继续连胡，轮到下一家..." : "！血战继续，轮到下一家...");
             if (nxt == 3) {
-                playerHand.push_back(wall.back()); wall.pop_back();
-                cursor = std::max(0, (int)playerHand.size() - 1);
-                turn = 3; phase = 0; justDidGang = false;
+                playerDrawAndEnterTurn(false);
             } else {
                 turn = nxt; phase = 1; aiTimer = SDL_GetTicks();
             }
@@ -3169,7 +3175,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         if (phase == 0 && isPlayerLockedAuto) {
             bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
             bool canSelfHu = noVoid && canSeatWin(playerHand, allow7);
-            if (!canSelfHu) {
+            if (canSelfHu && gameMode == 4 && playerXueliuAuto) {
+                kDown |= HidNpadButton_Y;
+            } else if (!canSelfHu) {
                 static Uint32 lockAutoTick = 0;
                 if (lockAutoTick == 0) lockAutoTick = SDL_GetTicks();
                 if (SDL_GetTicks() - lockAutoTick >= 650) {
