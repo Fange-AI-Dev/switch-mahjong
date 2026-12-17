@@ -4010,9 +4010,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int ox = mx + (idx % 2) * 100;
                 int oy = my + (idx / 2) * 38;
                 for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    SDL_Rect mr = {ox + (int)k * 23, oy, 22, 34};
-                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 0);
-                    else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
+                    int ty = baseY + (int)k * 16;
+                    int tx = baseX - (int)(k * 5);
+                    SDL_Rect mr = {tx, ty, 34, 15};
+                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 1);
+                    else drawRotatedTile(m.tiles.at(k), mr, false, 90.0);
                 }
             }
         }
