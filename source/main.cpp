@@ -4017,24 +4017,20 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         }
 
+        // 右侧下家：圆形头像 + 下方紧凑信息条 + 左侧旁边悬浮吐槽气泡 + 斜向摊牌与副露
         {
-            SDL_Rect rightBox = {1104, 108, 168, 286};
-            if (gThemeMode == 1) SDL_SetRenderDrawColor(ren, 42, 18, 24, 245); else SDL_SetRenderDrawColor(ren, 12, 48, 30, 245);
-            SDL_RenderFillRect(ren, &rightBox);
-            SDL_SetRenderDrawColor(ren, 217, 155, 38, 255);
-            SDL_RenderDrawRect(ren, &rightBox);
+            drawRoundAvatar(1212, 128, 44, getAiAvatar(0));
+            SDL_Rect infoPill = {1146, 178, 124, 68};
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(ren, 28, 16, 22, 215); SDL_RenderFillRect(ren, &infoPill);
+            SDL_SetRenderDrawColor(ren, 217, 155, 38, 220); SDL_RenderDrawRect(ren, &infoPill);
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+            drawText(ren, fontSmall, ais.at(0).name, infoPill.x + 6, infoPill.y + 4, cWhite);
+            drawText(ren, fontSmall, "点:" + std::to_string(ais.at(0).score), infoPill.x + 12, infoPill.y + 26, cGold);
+            drawText(ren, fontSmall, "牌:" + std::to_string(ais.at(0).hand.size()) + "张", infoPill.x + 18, infoPill.y + 46, cCyan);
 
-            SDL_Rect av = {rightBox.x + 42, rightBox.y + 8, 84, 84};
-            if (getAiAvatar(0)) SDL_RenderCopy(ren, getAiAvatar(0), nullptr, &av);
-
-            drawText(ren, fontSmall, ais.at(0).name, rightBox.x + 12, rightBox.y + 98, cWhite);
-            drawText(ren, fontSmall, "点数: " + std::to_string(ais.at(0).score), rightBox.x + 26, rightBox.y + 124, cGold);
-            drawText(ren, fontSmall, "手牌: " + std::to_string(ais.at(0).hand.size()) + "张", rightBox.x + 34, rightBox.y + 148, cCyan);
-
-            SDL_Rect bub = {rightBox.x + 8, rightBox.y + 176, 152, 98};
-            SDL_SetRenderDrawColor(ren, 254, 240, 138, 255);
-            SDL_RenderFillRect(ren, &bub);
-            drawTextWrapped(ren, fontSmall, ais.at(0).bubble, bub.x + 8, bub.y + 10, 136, cDark);
+            // 吐槽气泡放在头像左侧旁边（紧贴桌面右上斜沿外侧，绝不遮挡立牌）
+            drawSideBubble({990, 92, 166, 66}, ais.at(0).bubble, false);
 
             int cnt = (int)ais.at(0).hand.size();
             if (phase == 3) {
@@ -4043,6 +4039,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 for (int k = 0; k < cnt; ++k) {
                     int py = startY + (cnt - 1 - k) * stepY;
                     int px = 1008 + (int)((py - 144) * 0.36f);
+                    SDL_Rect hr = {px, py, 36, std::max(16, stepY - 1)};
                     bool isWinCard = (lastWinResult.winnerSeat == 0 && k == cnt - 1);
                     drawRotatedTile(ais.at(0).hand.at(k), hr, isWinCard, 270.0);
                 }
