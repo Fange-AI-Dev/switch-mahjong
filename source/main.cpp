@@ -3959,65 +3959,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
         }
-
-        auto drawSeatRiver = [&](int seat) {
-            int sz = (int)seatDiscards[seat].size();
-            int maxShow = (seat == 1 || seat == 3) ? 16 : 18;
-            int st = std::max(0, sz - maxShow);
-            for (int i = st; i < sz; ++i) {
-                int idx = i - st;
-                bool isLatest = (seat == lastDiscardSeat && i == sz - 1);
-                SDL_Rect tr{0, 0, 29, 34};
-                double angle = 0.0;
-
-                if (seat == 3) {
-                    // 玩家牌河（2排×8张，x: 516~764，紧贴下门风标牌下方，不碰左右两家牌河）
-                    int c = idx % 8, r = idx / 8;
-                    tr = {516 + c * 31, 388 + r * 36, 29, 34};
-                    angle = 0.0;
-                } else if (seat == 1) {
-                    // 对家牌河（2排×8张，x: 516~764，紧贴上门风标牌上方，不碰左右两家牌河）
-                    int c = idx % 8, r = idx / 8;
-                    tr = {516 + (7 - c) * 31, 240 - r * 36, 29, 34};
-                    angle = 180.0;
-                } else if (seat == 2) {
-                    // 上家牌河（3列×6张，x: 392~508, y: 242~436，与上下牌河井字形完全错开）
-                    int r = idx % 6, c = idx / 6;
-                    tr = {472 - c * 37, 242 + r * 32, 35, 29};
-                    angle = 90.0;
-                } else if (seat == 0) {
-                    // 下家牌河（3列×6张，x: 772~888, y: 242~436，与上下牌河井字形完全错开）
-                    int r = idx % 6, c = idx / 6;
-                    tr = {772 + c * 37, 242 + (5 - r) * 32, 35, 29};
-                    angle = 270.0;
-                }
-                drawRotatedTile(seatDiscards[seat].at(i), tr, isLatest, angle);
-            }
-        };
-
-            int cnt = (int)ais.at(0).hand.size();
-            if (phase == 3) {
-                int stepY = std::min(20, 288 / std::max(1, cnt));
-                for (int k = 0; k < cnt; ++k) {
-                    bool isWinCard = (lastWinResult.winnerSeat == 0 && k == cnt - 1);
-                    SDL_Rect hr = {1036, 172 + (cnt - 1 - k) * stepY, 38, std::max(16, stepY - 1)};
-                    drawRotatedTile(ais.at(0).hand.at(k), hr, isWinCard, 270.0);
-                }
-            }
-            int mx = 1068, my = 468;
-            for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
-                const auto& m = ais.at(0).melds.at(idx);
-                int ox = mx + (idx % 2) * 100;
-                int oy = my + (idx / 2) * 38;
-                for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    int ty = baseY + (int)k * 16;
-                    int tx = baseX - (int)(k * 5);
-                    SDL_Rect mr = {tx, ty, 34, 15};
-                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 1);
-                    else drawRotatedTile(m.tiles.at(k), mr, false, 90.0);
-                }
-            }
-        }
+        // (此处多余的旧代码块已清理，右侧下家与新版牌河在紧邻下方正常绘制)
 
         // 右侧下家：圆形头像 + 下方紧凑信息条 + 左侧旁边悬浮吐槽气泡 + 斜向摊牌与副露
         {
