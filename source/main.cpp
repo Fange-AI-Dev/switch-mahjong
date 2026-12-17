@@ -843,19 +843,14 @@ void drawCircle(SDL_Renderer* ren, int cx, int cy, int r, SDL_Color col) {
 }
 
 void drawPip(SDL_Renderer* ren, int cx, int cy, int r, SDL_Color outerCol) {
+    // 通用常规牌面：简洁实心圆圈，带白色内环
     drawCircle(ren, cx, cy, r, outerCol);
-    int rIn = std::max(2, r - 2);
-    drawCircle(ren, cx, cy, rIn, {252, 250, 244, 255});
     if (r >= 5) {
-        int petalOff = std::max(2, rIn * 48 / 100);
-        int petalR = std::max(1, rIn * 36 / 100);
-        drawCircle(ren, cx, cy - petalOff, petalR, outerCol);
-        drawCircle(ren, cx, cy + petalOff, petalR, outerCol);
-        drawCircle(ren, cx - petalOff, cy, petalR, outerCol);
-        drawCircle(ren, cx + petalOff, cy, petalR, outerCol);
-        drawCircle(ren, cx, cy, std::max(1, petalR - 1), {252, 250, 244, 255});
-    } else {
-        drawCircle(ren, cx, cy, std::max(1, r / 2), outerCol);
+        drawCircle(ren, cx, cy, std::max(2, r - 2), {255, 255, 255, 255});
+        drawCircle(ren, cx, cy, std::max(1, r - 4), outerCol);
+    } else if (r >= 3) {
+        drawCircle(ren, cx, cy, std::max(1, r - 2), {255, 255, 255, 255});
+        drawCircle(ren, cx, cy, std::max(1, r - 3), outerCol);
     }
 }
 
@@ -870,309 +865,142 @@ void drawBamboo(SDL_Renderer* ren, int x, int y, int w, int h, SDL_Color col) {
 }
 void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, const Tile& t, SDL_Rect rect, bool selected, int perspSide = 0) {
     int sideOff = (perspSide < 0) ? 3 : ((perspSide > 0) ? -3 : 0);
-    // 1. 《雀魂》级桌面柔和投影（选中浮起时投影更深）
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-    SDL_Rect dropSh = {rect.x + sideOff + 2, rect.y + (selected ? 10 : 7), rect.w, rect.h};
-    SDL_SetRenderDrawColor(ren, 8, 16, 12, selected ? 145 : 110);
+    SDL_Rect dropSh = {rect.x + sideOff + 2, rect.y + (selected ? 8 : 5), rect.w, rect.h};
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, selected ? 100 : 70);
     SDL_RenderFillRect(ren, &dropSh);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
-
-    // 2. 双层翡翠玉背 + 象牙骨白中层（带高光渐变侧边）
-    SDL_Rect jadeBase = {rect.x + sideOff, rect.y + 5, rect.w, rect.h};
-    SDL_SetRenderDrawColor(ren, 12, 92, 52, 255);
-    SDL_RenderFillRect(ren, &jadeBase);
-    SDL_SetRenderDrawColor(ren, 28, 138, 82, 255);
-    SDL_RenderDrawLine(ren, jadeBase.x, jadeBase.y + jadeBase.h - 1, jadeBase.x + jadeBase.w - 1, jadeBase.y + jadeBase.h - 1);
-
-    SDL_Rect boneBase = {rect.x + sideOff / 2, rect.y + 2, rect.w, rect.h};
-    SDL_SetRenderDrawColor(ren, 218, 212, 196, 255);
-    SDL_RenderFillRect(ren, &boneBase);
-
-    // 3. 温润象牙白抛光牌面主体
-    SDL_SetRenderDrawColor(ren, selected ? 255 : 252, selected ? 250 : 249, selected ? 204 : 241, 255);
-    SDL_RenderFillRect(ren, &rect);
-
-    // 4. 《雀魂》式顶部镜面高光带 + 底部温润过渡阴影
-    if (rect.h >= 36) {
-        SDL_Rect topGloss = {rect.x + 2, rect.y + 2, rect.w - 4, std::max(4, rect.h * 16 / 100)};
-        SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
-        SDL_RenderFillRect(ren, &topGloss);
-        SDL_Rect botShade = {rect.x + 2, rect.y + rect.h - std::max(4, rect.h * 12 / 100), rect.w - 4, std::max(3, rect.h * 10 / 100)};
-        SDL_SetRenderDrawColor(ren, selected ? 248 : 242, selected ? 236 : 237, selected ? 175 : 224, 255);
-        SDL_RenderFillRect(ren, &botShade);
+    SDL_Rect body = {rect.x + sideOff / 2, rect.y, rect.w, rect.h};
+    SDL_SetRenderDrawColor(ren, selected ? 255 : 250, selected ? 252 : 246, selected ? 228 : 238, 255);
+    SDL_RenderFillRect(ren, &body);
+    SDL_SetRenderDrawColor(ren, selected ? 220 : 130, selected ? 170 : 110, selected ? 30 : 90, 255);
+    SDL_RenderDrawRect(ren, &body);
+    if (selected) {
+        SDL_SetRenderDrawColor(ren, 255, 215, 0, 255);
+        SDL_Rect goldR = {body.x - 1, body.y - 1, body.w + 2, body.h + 2};
+        SDL_RenderDrawRect(ren, &goldR);
     }
-
-    // 5. 立体倒角高光框（左/上亮白高光，右/下暖灰暗边，选中金色流光）
-    SDL_SetRenderDrawColor(ren, selected ? 234 : 158, selected ? 179 : 150, selected ? 8 : 132, 255);
-    SDL_RenderDrawRect(ren, &rect);
-    if (rect.w >= 30 && rect.h >= 36) {
-        SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
-        SDL_RenderDrawLine(ren, rect.x + 1, rect.y + 1, rect.x + rect.w - 2, rect.y + 1);
-        SDL_RenderDrawLine(ren, rect.x + 1, rect.y + 1, rect.x + 1, rect.y + rect.h - 2);
-        SDL_SetRenderDrawColor(ren, selected ? 245 : 228, selected ? 185 : 222, selected ? 24 : 206, 255);
-        SDL_RenderDrawLine(ren, rect.x + 1, rect.y + rect.h - 2, rect.x + rect.w - 2, rect.y + rect.h - 2);
-        SDL_RenderDrawLine(ren, rect.x + rect.w - 2, rect.y + 1, rect.x + rect.w - 2, rect.y + rect.h - 2);
-    }
-
-    SDL_Color cRed = {205, 30, 30, 255};
-    SDL_Color cBlue = {25, 80, 195, 255};
-    SDL_Color cGreen = {18, 128, 48, 255};
-    SDL_Color cBlack = {25, 30, 40, 255};
-
+    SDL_Color cRed = {200, 30, 30, 255};
+    SDL_Color cBlue = {30, 80, 180, 255};
+    SDL_Color cGreen = {30, 130, 50, 255};
+    SDL_Color cBlack = {30, 30, 30, 255};
     int cx = rect.x + rect.w / 2;
     int cy = rect.y + rect.h / 2;
     bool isHandLarge = (rect.h >= 85 && rect.w >= 46);
-
     auto drawCenteredText = [&](TTF_Font* f, const std::string& txt, int yPos, SDL_Color col) {
         int tw = 0, th = 0;
         if (TTF_SizeUTF8(f, txt.c_str(), &tw, &th) != 0) { tw = 20; th = 20; }
         int tx = cx - tw / 2;
-        if (rect.h >= 60) {
-            drawText(ren, f, txt, tx + 1, yPos + 1, {255, 255, 255, 255}); // 凹槽右下反光边
-            drawText(ren, f, txt, tx - 1, yPos - 1, {175, 165, 145, 255}); // 凹槽左上暗影
-            drawText(ren, f, txt, tx + 1, yPos, col);                      // 笔锋加粗
-        }
         drawText(ren, f, txt, tx, yPos, col);
     };
-
     if (t.suit == 0) {
         std::vector<std::string> nums = {"一", "二", "三", "四", "五", "六", "七", "八", "九"};
         if (isHandLarge) {
             drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 8, cBlack);
-            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 9, cBlack);
-            drawCenteredText(fontBig, "萬", rect.y + 44, cRed);
-            drawCenteredText(fontBig, "萬", rect.y + 45, cRed);
+            drawCenteredText(fontBig, "万", rect.y + 44, cRed);
         } else if (rect.w < 38) {
             drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 1, cBlack);
-            drawCenteredText(fontSmall, "萬", rect.y + rect.h - 21, cRed);
+            drawCenteredText(fontSmall, "万", rect.y + rect.h - 21, cRed);
         } else {
             drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + rect.h * 10 / 100, cBlack);
-            drawCenteredText(fontBig, "萬", rect.y + rect.h * 48 / 100, cRed);
+            drawCenteredText(fontBig, "万", rect.y + rect.h * 48 / 100, cRed);
         }
     } else if (t.suit == 1) {
         int r = std::max(4, rect.w / 7);
         int xL = rect.x + rect.w * 3 / 10, xR = rect.x + rect.w * 7 / 10;
         int yT = rect.y + rect.h * 22 / 100, yM = cy, yB = rect.y + rect.h * 78 / 100;
-
-        if (t.val == 1) {
-            int bigR = std::min(rect.w, rect.h) * 38 / 100;
-            drawCircle(ren, cx, cy, bigR, cGreen);
-            drawCircle(ren, cx, cy, std::max(3, bigR - 3), {252, 250, 244, 255});
-            for (int deg = 0; deg < 360; deg += 30) {
-                float rad = deg * 3.14159f / 180.0f;
-                drawCircle(ren, cx + (int)(std::cos(rad) * (bigR - 2)), cy + (int)(std::sin(rad) * (bigR - 2)), 2, cRed);
-            }
-            drawPip(ren, cx, cy, std::max(4, bigR * 58 / 100), cRed);
-            drawCircle(ren, cx, cy, std::max(2, bigR / 5), cGreen);
-        } else if (t.val == 2) {
-            drawPip(ren, cx, rect.y + rect.h * 3 / 10, r + 2, cGreen);
-            drawPip(ren, cx, rect.y + rect.h * 7 / 10, r + 2, cBlue);
-        } else if (t.val == 3) {
-            drawPip(ren, xL - 2, yT, r, cBlue);
-            drawPip(ren, cx, cy, r, cRed);
-            drawPip(ren, xR + 2, yB, r, cGreen);
-        } else if (t.val == 4) {
-            drawPip(ren, xL, yT + 4, r + 1, cBlue); drawPip(ren, xR, yT + 4, r + 1, cGreen);
-            drawPip(ren, xL, yB - 4, r + 1, cGreen); drawPip(ren, xR, yB - 4, r + 1, cBlue);
-        } else if (t.val == 5) {
-            drawPip(ren, xL, yT + 2, r, cBlue); drawPip(ren, xR, yT + 2, r, cGreen);
-            drawPip(ren, cx, cy, r, cRed);
-            drawPip(ren, xL, yB - 2, r, cGreen); drawPip(ren, xR, yB - 2, r, cBlue);
-        } else if (t.val == 6) {
-            drawPip(ren, xL, yT, r, cGreen); drawPip(ren, xR, yT, r, cGreen);
-            drawPip(ren, xL, yM + 6, r, cRed); drawPip(ren, xR, yM + 6, r, cRed);
-            drawPip(ren, xL, yB + 2, r, cRed); drawPip(ren, xR, yB + 2, r, cRed);
-        } else if (t.val == 7) {
-            drawPip(ren, xL - 3, yT - 4, r - 1, cGreen);
-            drawPip(ren, cx, yT + 5, r - 1, cGreen);
-            drawPip(ren, xR + 3, yT + 14, r - 1, cGreen);
-            drawPip(ren, xL, yM + 10, r - 1, cRed); drawPip(ren, xR, yM + 10, r - 1, cRed);
-            drawPip(ren, xL, yB + 3, r - 1, cRed); drawPip(ren, xR, yB + 3, r - 1, cRed);
-        } else if (t.val == 8) {
-            for (int row = 0; row < 4; ++row) {
-                int py = rect.y + rect.h * (row + 1) / 5;
-                drawPip(ren, xL, py, r - 1, cBlue);
-                drawPip(ren, xR, py, r - 1, cBlue);
-            }
-        } else if (t.val == 9) {
-            for (int col = 0; col < 3; ++col) {
-                int px = rect.x + rect.w * (col + 1) / 4;
-                drawPip(ren, px, yT, r - 1, cBlue);
-                drawPip(ren, px, yM, r - 1, cRed);
-                drawPip(ren, px, yB, r - 1, cGreen);
-            }
-        }
+        if (t.val == 1) { int bigR = std::min(rect.w, rect.h) * 35 / 100; drawPip(ren, cx, cy, bigR, cRed); }
+        else if (t.val == 2) { drawPip(ren, cx, rect.y + rect.h * 3 / 10, r, cGreen); drawPip(ren, cx, rect.y + rect.h * 7 / 10, r, cGreen); }
+        else if (t.val == 3) { drawPip(ren, xL - 2, yT, r, cGreen); drawPip(ren, cx, cy, r, cRed); drawPip(ren, xR + 2, yB, r, cGreen); }
+        else if (t.val == 4) { drawPip(ren, xL, yT + 4, r, cGreen); drawPip(ren, xR, yT + 4, r, cGreen); drawPip(ren, xL, yB - 4, r, cGreen); drawPip(ren, xR, yB - 4, r, cGreen); }
+        else if (t.val == 5) { drawPip(ren, xL, yT + 2, r, cGreen); drawPip(ren, xR, yT + 2, r, cGreen); drawPip(ren, cx, cy, r, cRed); drawPip(ren, xL, yB - 2, r, cGreen); drawPip(ren, xR, yB - 2, r, cGreen); }
+        else if (t.val == 6) { drawPip(ren, xL, yT, r, cGreen); drawPip(ren, xR, yT, r, cGreen); drawPip(ren, xL, yM + 6, r, cGreen); drawPip(ren, xR, yM + 6, r, cGreen); drawPip(ren, xL, yB + 2, r, cGreen); drawPip(ren, xR, yB + 2, r, cGreen); }
+        else if (t.val == 7) { drawPip(ren, xL - 3, yT - 4, r, cGreen); drawPip(ren, cx, yT + 5, r, cGreen); drawPip(ren, xR + 3, yT + 14, r, cGreen); drawPip(ren, xL, yM + 10, r, cGreen); drawPip(ren, xR, yM + 10, r, cGreen); drawPip(ren, xL, yB + 3, r, cGreen); drawPip(ren, xR, yB + 3, r, cGreen); }
+        else if (t.val == 8) { for (int row = 0; row < 4; ++row) { int py = rect.y + rect.h * (row + 1) / 5; drawPip(ren, xL, py, r, cGreen); drawPip(ren, xR, py, r, cGreen); } }
+        else if (t.val == 9) { for (int col = 0; col < 3; ++col) { int px = rect.x + rect.w * (col + 1) / 4; drawPip(ren, px, yT, r, cGreen); drawPip(ren, px, yM, r, cGreen); drawPip(ren, px, yB, r, cGreen); } }
     } else if (t.suit == 2) {
         int bw = std::max(4, rect.w / 9);
         int xL = rect.x + rect.w * 3 / 10 - bw / 2, xR = rect.x + rect.w * 7 / 10 - bw / 2, xM = cx - bw / 2;
         int bh2 = (rect.h - 24) / 2, bh3 = (rect.h - 28) / 3;
-
         if (t.val == 1) {
             float sx = rect.w / 46.0f, sy = rect.h / 64.0f;
             auto px = [&](float dx) { return cx + (int)(dx * sx); };
             auto py = [&](float dy) { return cy + (int)(dy * sy); };
             int rHead = std::max(3, (int)(5.5f * std::min(sx, sy)));
             int rBody = std::max(4, (int)(7.5f * std::min(sx, sy)));
-
+            drawCircle(ren, px(0), py(2), rBody, cGreen);
+            drawCircle(ren, px(-2), py(-12), rHead, cRed);
+            drawCircle(ren, px(-3), py(-13), std::max(1, rHead / 3), {255, 255, 255, 255});
             SDL_SetRenderDrawColor(ren, cRed.r, cRed.g, cRed.b, 255);
-            for (int w = -3; w <= 3; ++w) {
-                SDL_RenderDrawLine(ren, px(w), py(12), px(w - 2), py(22));
-                SDL_RenderDrawLine(ren, px(w - 2), py(22), px(w + 1), py(29));
-            }
+            SDL_RenderDrawLine(ren, px(-6), py(-11), px(-10), py(-10));
+            SDL_RenderDrawLine(ren, px(-6), py(-12), px(-10), py(-11));
             SDL_SetRenderDrawColor(ren, cGreen.r, cGreen.g, cGreen.b, 255);
-            int barThick = std::max(2, (int)(2.2f * sy));
-            for (int dy = 0; dy < barThick; ++dy) {
-                SDL_RenderDrawLine(ren, px(-17), py(12) + dy, px(17), py(12) + dy);
-            }
-            int wingThick = std::max(2, (int)(2.5f * sx));
-            for (int tOff = 0; tOff < wingThick; ++tOff) {
-                SDL_RenderDrawLine(ren, px(-4), py(-6), px(-13) + tOff, py(-3));
-                SDL_RenderDrawLine(ren, px(-13) + tOff, py(-3), px(-11) + tOff, py(11));
-                SDL_RenderDrawLine(ren, px(-6), py(-3), px(-9) + tOff, py(8));
-                SDL_RenderDrawLine(ren, px(3), py(-7), px(14) - tOff, py(-3));
-                SDL_RenderDrawLine(ren, px(14) - tOff, py(-3), px(12) - tOff, py(8));
-                SDL_RenderDrawLine(ren, px(12) - tOff, py(8), px(3), py(12));
-                SDL_RenderDrawLine(ren, px(3), py(-3), px(9) - tOff, py(4));
-            }
-            SDL_RenderDrawLine(ren, px(-6), py(2), px(6), py(2));
-            for (int fx = -4; fx <= 4; fx += 2) {
-                SDL_RenderDrawLine(ren, px(fx), py(2), px(fx - 1), py(6));
-            }
-            drawCircle(ren, px(0), py(10), std::max(2, rBody / 2), cGreen);
-
-            drawCircle(ren, px(-1), py(-11), rHead, cRed);
-            drawCircle(ren, px(0), py(-7), rHead, cRed);
-            drawCircle(ren, px(-3), py(-18), std::max(2, rHead * 65 / 100), cRed);
-            drawCircle(ren, px(2), py(-20), std::max(2, rHead * 75 / 100), cRed);
-            drawCircle(ren, px(7), py(-22), std::max(2, rHead * 70 / 100), cRed);
-            drawCircle(ren, px(6), py(-16), std::max(2, rHead * 65 / 100), cRed);
-            SDL_SetRenderDrawColor(ren, cRed.r, cRed.g, cRed.b, 255);
-            for (int b = -2; b <= 1; ++b) {
-                SDL_RenderDrawLine(ren, px(-5), py(-12) + b, px(-10), py(-10));
-            }
-            SDL_RenderDrawLine(ren, px(-5), py(-8), px(-9), py(-7));
-            drawCircle(ren, px(-2), py(-11), std::max(2, rHead / 2), {255, 255, 255, 255});
-            drawCircle(ren, px(-2), py(-11), std::max(1, rHead / 4), cRed);
+            for (int w = -2; w <= 2; ++w) { SDL_RenderDrawLine(ren, px(w), py(2), px(w - 1), py(8)); }
+            SDL_RenderDrawLine(ren, px(6), py(2), px(10), py(0));
+            SDL_RenderDrawLine(ren, px(6), py(4), px(10), py(6));
         } else if (t.val == 2) {
-            drawBamboo(ren, xM, rect.y + 10, bw + 1, bh2, cBlue);
+            drawBamboo(ren, xM, rect.y + 10, bw + 1, bh2, cGreen);
             drawBamboo(ren, xM, rect.y + 14 + bh2, bw + 1, bh2, cGreen);
         } else if (t.val == 3) {
-            drawBamboo(ren, xM, rect.y + 10, bw + 1, bh2, cBlue);
+            drawBamboo(ren, xM, rect.y + 10, bw + 1, bh2, cGreen);
             drawBamboo(ren, xL, rect.y + 14 + bh2, bw + 1, bh2, cGreen);
             drawBamboo(ren, xR, rect.y + 14 + bh2, bw + 1, bh2, cGreen);
         } else if (t.val == 4) {
-            drawBamboo(ren, xL, rect.y + 10, bw + 1, bh2, cBlue);
+            drawBamboo(ren, xL, rect.y + 10, bw + 1, bh2, cGreen);
             drawBamboo(ren, xR, rect.y + 10, bw + 1, bh2, cGreen);
             drawBamboo(ren, xL, rect.y + 14 + bh2, bw + 1, bh2, cGreen);
-            drawBamboo(ren, xR, rect.y + 14 + bh2, bw + 1, bh2, cBlue);
+            drawBamboo(ren, xR, rect.y + 14 + bh2, bw + 1, bh2, cGreen);
         } else if (t.val == 5) {
             drawBamboo(ren, xL, rect.y + 10, bw, bh2, cGreen);
-            drawBamboo(ren, xR, rect.y + 10, bw, bh2, cBlue);
+            drawBamboo(ren, xR, rect.y + 10, bw, bh2, cGreen);
             drawBamboo(ren, xM, cy - bh2 / 2, bw, bh2, cRed);
-            drawBamboo(ren, xL, rect.y + 14 + bh2, bw, bh2, cBlue);
+            drawBamboo(ren, xL, rect.y + 14 + bh2, bw, bh2, cGreen);
             drawBamboo(ren, xR, rect.y + 14 + bh2, bw, bh2, cGreen);
         } else if (t.val == 6) {
-            for (int col = 0; col < 3; ++col) {
-                int bx = rect.x + rect.w * (col + 1) / 4 - bw / 2;
-                drawBamboo(ren, bx, rect.y + 10, bw, bh2, cGreen);
-                drawBamboo(ren, bx, rect.y + 14 + bh2, bw, bh2, cGreen);
-            }
+            for (int col = 0; col < 3; ++col) { int bx = rect.x + rect.w * (col + 1) / 4 - bw / 2; drawBamboo(ren, bx, rect.y + 10, bw, bh2, cGreen); drawBamboo(ren, bx, rect.y + 14 + bh2, bw, bh2, cGreen); }
         } else if (t.val == 7) {
             drawBamboo(ren, xM, rect.y + 8, bw, bh3, cRed);
-            for (int col = 0; col < 3; ++col) {
-                int bx = rect.x + rect.w * (col + 1) / 4 - bw / 2;
-                drawBamboo(ren, bx, rect.y + 12 + bh3, bw, bh3, cGreen);
-                drawBamboo(ren, bx, rect.y + 16 + bh3 * 2, bw, bh3, cGreen);
-            }
+            for (int col = 0; col < 3; ++col) { int bx = rect.x + rect.w * (col + 1) / 4 - bw / 2; drawBamboo(ren, bx, rect.y + 12 + bh3, bw, bh3, cGreen); drawBamboo(ren, bx, rect.y + 16 + bh3 * 2, bw, bh3, cGreen); }
         } else if (t.val == 8) {
-            int topY1 = rect.y + rect.h * 14 / 100;
-            int topY2 = rect.y + rect.h * 44 / 100;
-            int botY1 = rect.y + rect.h * 56 / 100;
-            int botY2 = rect.y + rect.h * 86 / 100;
-            int col1 = rect.x + rect.w * 24 / 100 - bw / 2;
-            int col4 = rect.x + rect.w * 76 / 100 - bw / 2;
-            int midL = rect.x + rect.w * 34 / 100;
-            int midR = rect.x + rect.w * 66 / 100;
+            int topY1 = rect.y + rect.h * 14 / 100, topY2 = rect.y + rect.h * 44 / 100;
+            int botY1 = rect.y + rect.h * 56 / 100, botY2 = rect.y + rect.h * 86 / 100;
+            int col1 = rect.x + rect.w * 24 / 100 - bw / 2, col4 = rect.x + rect.w * 76 / 100 - bw / 2;
+            int midL = rect.x + rect.w * 34 / 100, midR = rect.x + rect.w * 66 / 100;
             int hHalf = topY2 - topY1;
-
-            drawBamboo(ren, col1, topY1, bw, hHalf, cGreen);
-            drawBamboo(ren, col4, topY1, bw, hHalf, cGreen);
-            drawBamboo(ren, col1, botY1, bw, hHalf, cGreen);
-            drawBamboo(ren, col4, botY1, bw, hHalf, cGreen);
-
-            auto drawSlant = [&](int x1, int y1, int x2, int y2, SDL_Color col) {
-                SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, 255);
-                for (int dx = -bw / 2; dx <= bw / 2; ++dx) {
-                    SDL_RenderDrawLine(ren, x1 + dx, y1, x2 + dx, y2);
-                }
-            };
-            drawSlant(cx - 1, topY1 + 2, midL, topY2 - 2, cRed);
-            drawSlant(cx + 1, topY1 + 2, midR, topY2 - 2, cGreen);
-            drawSlant(midL, botY1 + 2, cx - 1, botY2 - 2, cGreen);
-            drawSlant(midR, botY1 + 2, cx + 1, botY2 - 2, cRed);
+            drawBamboo(ren, col1, topY1, bw, hHalf, cGreen); drawBamboo(ren, col4, topY1, bw, hHalf, cGreen);
+            drawBamboo(ren, col1, botY1, bw, hHalf, cGreen); drawBamboo(ren, col4, botY1, bw, hHalf, cGreen);
+            auto drawSlant = [&](int x1, int y1, int x2, int y2, SDL_Color col) { SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, 255); for (int dx = -bw / 2; dx <= bw / 2; ++dx) { SDL_RenderDrawLine(ren, x1 + dx, y1, x2 + dx, y2); } };
+            drawSlant(cx - 1, topY1 + 2, midL, topY2 - 2, cGreen); drawSlant(cx + 1, topY1 + 2, midR, topY2 - 2, cGreen);
+            drawSlant(midL, botY1 + 2, cx - 1, botY2 - 2, cGreen); drawSlant(midR, botY1 + 2, cx + 1, botY2 - 2, cGreen);
         } else if (t.val == 9) {
-            for (int row = 0; row < 3; ++row) {
-                int by = rect.y + 8 + row * (bh3 + 4);
-                drawBamboo(ren, rect.x + rect.w / 4 - bw / 2, by, bw, bh3, cBlue);
-                drawBamboo(ren, xM, by, bw, bh3, cRed);
-                drawBamboo(ren, rect.x + rect.w * 3 / 4 - bw / 2, by, bw, bh3, cGreen);
-            }
+            for (int row = 0; row < 3; ++row) { int by = rect.y + 8 + row * (bh3 + 4); drawBamboo(ren, rect.x + rect.w / 4 - bw / 2, by, bw, bh3, cGreen); drawBamboo(ren, xM, by, bw, bh3, cGreen); drawBamboo(ren, rect.x + rect.w * 3 / 4 - bw / 2, by, bw, bh3, cGreen); }
         }
     } else if (t.suit == 4) {
         std::vector<std::string> fNames = {"春", "夏", "秋", "冬", "梅", "兰", "竹", "菊"};
         int fIdx = std::max(0, std::min(7, t.val - 1));
         int numTag = (fIdx % 4) + 1;
         SDL_Color mainCol = (t.val <= 4) ? cRed : cGreen;
-        SDL_Color subCol  = (t.val <= 4) ? cGreen : cRed;
-
-        // 左上角：季节/花名 + 右上角小数字 1~4（完全还原实体花牌角标）
         drawText(ren, fontSmall, fNames.at(fIdx), rect.x + 5, rect.y + 4, cBlack);
-        drawText(ren, fontSmall, std::to_string(numTag), rect.x + 24, rect.y + 2, mainCol);
-
-        // 右下占满牌面的古典红绿双色缠枝牡丹纹饰
-        int fx = rect.x + rect.w * 56 / 100;
-        int fy = rect.y + rect.h * 60 / 100;
-        int fr = std::max(6, std::min(rect.w, rect.h) * 28 / 100);
-        // 翠绿/朱红枝叶托底
-        drawCircle(ren, fx - fr * 65 / 100, fy + fr * 45 / 100, std::max(3, fr * 55 / 100), subCol);
-        drawCircle(ren, fx + fr * 55 / 100, fy - fr * 55 / 100, std::max(3, fr * 50 / 100), subCol);
-        drawCircle(ren, fx + fr * 45 / 100, fy + fr * 60 / 100, std::max(3, fr * 48 / 100), subCol);
-        // 盛开的多瓣牡丹花朵
-        for (int p = 0; p < 5; ++p) {
-            float ang = p * 1.2566f - 0.3f;
-            int px = fx + (int)(std::cos(ang) * (fr * 52 / 100));
-            int py = fy + (int)(std::sin(ang) * (fr * 52 / 100));
-            drawCircle(ren, px, py, std::max(3, fr * 48 / 100), mainCol);
-        }
-        drawCircle(ren, fx, fy, std::max(2, fr * 35 / 100), {252, 250, 244, 255});
-        drawCircle(ren, fx, fy, std::max(1, fr * 20 / 100), subCol);
+        drawText(ren, fontSmall, std::to_string(numTag), rect.x + rect.w - 16, rect.y + 4, mainCol);
+        int fr = std::max(5, std::min(rect.w, rect.h) * 20 / 100);
+        int fy = rect.y + rect.h * 65 / 100;
+        drawCircle(ren, cx, fy, fr, mainCol);
+        drawCircle(ren, cx, fy, std::max(2, fr - 3), {255, 255, 255, 255});
+        drawCircle(ren, cx, fy, std::max(1, fr - 5), mainCol);
     } else {
         if (t.val == 7) {
             int padX = std::max(5, rect.w * 16 / 100), padY = std::max(6, rect.h * 15 / 100);
             SDL_Rect wb = {rect.x + padX, rect.y + padY, std::max(6, rect.w - 2 * padX), std::max(6, rect.h - 2 * padY)};
-            SDL_SetRenderDrawColor(ren, cBlue.r, cBlue.g, cBlue.b, 255);
+            SDL_SetRenderDrawColor(ren, cBlack.r, cBlack.g, cBlack.b, 255);
             SDL_RenderDrawRect(ren, &wb);
-            SDL_Rect wbMid = {wb.x + 1, wb.y + 1, wb.w - 2, wb.h - 2};
+            SDL_Rect wbMid = {wb.x + 2, wb.y + 2, wb.w - 4, wb.h - 4};
             SDL_RenderDrawRect(ren, &wbMid);
-            if (wb.w > 12 && wb.h > 14) {
-                SDL_Rect wbIn = {wb.x + 4, wb.y + 4, wb.w - 8, wb.h - 8};
-                SDL_RenderDrawRect(ren, &wbIn);
-                SDL_RenderDrawLine(ren, wb.x, wb.y, wbIn.x, wbIn.y);
-                SDL_RenderDrawLine(ren, wb.x + wb.w - 1, wb.y, wbIn.x + wbIn.w - 1, wbIn.y);
-                SDL_RenderDrawLine(ren, wb.x, wb.y + wb.h - 1, wbIn.x, wbIn.y + wbIn.h - 1);
-                SDL_RenderDrawLine(ren, wb.x + wb.w - 1, wb.y + wb.h - 1, wbIn.x + wbIn.w - 1, wbIn.y + wbIn.h - 1);
-            }
         } else {
-            std::vector<std::string> zNames = {"東", "南", "西", "北", "中", "發"};
+            std::vector<std::string> zNames = {"东", "南", "西", "北", "中", "发"};
             SDL_Color zCol = (t.val == 5) ? cRed : ((t.val == 6) ? cGreen : cBlack);
-            if (isHandLarge) {
-                drawCenteredText(fontBig, zNames.at(t.val - 1), cy - 22, zCol);
-                drawCenteredText(fontBig, zNames.at(t.val - 1), cy - 21, zCol);
-            } else if (rect.w < 38) {
-                drawCenteredText(fontSmall, zNames.at(t.val - 1), cy - 10, zCol);
-            } else {
-                drawCenteredText(fontBig, zNames.at(t.val - 1), cy - 13, zCol);
-            }
+            if (isHandLarge) { drawCenteredText(fontBig, zNames.at(t.val - 1), cy - 22, zCol); }
+            else if (rect.w < 38) { drawCenteredText(fontSmall, zNames.at(t.val - 1), cy - 10, zCol); }
+            else { drawCenteredText(fontBig, zNames.at(t.val - 1), cy - 13, zCol); }
         }
     }
 }
