@@ -3608,15 +3608,15 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
 
-         int mx = 855, my = 42;
+         int mx = 825, my = 148;
          for (size_t idx = 0; idx < ais.at(1).melds.size(); ++idx) {
              const auto& m = ais.at(1).melds.at(idx);
-             int ox = mx + (idx % 2) * 102;
-             int oy = my + (idx / 2) * 44;
+             int ox = mx + (idx % 2) * 98;
+             int oy = my + (idx / 2) * 38;
              for (size_t k = 0; k < m.tiles.size(); ++k) {
-                 SDL_Rect mr = {ox + (int)k * 24, oy, 23, 38};
+                 SDL_Rect mr = {ox + (int)k * 23, oy, 22, 34};
                  if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 0);
-                 else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
+                 else drawRotatedTile(m.tiles.at(k), mr, false, 180.0);
              }
          }
         }
@@ -3935,22 +3935,27 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             int cnt = (int)ais.at(2).hand.size();
             if (phase == 3) {
-                int stepY = std::min(20, 288 / std::max(1, cnt));
+                int stepY = std::min(19, 275 / std::max(1, cnt));
+                int startY = 335 - (cnt * stepY) / 2;
                 for (int k = 0; k < cnt; ++k) {
-                    SDL_Rect hr = {206, 172 + k * stepY, 38, std::max(16, stepY - 1)};
+                    int py = startY + k * stepY;
+                    int px = 236 - (int)((py - 144) * 0.36f);
+                    SDL_Rect hr = {px, py, 36, std::max(16, stepY - 1)};
                     bool isWinCard = (lastWinResult.winnerSeat == 2 && k == cnt - 1);
                     drawRotatedTile(ais.at(2).hand.at(k), hr, isWinCard, 90.0);
                 }
             }
-            int mx = 14, my = 468;
+            // 上家副露摆在桌面左下斜沿内侧，牌面旋转 90° 与自己方向完全一致
             for (size_t idx = 0; idx < ais.at(2).melds.size(); ++idx) {
                 const auto& m = ais.at(2).melds.at(idx);
-                int ox = mx + (idx % 2) * 100;
-                int oy = my + (idx / 2) * 38;
+                int baseY = 472 + (int)idx * 58;
+                int baseX = 228 - (int)((baseY - 144) * 0.36f);
                 for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    SDL_Rect mr = {ox + (int)k * 25, oy, 24, 38};
-                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 0);
-                    else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
+                    int ty = baseY + (int)k * 16;
+                    int tx = baseX - (int)(k * 5);
+                    SDL_Rect mr = {tx, ty, 34, 15};
+                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 1);
+                    else drawRotatedTile(m.tiles.at(k), mr, false, 90.0);
                 }
             }
         }
@@ -4033,22 +4038,26 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             int cnt = (int)ais.at(0).hand.size();
             if (phase == 3) {
-                int stepY = std::min(20, 288 / std::max(1, cnt));
+                int stepY = std::min(19, 275 / std::max(1, cnt));
+                int startY = 335 - (cnt * stepY) / 2;
                 for (int k = 0; k < cnt; ++k) {
+                    int py = startY + (cnt - 1 - k) * stepY;
+                    int px = 1008 + (int)((py - 144) * 0.36f);
                     bool isWinCard = (lastWinResult.winnerSeat == 0 && k == cnt - 1);
-                    SDL_Rect hr = {1036, 172 + (cnt - 1 - k) * stepY, 38, std::max(16, stepY - 1)};
                     drawRotatedTile(ais.at(0).hand.at(k), hr, isWinCard, 270.0);
                 }
             }
-            int mx = 1068, my = 468;
+            // 下家副露摆在桌面右下斜沿内侧，牌面旋转 270° 与自己方向完全一致
             for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
                 const auto& m = ais.at(0).melds.at(idx);
-                int ox = mx + (idx % 2) * 100;
-                int oy = my + (idx / 2) * 38;
+                int baseY = 472 + (int)idx * 58;
+                int baseX = 1018 + (int)((baseY - 144) * 0.36f);
                 for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    SDL_Rect mr = {ox + (int)k * 23, oy, 22, 34};
-                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 0);
-                    else drawMahjongTile(ren, fontSmall, fontSmall, m.tiles.at(k), mr, false);
+                    int ty = baseY + (int)(m.tiles.size() - 1 - k) * 16;
+                    int tx = baseX + (int)((m.tiles.size() - 1 - k) * 5);
+                    SDL_Rect mr = {tx, ty, 34, 15};
+                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, mr, 2);
+                    else drawRotatedTile(m.tiles.at(k), mr, false, 270.0);
                 }
             }
         }
