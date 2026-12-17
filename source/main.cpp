@@ -3193,7 +3193,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
         }
-            if (touchTapped && touchY >= 495 && touchY <= 690) {
+           if (touchTapped && touchY >= 530 && touchY <= 715) {
                 int calcX = 72 + (playerMelds.empty() ? 0 : (playerMelds.size() == 1 ? 182 : 365));
                 bool hasDrawn = (playerHand.size() % 3 == 2);
                 int avW = 1190 - calcX - (hasDrawn ? 18 : 0);
@@ -3801,7 +3801,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             for (int k = 0; k < perSide; ++k) {
                 int idx = 0 * perSide + k;
                 int xP = 640 + (perSide * 20) / 2 - (k + 1) * 20;
-                drawRealisticStack(xP, 468, 19, 25, stackPresent[idx][0], stackPresent[idx][1], true);
+                drawRealisticStack(xP, 512, 19, 25, stackPresent[idx][0], stackPresent[idx][1], true);
             }
             for (int k = 0; k < perSide; ++k) {
                 int idx = 1 * perSide + k;
@@ -3955,20 +3955,40 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         }
 
-        // 右侧下家：圆形头像 + 下方紧凑信息条 + 左侧旁边悬浮吐槽气泡
-        {
-            drawRoundAvatar(1212, 128, 44, getAiAvatar(0));
-            SDL_Rect infoPill = {1146, 178, 124, 68};
-            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-            SDL_SetRenderDrawColor(ren, 28, 16, 22, 215); SDL_RenderFillRect(ren, &infoPill);
-            SDL_SetRenderDrawColor(ren, 217, 155, 38, 220); SDL_RenderDrawRect(ren, &infoPill);
-            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
-            drawText(ren, fontSmall, ais.at(0).name, infoPill.x + 6, infoPill.y + 4, cWhite);
-            drawText(ren, fontSmall, "点:" + std::to_string(ais.at(0).score), infoPill.x + 12, infoPill.y + 26, cGold);
-            drawText(ren, fontSmall, "牌:" + std::to_string(ais.at(0).hand.size()) + "张", infoPill.x + 18, infoPill.y + 46, cCyan);
+        auto drawSeatRiver = [&](int seat) {
+            int sz = (int)seatDiscards[seat].size();
+            int maxShow = (seat == 1 || seat == 3) ? 16 : 18;
+            int st = std::max(0, sz - maxShow);
+            for (int i = st; i < sz; ++i) {
+                int idx = i - st;
+                bool isLatest = (seat == lastDiscardSeat && i == sz - 1);
+                SDL_Rect tr{0, 0, 29, 34};
+                double angle = 0.0;
 
-            // 吐槽气泡放在头像左侧旁边（紧贴桌面右上斜沿外侧，绝不遮挡立牌）
-            drawSideBubble({990, 92, 166, 66}, ais.at(0).bubble, false);
+                if (seat == 3) {
+                    // 玩家牌河（2排×8张，x: 516~764，紧贴下门风标牌下方，不碰左右两家牌河）
+                    int c = idx % 8, r = idx / 8;
+                    tr = {516 + c * 31, 388 + r * 36, 29, 34};
+                    angle = 0.0;
+                } else if (seat == 1) {
+                    // 对家牌河（2排×8张，x: 516~764，紧贴上门风标牌上方，不碰左右两家牌河）
+                    int c = idx % 8, r = idx / 8;
+                    tr = {516 + (7 - c) * 31, 240 - r * 36, 29, 34};
+                    angle = 180.0;
+                } else if (seat == 2) {
+                    // 上家牌河（3列×6张，x: 392~508, y: 242~436，与上下牌河井字形完全错开）
+                    int r = idx % 6, c = idx / 6;
+                    tr = {472 - c * 37, 242 + r * 32, 35, 29};
+                    angle = 90.0;
+                } else if (seat == 0) {
+                    // 下家牌河（3列×6张，x: 772~888, y: 242~436，与上下牌河井字形完全错开）
+                    int r = idx % 6, c = idx / 6;
+                    tr = {772 + c * 37, 242 + (5 - r) * 32, 35, 29};
+                    angle = 270.0;
+                }
+                drawRotatedTile(seatDiscards[seat].at(i), tr, isLatest, angle);
+            }
+        };
 
             int cnt = (int)ais.at(0).hand.size();
             if (phase == 3) {
@@ -4084,24 +4104,24 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 double angle = 0.0;
 
                 if (seat == 3) {
-                    // 玩家牌河（2排×8张，x: 516~764，紧贴下门风标牌下方，不碰左右两家牌河）
+                    // 玩家牌河（退到下门风标牌 y=404..430 之下，起始 y=436，绝不压“南/北”字）
                     int c = idx % 8, r = idx / 8;
-                    tr = {516 + c * 31, 388 + r * 36, 29, 34};
+                    tr = {516 + c * 31, 436 + r * 36, 29, 34};
                     angle = 0.0;
                 } else if (seat == 1) {
-                    // 对家牌河（2排×8张，x: 516~764，紧贴上门风标牌上方，不碰左右两家牌河）
+                    // 对家牌河（退到上门风标牌 y=254..280 之上，起始 y=214，绝不压“北/南”字）
                     int c = idx % 8, r = idx / 8;
-                    tr = {516 + (7 - c) * 31, 240 - r * 36, 29, 34};
+                    tr = {516 + (7 - c) * 31, 214 - r * 36, 29, 34};
                     angle = 180.0;
                 } else if (seat == 2) {
-                    // 上家牌河（3列×6张，x: 392~508, y: 242~436，与上下牌河井字形完全错开）
+                    // 上家牌河（退到左门风标牌 x=552 左侧，起始 x=508，绝不压“西/北”字）
                     int r = idx % 6, c = idx / 6;
-                    tr = {472 - c * 37, 242 + r * 32, 35, 29};
+                    tr = {508 - c * 37, 246 + r * 32, 35, 29};
                     angle = 90.0;
                 } else if (seat == 0) {
-                    // 下家牌河（3列×6张，x: 772~888, y: 242~436，与上下牌河井字形完全错开）
+                    // 下家牌河（退到右门风标牌 x=702..728 右侧，起始 x=736，绝不压“东/南”字）
                     int r = idx % 6, c = idx / 6;
-                    tr = {772 + c * 37, 242 + (5 - r) * 32, 35, 29};
+                    tr = {736 + c * 37, 246 + (5 - r) * 32, 35, 29};
                     angle = 270.0;
                 }
                 drawRotatedTile(seatDiscards[seat].at(i), tr, isLatest, angle);
@@ -4241,7 +4261,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
        for (size_t idx = 0; idx < playerMelds.size(); ++idx) {
            const auto& m = playerMelds.at(idx);
            int ox = baseLeft + (idx % 2) * 180;
-           int oy = 528 + (idx / 2) * 64;
+           int oy = 564 + (idx / 2) * 64;
            for (size_t k = 0; k < m.tiles.size(); ++k) {
                bool hidden = (m.type == 3 && (k == 0 || k == 3));
                SDL_Rect mRect = {ox + (int)k * 40, oy, 38, 56};
@@ -4262,7 +4282,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             bool isLastDrawnPeek = (gHandAnim.active && gHandAnim.mode == 1 && i == (int)playerHand.size() - 1);
             bool selected = (i == cursor && phase == 0) || (phase == 3 && lastWinResult.winnerSeat == 3 && i == (int)playerHand.size() - 1);
             int extraGap = (hasDrawnTile && i == (int)playerHand.size() - 1) ? 18 : 0;
-            SDL_Rect card = {drawX + i * (cardW + 4) + extraGap, selected ? 515 : 545, cardW, 105};
+            SDL_Rect card = {drawX + i * (cardW + 4) + extraGap, selected ? 551 : 581, cardW, 105};
             if (i == cursor) gLastSelectedCardX = card.x + cardW / 2;
             if (!isLastDrawnPeek) {
                 int pSide = (card.x + cardW / 2 < 560) ? -1 : ((card.x + cardW / 2 > 720) ? 1 : 0);
