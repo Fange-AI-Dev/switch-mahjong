@@ -3781,7 +3781,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             for (int i = 0; i < totalStacks; ++i) { stackPresent[i][0] = false; stackPresent[i][1] = false; }
 
             if (phase == 5) {
-            if (phase == 5) {
                 Uint32 el = SDL_GetTicks() - diceAnimStart;
                 if (el < 1400) {
                     // 阶段1：四面牌山顺时针一墩墩升起码齐
