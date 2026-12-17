@@ -65,9 +65,19 @@ jobs:
           async def gen(wp, tx, v_name, rate="+10%", pitch="+0Hz"):
               if os.path.exists(wp): return
               mp = f"/tmp/{os.path.basename(wp)}.mp3"
-              await edge_tts.Communicate(tx, v_name, rate=rate, pitch=pitch).save(mp)
-              subprocess.run(["ffmpeg","-y","-i",mp,"-ar","22050","-ac","1",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              for attempt in range(4):
+                  try:
+                      if os.path.exists(mp): os.remove(mp)
+                      await edge_tts.Communicate(tx, v_name, rate=rate, pitch=pitch).save(mp)
+                      subprocess.run(["ffmpeg","-y","-i",mp,"-ar","22050","-ac","1",wp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                      if os.path.exists(mp): os.remove(mp)
+                      if os.path.exists(wp) and os.path.getsize(wp) > 100:
+                          break
+                  except Exception as e:
+                      print(f"TTS retry {attempt+1}/4 for {wp}: {e}")
+                      await asyncio.sleep(1.5 * (attempt + 1))
               if os.path.exists(mp): os.remove(mp)
+              await asyncio.sleep(0.15)
           async def main():
               for fn, tx in tiles:
                   await gen(f"romfs/voices/{fn}.wav", tx, "zh-CN-XiaoxiaoNeural", "+15%", "+0Hz")
