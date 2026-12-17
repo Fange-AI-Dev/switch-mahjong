@@ -1287,6 +1287,8 @@ int main(int argc, char* argv[]) {
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "1");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");
+    SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");
 #endif
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK);
 #ifndef __SWITCH__
@@ -1411,7 +1413,8 @@ int main(int argc, char* argv[]) {
 
         drawText(ren, fontSmall, tipText + " (" + std::to_string(progressPct) + "%)", 480, 485, cGold);
         SDL_RenderPresent(ren);
-        SDL_PumpEvents();
+        SDL_Event spEv;
+        while (SDL_PollEvent(&spEv)) {}
     };
     renderSplash(15, "正在唤醒牌桌与字体引擎...");
 
@@ -1422,6 +1425,8 @@ int main(int argc, char* argv[]) {
     for (const auto& path : bgmPaths) {
         Mix_Music* m = Mix_LoadMUS(path.c_str());
         if (m) gBgmList.push_back(m);
+        SDL_Event bEv;
+        while (SDL_PollEvent(&bEv)) {}
     }
     renderSplash(35, "正在加载背景音乐曲库...");
     playRandomBgm();
@@ -1448,8 +1453,9 @@ int main(int argc, char* argv[]) {
     SDL_Texture* texQrGithub = IMG_LoadTexture(ren, getAssetPath("qrcode_github.png").c_str());
     renderSplash(75, "正在精雕烘焙 2.5D 立体玉石牌面...");
 
-    // 开屏一次性静态烘焙全套 42 种图形牌面 (0=普通, 1=金色高亮)，运行期零离屏开销、60FPS满帧
+    // 开屏一次性静态烘焙全套 42 种图形牌面 (Android 跳过离屏 RenderTarget 防止部分机型驱动闪退)
     std::map<int, SDL_Texture*> gBakedTiles;
+#ifndef __ANDROID__
     for (int s = 0; s <= 4; ++s) {
         int maxV = (s < 3) ? 9 : (s == 3 ? 7 : 8);
         for (int v = 1; v <= maxV; ++v) {
@@ -1467,8 +1473,10 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
-        SDL_PumpEvents();
+        SDL_Event bakeEv;
+        while (SDL_PollEvent(&bakeEv)) {}
     }
+#endif
     const char* prewarmChars[] = {"1","2","3","4","5","6","7","8","9","0","万","筒","条","东","南","西","北","中","发","白","+","-"};
     for (const char* ch : prewarmChars) {
         drawText(ren, fontBig, ch, -200, -200, {255,255,255,255});
@@ -1738,7 +1746,7 @@ int main(int argc, char* argv[]) {
     for (const char* ww : warmWrappedModes) {
         drawTextWrapped(ren, fontSmall, ww, -600, -600, 520, {255, 255, 255, 255});
         drawTextWrapped(ren, fontSmall, ww, -600, -600, 520, {251, 191, 36, 255});
-        SDL_PumpEvents();
+        SDL_Event wEv; while (SDL_PollEvent(&wEv)) {}
     }
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
@@ -2403,6 +2411,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 #ifndef __ANDROID__
                 appRunning = false;
 #endif
+            } else if (ev.type == SDL_RENDER_TARGETS_RESET || ev.type == SDL_RENDER_DEVICE_RESET) {
+                for (auto& kv : gTextCache) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
+                gTextCache.clear();
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
                 if (SDL_IsGameController(ev.cdevice.which)) SDL_GameControllerOpen(ev.cdevice.which);
             } else if (ev.type == SDL_JOYDEVICEADDED) {
