@@ -3633,6 +3633,11 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
             if (!tex) return;
+            auto fillPoly4 = [&](float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, SDL_Color col) {
+                SDL_Vertex v[4] = {{{x1, y1}, col, {0, 0}}, {{x2, y2}, col, {0, 0}}, {{x3, y3}, col, {0, 0}}, {{x4, y4}, col, {0, 0}}};
+                int ix[6] = {0, 1, 2, 0, 2, 3};
+                SDL_RenderGeometry(ren, nullptr, v, 4, ix, 6);
+            };
             float slope = isLeft ? -0.36f : 0.36f;
             float xBot = xTop + h * slope;
             float yBot = yTop + h;
@@ -3640,17 +3645,17 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             // 1. 桌面柔和接触投影
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-            drawQuad(xTop + sideDir, yTop + 5.0f, xTop + w + sideDir, yTop + 5.0f,
-                     xBot + w + sideDir, yBot + 5.0f, xBot + sideDir, yBot + 5.0f, {8, 18, 12, 130});
+            fillPoly4(xTop + sideDir, yTop + 5.0f, xTop + w + sideDir, yTop + 5.0f,
+                      xBot + w + sideDir, yBot + 5.0f, xBot + sideDir, yBot + 5.0f, {8, 18, 12, 130});
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
 
             // 2. 翡翠绿牌背底托（向下偏移 5px 形成立体厚底）
-            drawQuad(xTop + sideDir * 0.6f, yTop + 5.0f, xTop + w + sideDir * 0.6f, yTop + 5.0f,
-                     xBot + w + sideDir * 0.6f, yBot + 5.0f, xBot + sideDir * 0.6f, yBot + 5.0f, {14, 98, 54, 255});
+            fillPoly4(xTop + sideDir * 0.6f, yTop + 5.0f, xTop + w + sideDir * 0.6f, yTop + 5.0f,
+                      xBot + w + sideDir * 0.6f, yBot + 5.0f, xBot + sideDir * 0.6f, yBot + 5.0f, {14, 98, 54, 255});
 
             // 3. 象牙白骨质中层侧壁（向下偏移 2.5px）
-            drawQuad(xTop + sideDir * 0.3f, yTop + 2.5f, xTop + w + sideDir * 0.3f, yTop + 2.5f,
-                     xBot + w + sideDir * 0.3f, yBot + 2.5f, xBot + sideDir * 0.3f, yBot + 2.5f, {222, 216, 198, 255});
+            fillPoly4(xTop + sideDir * 0.3f, yTop + 2.5f, xTop + w + sideDir * 0.3f, yTop + 2.5f,
+                      xBot + w + sideDir * 0.3f, yBot + 2.5f, xBot + sideDir * 0.3f, yBot + 2.5f, {222, 216, 198, 255});
 
             // 4. 顶层斜切抛光牌面贴图（UV 裁切至 52/58 牌面区域避免重影）
             SDL_Color c{255, 255, 255, 255};
