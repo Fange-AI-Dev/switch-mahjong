@@ -1541,21 +1541,21 @@ int main(int argc, char* argv[]) {
         int idx = std::max(0, sz - 1);
         if (seat == 3) {
             gHandAnim.startX = (fromX > 0) ? fromX : gLastSelectedCardX;
-            gHandAnim.startY = 535;
-            int c = idx % 9, r = idx / 9;
-            gHandAnim.targetX = 492 + c * 38; gHandAnim.targetY = 392 + r * 46;
+            gHandAnim.startY = 575;
+            int c = idx % 8, r = idx / 8;
+            gHandAnim.targetX = 530 + c * 31; gHandAnim.targetY = 452 + r * 36;
         } else if (seat == 1) {
-            gHandAnim.startX = 640; gHandAnim.startY = 120;
-            int c = idx % 9, r = idx / 9;
-            gHandAnim.targetX = 492 + (8 - c) * 38; gHandAnim.targetY = 232 - r * 46;
+            gHandAnim.startX = 640; gHandAnim.startY = 135;
+            int c = idx % 8, r = idx / 8;
+            gHandAnim.targetX = 530 + (7 - c) * 31; gHandAnim.targetY = 230 - r * 36;
         } else if (seat == 2) {
-            gHandAnim.startX = 210; gHandAnim.startY = 310;
+            gHandAnim.startX = 180; gHandAnim.startY = 290;
             int r = idx % 6, c = idx / 6;
-            gHandAnim.targetX = 430 - c * 45; gHandAnim.targetY = 196 + r * 38;
+            gHandAnim.targetX = 524 - c * 37; gHandAnim.targetY = 260 + r * 32;
         } else if (seat == 0) {
-            gHandAnim.startX = 1070; gHandAnim.startY = 310;
+            gHandAnim.startX = 1100; gHandAnim.startY = 290;
             int r = idx % 6, c = idx / 6;
-            gHandAnim.targetX = 840 + c * 45; gHandAnim.targetY = 196 + (5 - r) * 38;
+            gHandAnim.targetX = 752 + c * 37; gHandAnim.targetY = 260 + (5 - r) * 32;
         }
     };
     Tile doraIndicator{0, 1, "1万"};
@@ -3949,6 +3949,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             drawText(ren, fontSmall, ais.at(1).name, topPill.x + 8, topPill.y + 6, cWhite);
             drawText(ren, fontSmall, "点:" + std::to_string(ais.at(1).score) + " | " + std::to_string(ais.at(1).hand.size()) + "张", topPill.x + 8, topPill.y + 34, cGold);
 
+            SDL_Rect tagTop = {408, 102, 48, 20};
+            SDL_SetRenderDrawColor(ren, 146, 64, 14, 245); SDL_RenderFillRect(ren, &tagTop);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &tagTop);
+            drawText(ren, fontSmall, "对家", tagTop.x + 5, tagTop.y - 1, cYellow);
             drawSideBubble({652, 42, 228, 64}, ais.at(1).bubble, true);
 
             int cnt = (int)ais.at(1).hand.size();
@@ -3957,7 +3961,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 cnt = (el < 1400) ? 0 : std::min(cnt, ((int)((el - 1400) / 220) + 1) * 4);
             }
             int tw = (phase == 3) ? 28 : 24, th = (phase == 3) ? 40 : 36;
-            int startX = 640 - (cnt * (tw + 1)) / 2;
+            int startX = 640 - (cnt * (tw + 1)) / 2 - (ais.at(1).melds.empty() ? 0 : 48);
             for (int k = 0; k < cnt; ++k) {
                 if (phase == 3) {
                     SDL_Rect hr = {startX + (cnt - 1 - k) * (tw + 1), 132, tw, th};
@@ -3992,8 +3996,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
         // 8. 左侧上家（座位 2）：圆形金框头像 + 宽信息条(绝不出框) + 右侧气泡 + 真实3D立牌/端正90°摊牌
         {
-            drawRoundAvatar(82, 126, 42, getAiAvatar(2));
-            SDL_Rect infoPill = {6, 174, 154, 68};
+            drawRoundAvatar(78, 190, 42, getAiAvatar(2));
+            SDL_Rect tagLeft = {54, 226, 48, 20};
+            SDL_SetRenderDrawColor(ren, 146, 64, 14, 245); SDL_RenderFillRect(ren, &tagLeft);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &tagLeft);
+            drawText(ren, fontSmall, "上家", tagLeft.x + 5, tagLeft.y - 1, cYellow);
+
+            SDL_Rect infoPill = {6, 250, 154, 68};
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 28, 16, 22, 225); SDL_RenderFillRect(ren, &infoPill);
             SDL_SetRenderDrawColor(ren, 217, 155, 38, 225); SDL_RenderDrawRect(ren, &infoPill);
@@ -4003,16 +4012,29 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             drawText(ren, fontSmall, "点:" + std::to_string(ais.at(2).score), infoPill.x + 22, infoPill.y + 26, cGold);
             drawText(ren, fontSmall, "手牌:" + std::to_string(ais.at(2).hand.size()) + "张", infoPill.x + 28, infoPill.y + 46, cCyan);
 
-            drawSideBubble({138, 90, 166, 66}, ais.at(2).bubble, true);
+            drawSideBubble({132, 154, 166, 66}, ais.at(2).bubble, true);
 
             int cnt = (int)ais.at(2).hand.size();
             if (phase == 5) {
                 Uint32 el = SDL_GetTicks() - diceAnimStart;
                 cnt = (el < 1400) ? 0 : std::min(cnt, ((int)((el - 1400) / 220) + 1) * 4);
             }
+            // 1. 上家吃碰杠副露（严格摆在上家自己的左手边 = 桌面左上斜沿 y=162 往下，绝不碰玩家左下副露）
+            for (size_t idx = 0; idx < ais.at(2).melds.size(); ++idx) {
+                const auto& m = ais.at(2).melds.at(idx);
+                float baseY = 162.0f + idx * 60.0f;
+                for (size_t k = 0; k < m.tiles.size(); ++k) {
+                    float ty = baseY + k * 17.0f;
+                    float tx = 236.0f - (ty - 144.0f) * 0.36f;
+                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, {(int)tx, (int)ty, 36, 16}, 1);
+                    else drawSlantedSideTile(m.tiles.at(k), tx, ty, 38.0f, 17.0f, false, true);
+                }
+            }
+            // 2. 上家手牌（若上方有副露则自动下移避让，居中在 y=380~425，上下留白清爽）
+            float leftHandCenterY = ais.at(2).melds.empty() ? 342.0f : (365.0f + ais.at(2).melds.size() * 28.0f);
             if (phase == 3) {
-                float stepY = std::min(21.0f, 290.0f / std::max(1, cnt));
-                float startY = 342.0f - (cnt * stepY) * 0.5f;
+                float stepY = std::min(19.0f, 230.0f / std::max(1, cnt));
+                float startY = leftHandCenterY - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float py = startY + k * stepY;
                     float px = 236.0f - (py - 144.0f) * 0.36f;
@@ -4020,38 +4042,33 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     drawSlantedSideTile(ais.at(2).hand.at(k), px, py, 42.0f, stepY, isWinCard, true);
                 }
             } else {
-                float stepY = 17.5f, startY = 342.0f - (cnt * stepY) * 0.5f;
+                float stepY = 16.5f, startY = leftHandCenterY - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float y1 = startY + k * stepY, y2 = y1 + stepY - 1.5f;
                     float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
                     float xOut1 = 236.0f - 208.0f * t1, xOut2 = 236.0f - 208.0f * t2;
-                    float greenW = 24.0f + 7.0f * t1, boneW = 9.0f + 3.0f * t1;
-                    drawQuad(xOut1 + 2, y1 + 3, xOut1 + greenW + boneW + 5, y1 + 5,
-                             xOut2 + greenW + boneW + 5, y2 + 5, xOut2 + 2, y2 + 3, {8, 22, 15, 160});
+                    float greenW = 24.0f + 6.0f * t1, boneW = 9.0f + 2.0f * t1;
+                    drawQuad(xOut1 + 2, y1 + 3, xOut1 + greenW + boneW + 6, y1 + 5,
+                             xOut2 + greenW + boneW + 6, y2 + 5, xOut2 + 2, y2 + 3, {8, 22, 15, 165});
                     drawQuad(xOut1, y1 - 8, xOut1 + greenW, y1 - 6,
                              xOut2 + greenW, y2 - 6, xOut2, y2 - 8, {20, 142, 74, 255});
                     drawQuad(xOut1 + greenW, y1 - 6, xOut1 + greenW + boneW, y1 + 2,
-                             xOut2 + greenW + boneW, y2 + 2, xOut2 + greenW, y2 - 6, {242, 238, 226, 255});
+                             xOut2 + greenW + boneW, y2 + 2, xOut2 + greenW, y2 - 6, {245, 242, 232, 255});
                     SDL_SetRenderDrawColor(ren, 12, 78, 42, 255);
                     SDL_RenderDrawLine(ren, (int)xOut1, (int)(y1 - 8), (int)(xOut1 + greenW), (int)(y1 - 6));
-                }
-            }
-            for (size_t idx = 0; idx < ais.at(2).melds.size(); ++idx) {
-                const auto& m = ais.at(2).melds.at(idx);
-                float baseY = 472.0f + idx * 62.0f;
-                for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    float ty = baseY + k * 18.0f;
-                    float tx = 228.0f - (ty - 144.0f) * 0.36f;
-                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, {(int)tx, (int)ty, 36, 17}, 1);
-                    else drawSlantedSideTile(m.tiles.at(k), tx, ty, 38.0f, 18.0f, false, true);
                 }
             }
         }
 
         // 9. 右侧下家（座位 0）：圆形金框头像 + 宽信息条(绝不出框) + 左侧气泡 + 真实3D立牌/端正270°摊牌
         {
-            drawRoundAvatar(1198, 126, 42, getAiAvatar(0));
-            SDL_Rect infoPill = {1120, 174, 154, 68};
+            drawRoundAvatar(1202, 190, 42, getAiAvatar(0));
+            SDL_Rect tagRight = {1178, 226, 48, 20};
+            SDL_SetRenderDrawColor(ren, 146, 64, 14, 245); SDL_RenderFillRect(ren, &tagRight);
+            SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &tagRight);
+            drawText(ren, fontSmall, "下家", tagRight.x + 5, tagRight.y - 1, cYellow);
+
+            SDL_Rect infoPill = {1120, 250, 154, 68};
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 28, 16, 22, 225); SDL_RenderFillRect(ren, &infoPill);
             SDL_SetRenderDrawColor(ren, 217, 155, 38, 225); SDL_RenderDrawRect(ren, &infoPill);
@@ -4061,7 +4078,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             drawText(ren, fontSmall, "点:" + std::to_string(ais.at(0).score), infoPill.x + 22, infoPill.y + 26, cGold);
             drawText(ren, fontSmall, "手牌:" + std::to_string(ais.at(0).hand.size()) + "张", infoPill.x + 28, infoPill.y + 46, cCyan);
 
-            drawSideBubble({976, 90, 166, 66}, ais.at(0).bubble, false);
+            drawSideBubble({982, 154, 166, 66}, ais.at(0).bubble, false);
 
             int cnt = (int)ais.at(0).hand.size();
             if (phase == 5) {
@@ -4069,43 +4086,44 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 cnt = (el < 1400) ? 0 : std::min(cnt, ((int)((el - 1400) / 220) + 1) * 4);
             }
             if (phase == 3) {
-                float stepY = std::min(21.0f, 290.0f / std::max(1, cnt));
-                float startY = 342.0f - (cnt * stepY) * 0.5f;
+                float stepY = std::min(19.0f, 240.0f / std::max(1, cnt));
+                float startY = 290.0f - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float py = startY + (cnt - 1 - k) * stepY;
-                    float px = 1002.0f + (py - 144.0f) * 0.36f;
+                    float px = 996.0f + (py - 144.0f) * 0.36f;
                     bool isWinCard = (lastWinResult.winnerSeat == 0 && k == cnt - 1);
                     drawSlantedSideTile(ais.at(0).hand.at(k), px, py, 42.0f, stepY, isWinCard, false);
                 }
             } else {
-float stepY = 17.5f, startY = 342.0f - (cnt * stepY) * 0.5f;
-for (int k = 0; k < cnt; ++k) {
-float y1 = startY + k * stepY, y2 = y1 + stepY - 1.5f;
-float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
-float xOut1 = 1044.0f + 208.0f * t1, xOut2 = 1044.0f + 208.0f * t2;
-float greenW = 24.0f + 7.0f * t1, boneW = 9.0f + 3.0f * t1;
-drawQuad(xOut1 - greenW - boneW - 5, y1 + 5, xOut1 - 2, y1 + 3,
-xOut2 - 2, y2 + 3, xOut2 - greenW - boneW - 5, y2 + 5, {8, 22, 15, 160});
-drawQuad(xOut1 - greenW, y1 - 6, xOut1, y1 - 8,
-xOut2, y2 - 8, xOut2 - greenW, y2 - 6, {20, 142, 74, 255});
-drawQuad(xOut1 - greenW - boneW, y1 + 2, xOut1 - greenW, y1 - 6,
-xOut2 - greenW, y2 - 6, xOut2 - greenW - boneW, y2 + 2, {242, 238, 226, 255});
-SDL_SetRenderDrawColor(ren, 12, 78, 42, 255);
-SDL_RenderDrawLine(ren, (int)(xOut1 - greenW), (int)(y1 - 6), (int)xOut1, (int)(y1 - 8));
-}
-}
-            for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
-                const auto& m = ais.at(0).melds.at(idx);
-                float baseY = 472.0f + idx * 62.0f;
-                for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    float ty = baseY + (m.tiles.size() - 1 - k) * 18.0f;
-                    float tx = 1014.0f + (ty - 144.0f) * 0.36f;
-                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, {(int)tx, (int)ty, 36, 17}, 2);
-                    else drawSlantedSideTile(m.tiles.at(k), tx, ty, 38.0f, 18.0f, false, false);
+                // 下家俯视立体站立牌墙（严格贴紧右侧木沿内侧，居中在 y=290）
+                float stepY = 16.5f, startY = 290.0f - (cnt * stepY) * 0.5f;
+                for (int k = 0; k < cnt; ++k) {
+                    float y1 = startY + k * stepY, y2 = y1 + stepY - 1.5f;
+                    float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
+                    float xOut1 = 1042.0f + 208.0f * t1, xOut2 = 1042.0f + 208.0f * t2;
+                    float greenW = 24.0f + 6.0f * t1, boneW = 9.0f + 2.0f * t1;
+                    drawQuad(xOut1 - greenW - boneW - 6, y1 + 5, xOut1 - 2, y1 + 3,
+                             xOut2 - 2, y2 + 3, xOut2 - greenW - boneW - 6, y2 + 5, {8, 22, 15, 165});
+                    drawQuad(xOut1 - greenW, y1 - 6, xOut1, y1 - 8,
+                             xOut2, y2 - 8, xOut2 - greenW, y2 - 6, {20, 142, 74, 255});
+                    drawQuad(xOut1 - greenW - boneW, y1 + 2, xOut1 - greenW, y1 - 6,
+                             xOut2 - greenW, y2 - 6, xOut2 - greenW - boneW, y2 + 2, {245, 242, 232, 255});
+                    SDL_SetRenderDrawColor(ren, 12, 78, 42, 255);
+                    SDL_RenderDrawLine(ren, (int)(xOut1 - greenW), (int)(y1 - 6), (int)xOut1, (int)(y1 - 8));
                 }
             }
-
-}
+            // 下家吃碰杠副露（放在 y=435 以下桌面右下斜沿内侧，与上方手牌彻底分离）
+            for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
+                const auto& m = ais.at(0).melds.at(idx);
+                float baseY = 435.0f + idx * 62.0f;
+                for (size_t k = 0; k < m.tiles.size(); ++k) {
+                    float ty = baseY + (m.tiles.size() - 1 - k) * 17.5f;
+                    float tx = 1006.0f + (ty - 144.0f) * 0.36f;
+                    if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, {(int)tx, (int)ty, 36, 17}, 2);
+                    else drawSlantedSideTile(m.tiles.at(k), tx, ty, 38.0f, 17.5f, false, false);
+                }
+            }
+        }
 
         // 1. 正方形中央罗盘核心（94×94，文字分成3~4行居中显示，与罗盘完美契合）
         SDL_Rect centerHub = {640 - 47, 342 - 47, 94, 94};
