@@ -3642,25 +3642,28 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 SDL_RenderGeometry(ren, nullptr, v, 4, ix, 6);
             };
             float slope = isLeft ? -0.36f : 0.36f;
-            float xBot = xTop + h * slope;
-            float yBot = yTop + h;
-            float sideDir = isLeft ? -6.0f : 6.0f;
+            float hFace = std::max(12.0f, h - 2.0f); // 每张牌之间强制留出 2px 清晰深色分隔缝，绝不挤成一团！
+            float xBot = xTop + hFace * slope;
+            float yBot = yTop + hFace;
+            float dxSide = isLeft ? -4.0f : 4.0f;
 
             // 1. 桌面柔和接触投影
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-            fillPoly4(xTop + sideDir * 1.3f, yTop + 9.0f, xTop + w + sideDir * 1.3f, yTop + 9.0f,
-                      xBot + w + sideDir * 1.3f, yBot + 9.0f, xBot + sideDir * 1.3f, yBot + 9.0f, {6, 16, 10, 155});
+            fillPoly4(xTop + dxSide * 1.4f, yTop + 4.0f, xTop + w + dxSide * 1.4f, yTop + 4.0f,
+                      xBot + w + dxSide * 1.4f, yBot + 4.0f, xBot + dxSide * 1.4f, yBot + 4.0f, {6, 16, 10, 175});
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
 
-            // 2. 厚实翡翠绿牌背底座（向下偏移 8px，侧向偏移 6px 形成厚底托）
-            fillPoly4(xTop + sideDir, yTop + 8.0f, xTop + w + sideDir, yTop + 8.0f,
-                      xBot + w + sideDir, yBot + 8.0f, xBot + sideDir, yBot + 8.0f, {14, 104, 58, 255});
+            // 2. 底层翡翠绿玉背厚底托（位于桌面）
+            fillPoly4(xTop + dxSide, yTop + 2.0f, xTop + w + dxSide, yTop + 2.0f,
+                      xBot + w + dxSide, yBot + 2.0f, xBot + dxSide, yBot + 2.0f, {15, 112, 62, 255});
 
-            // 3. 象牙白骨质中层侧壁（向下偏移 4px，侧向偏移 3px）
-            fillPoly4(xTop + sideDir * 0.5f, yTop + 4.0f, xTop + w + sideDir * 0.5f, yTop + 4.0f,
-                      xBot + w + sideDir * 0.5f, yBot + 4.0f, xBot + sideDir * 0.5f, yBot + 4.0f, {226, 220, 202, 255});
+            // 3. 中层象牙白骨质厚壁（向上浮起 3px）
+            fillPoly4(xTop + dxSide * 0.5f, yTop - 1.5f, xTop + w + dxSide * 0.5f, yTop - 1.5f,
+                      xBot + w + dxSide * 0.5f, yBot - 1.5f, xBot + dxSide * 0.5f, yBot - 1.5f, {224, 218, 200, 255});
 
-            // 4. 顶层斜切抛光牌面贴图（UV 裁切至 52/58 牌面区域避免重影）
+            // 4. 顶层象牙白抛光牌面（再向上浮起 3px，共高出牌底 6px，真实 2.5D 厚度感！）
+            float fyTop = yTop - 4.5f;
+            float fyBot = yBot - 4.5f;
             SDL_Color c{255, 255, 255, 255};
             float vMax = 52.0f / 58.0f;
             SDL_FPoint uvTL = isLeft ? SDL_FPoint{0.0f, vMax} : SDL_FPoint{1.0f, 0.0f};
@@ -3668,20 +3671,20 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_FPoint uvBR = isLeft ? SDL_FPoint{1.0f, 0.0f} : SDL_FPoint{0.0f, vMax};
             SDL_FPoint uvBL = isLeft ? SDL_FPoint{1.0f, vMax} : SDL_FPoint{0.0f, 0.0f};
             SDL_Vertex verts[4] = {
-                {{xTop, yTop}, c, uvTL},
-                {{xTop + w, yTop}, c, uvTR},
-                {{xBot + w, yBot}, c, uvBR},
-                {{xBot, yBot}, c, uvBL}
+                {{xTop, fyTop}, c, uvTL},
+                {{xTop + w, fyTop}, c, uvTR},
+                {{xBot + w, fyBot}, c, uvBR},
+                {{xBot, fyBot}, c, uvBL}
             };
             int idx[6] = {0, 1, 2, 0, 2, 3};
             SDL_RenderGeometry(ren, tex, verts, 4, idx, 6);
 
-            // 5. 清晰牌边与立体刻线描边
-            SDL_SetRenderDrawColor(ren, isLatest ? 234 : 140, isLatest ? 179 : 132, isLatest ? 8 : 115, 255);
-            SDL_RenderDrawLine(ren, (int)xTop, (int)yTop, (int)(xTop + w), (int)yTop);
-            SDL_RenderDrawLine(ren, (int)(xTop + w), (int)yTop, (int)(xBot + w), (int)yBot);
-            SDL_RenderDrawLine(ren, (int)(xBot + w), (int)yBot, (int)xBot, (int)yBot);
-            SDL_RenderDrawLine(ren, (int)xBot, (int)yBot, (int)xTop, (int)yTop);
+            // 5. 顶层牌面清晰轮廓线
+            SDL_SetRenderDrawColor(ren, isLatest ? 234 : 135, isLatest ? 179 : 128, isLatest ? 8 : 112, 255);
+            SDL_RenderDrawLine(ren, (int)xTop, (int)fyTop, (int)(xTop + w), (int)fyTop);
+            SDL_RenderDrawLine(ren, (int)(xTop + w), (int)fyTop, (int)(xBot + w), (int)fyBot);
+            SDL_RenderDrawLine(ren, (int)(xBot + w), (int)fyBot, (int)xBot, (int)fyBot);
+            SDL_RenderDrawLine(ren, (int)xBot, (int)fyBot, (int)xTop, (int)fyTop);
         };
 
         // (对家圆形头像、手牌、摊牌与副露已移至牌桌绘制之后，确保浮在桌面上不被木沿遮挡)
@@ -3898,7 +3901,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             for (int k = 0; k < perSide; ++k) {
                 int idx = 2 * perSide + k;
                 int xP = 640 - (perSide * 18) / 2 + k * 18;
-                drawRealisticStack(xP, 182, 17, 23, stackPresent[idx][0], stackPresent[idx][1], true);
+                drawRealisticStack(xP, 194, 17, 23, stackPresent[idx][0], stackPresent[idx][1], true);
             }
             for (int k = 0; k < perSide; ++k) {
                 int idx = 3 * perSide + k;
@@ -3965,13 +3968,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
             int tw = (phase == 3) ? 28 : 24, th = (phase == 3) ? 40 : 36;
             int startX = 640 - (cnt * (tw + 1)) / 2 - (ais.at(1).melds.empty() ? 0 : 48);
-            for (int k = 0; k < cnt; ++k) {
+        for (int k = 0; k < cnt; ++k) {
                 if (phase == 3) {
-                    SDL_Rect hr = {startX + (cnt - 1 - k) * (tw + 1), 132, tw, th};
+                    SDL_Rect hr = {startX + (cnt - 1 - k) * (tw + 1), 148, tw, th};
                     bool isWinCard = (lastWinResult.winnerSeat == 1 && k == cnt - 1);
                     drawRotatedTile(ais.at(1).hand.at(k), hr, isWinCard, 180.0);
                 } else {
-                    float tx = (float)(startX + k * (tw + 1)), ty = 115.0f;
+                    float tx = (float)(startX + k * (tw + 1)), ty = 140.0f;
                     float w = (float)tw;
                     // 根据距离中心 640 的偏移计算向灭点收敛的棱形斜切量
                     float skewL = (640.0f - tx) * 0.035f;
@@ -4058,8 +4061,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
             float leftHandCenterY = ais.at(2).melds.empty() ? 335.0f : (365.0f + ais.at(2).melds.size() * 28.0f);
             if (phase == 3) {
-                float stepY = std::min(19.0f, 230.0f / std::max(1, cnt));
-                float startY = leftHandCenterY - (cnt * stepY) * 0.5f;
+                float stepY = std::min(22.5f, 295.0f / std::max(1, cnt));
+                float startY = 345.0f - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float py = startY + k * stepY;
                     float px = 236.0f - (py - 144.0f) * 0.36f;
@@ -4073,9 +4076,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     float y1 = startY + k * stepY, y2 = y1 + stepY - 1.0f;
                     float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
                     float xOut1 = 236.0f - 208.0f * t1, xOut2 = 236.0f - 208.0f * t2;
-                    float whiteW = 9.0f + 2.5f * t1;  // 靠角色外侧的象牙白棱形牌顶
-                    float greenW = 22.0f + 5.5f * t1; // 靠牌河内侧的翠绿牌背立面
-                    float hLift  = 15.0f;
+                    float whiteW = 8.5f + 2.0f * t1;  // 靠角色外侧的象牙白棱形牌顶
+                    float greenW = 14.5f + 4.0f * t1; // 靠牌河内侧的翠绿牌背立面（纤细秀气）
+                    float hLift  = 14.0f;
 
                     // 1. 桌面接触阴影
                     drawQuad(xOut1 + 2, y1 + 2, xOut1 + whiteW + greenW + 6, y1 + 5,
@@ -4136,8 +4139,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 cnt = (el < 1400) ? 0 : std::min(cnt, ((int)((el - 1400) / 220) + 1) * 4);
             }
             if (phase == 3) {
-                float stepY = std::min(19.0f, 240.0f / std::max(1, cnt));
-                float startY = 290.0f - (cnt * stepY) * 0.5f;
+                float stepY = std::min(22.5f, 295.0f / std::max(1, cnt));
+                float startY = 345.0f - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float py = startY + (cnt - 1 - k) * stepY;
                     float px = 996.0f + (py - 144.0f) * 0.36f;
@@ -4151,9 +4154,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     float y1 = startY + k * stepY, y2 = y1 + stepY - 1.0f;
                     float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
                     float xOut1 = 1044.0f + 208.0f * t1, xOut2 = 1044.0f + 208.0f * t2;
-                    float whiteW = 9.0f + 2.5f * t1;  // 靠角色外侧的象牙白棱形牌顶
-                    float greenW = 22.0f + 5.5f * t1; // 靠牌河内侧的翠绿牌背立面
-                    float hLift  = 15.0f;
+                    float whiteW = 8.5f + 2.0f * t1;  // 靠角色外侧的象牙白棱形牌顶
+                    float greenW = 14.5f + 4.0f * t1; // 靠牌河内侧的翠绿牌背立面（纤细秀气）
+                    float hLift  = 14.0f;
 
                     // 1. 桌面接触阴影
                     drawQuad(xOut1 - whiteW - greenW - 6, y1 + 5, xOut1 - 2, y1 + 2,
@@ -4554,17 +4557,20 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                                       " | 对家 " + fmtDelta(netDeltas.at(1)) +
                                       " | 上家 " + fmtDelta(netDeltas.at(2));
 
+                SDL_RenderSetClipRect(ren, &panel);
                 if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                     int startLog = std::max(0, (int)xuezhanLogs.size() - 4);
                     int showCnt = (int)xuezhanLogs.size() - startLog;
                     for (int idx = 0; idx < showCnt; ++idx) {
-                        drawText(ren, fontSmall, "• " + xuezhanLogs.at(startLog + idx), panel.x + 24, panel.y + 48 + idx * 24, idx % 2 == 0 ? cWhite : cCyan);
+                        drawText(ren, fontSmall, "• " + xuezhanLogs.at(startLog + idx), panel.x + 24, panel.y + 48 + idx * 23, idx % 2 == 0 ? cWhite : cCyan);
                     }
-                    drawText(ren, fontSmall, netLine, panel.x + 24, panel.y + 150, cGold);
+                    drawTextWrapped(ren, fontSmall, netLine, panel.x + 24, panel.y + 146, panel.w - 48, cGold);
                 } else {
-                    drawTextWrapped(ren, fontSmall, "番型明细：" + lastWinResult.details, panel.x + 24, panel.y + 50, 700, cWhite);
-                    drawText(ren, fontSmall, netLine, panel.x + 24, panel.y + 104, cGold);
+                    drawTextWrapped(ren, fontSmall, "番型明细：" + lastWinResult.details, panel.x + 24, panel.y + 48, panel.w - 48, cWhite);
+                    int netY = lastWinResult.horseTiles.empty() ? (panel.y + 132) : (panel.y + 104);
+                    drawTextWrapped(ren, fontSmall, netLine, panel.x + 24, netY, panel.w - 48, cGold);
                 }
+                SDL_RenderSetClipRect(ren, nullptr);
 
                 if (!lastWinResult.horseTiles.empty()) {
                     drawText(ren, fontSmall, "翻开买马牌：", panel.x + 24, panel.y + 156, cGold);
