@@ -3644,21 +3644,21 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             float slope = isLeft ? -0.36f : 0.36f;
             float xBot = xTop + h * slope;
             float yBot = yTop + h;
-            float sideDir = isLeft ? -3.0f : 3.0f;
+            float sideDir = isLeft ? -6.0f : 6.0f;
 
             // 1. 桌面柔和接触投影
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-            fillPoly4(xTop + sideDir, yTop + 5.0f, xTop + w + sideDir, yTop + 5.0f,
-                      xBot + w + sideDir, yBot + 5.0f, xBot + sideDir, yBot + 5.0f, {8, 18, 12, 130});
+            fillPoly4(xTop + sideDir * 1.3f, yTop + 9.0f, xTop + w + sideDir * 1.3f, yTop + 9.0f,
+                      xBot + w + sideDir * 1.3f, yBot + 9.0f, xBot + sideDir * 1.3f, yBot + 9.0f, {6, 16, 10, 155});
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
 
-            // 2. 翡翠绿牌背底托（向下偏移 5px 形成立体厚底）
-            fillPoly4(xTop + sideDir * 0.6f, yTop + 5.0f, xTop + w + sideDir * 0.6f, yTop + 5.0f,
-                      xBot + w + sideDir * 0.6f, yBot + 5.0f, xBot + sideDir * 0.6f, yBot + 5.0f, {14, 98, 54, 255});
+            // 2. 厚实翡翠绿牌背底座（向下偏移 8px，侧向偏移 6px 形成厚底托）
+            fillPoly4(xTop + sideDir, yTop + 8.0f, xTop + w + sideDir, yTop + 8.0f,
+                      xBot + w + sideDir, yBot + 8.0f, xBot + sideDir, yBot + 8.0f, {14, 104, 58, 255});
 
-            // 3. 象牙白骨质中层侧壁（向下偏移 2.5px）
-            fillPoly4(xTop + sideDir * 0.3f, yTop + 2.5f, xTop + w + sideDir * 0.3f, yTop + 2.5f,
-                      xBot + w + sideDir * 0.3f, yBot + 2.5f, xBot + sideDir * 0.3f, yBot + 2.5f, {222, 216, 198, 255});
+            // 3. 象牙白骨质中层侧壁（向下偏移 4px，侧向偏移 3px）
+            fillPoly4(xTop + sideDir * 0.5f, yTop + 4.0f, xTop + w + sideDir * 0.5f, yTop + 4.0f,
+                      xBot + w + sideDir * 0.5f, yBot + 4.0f, xBot + sideDir * 0.5f, yBot + 4.0f, {226, 220, 202, 255});
 
             // 4. 顶层斜切抛光牌面贴图（UV 裁切至 52/58 牌面区域避免重影）
             SDL_Color c{255, 255, 255, 255};
@@ -3676,8 +3676,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             int idx[6] = {0, 1, 2, 0, 2, 3};
             SDL_RenderGeometry(ren, tex, verts, 4, idx, 6);
 
-            // 5. 精致牌边描线
-            SDL_SetRenderDrawColor(ren, isLatest ? 234 : 155, isLatest ? 179 : 148, isLatest ? 8 : 130, 255);
+            // 5. 清晰牌边与立体刻线描边
+            SDL_SetRenderDrawColor(ren, isLatest ? 234 : 140, isLatest ? 179 : 132, isLatest ? 8 : 115, 255);
             SDL_RenderDrawLine(ren, (int)xTop, (int)yTop, (int)(xTop + w), (int)yTop);
             SDL_RenderDrawLine(ren, (int)(xTop + w), (int)yTop, (int)(xBot + w), (int)yBot);
             SDL_RenderDrawLine(ren, (int)(xBot + w), (int)yBot, (int)xBot, (int)yBot);
@@ -3971,21 +3971,33 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     bool isWinCard = (lastWinResult.winnerSeat == 1 && k == cnt - 1);
                     drawRotatedTile(ais.at(1).hand.at(k), hr, isWinCard, 180.0);
                 } else {
-                    int tx = startX + k * (tw + 1), ty = 114;
-                    // 桌面底部接触投影
+                    float tx = (float)(startX + k * (tw + 1)), ty = 115.0f;
+                    float w = (float)tw;
+                    // 根据距离中心 640 的偏移计算向灭点收敛的棱形斜切量
+                    float skewL = (640.0f - tx) * 0.035f;
+                    float skewR = (640.0f - (tx + w)) * 0.035f;
+                    float topH  = 10.0f;
+                    float backH = 31.0f;
+
+                    // 1. 桌面接触投影
                     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-                    SDL_Rect sh = {tx + 2, ty + 42, tw, 7};
-                    SDL_SetRenderDrawColor(ren, 6, 16, 12, 180); SDL_RenderFillRect(ren, &sh);
+                    drawQuad(tx + 1, ty + topH + backH, tx + w + 2, ty + topH + backH,
+                             tx + w + 2, ty + topH + backH + 6, tx + 1, ty + topH + backH + 6, {6, 16, 12, 175});
                     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
-                    // 耸立的象牙白牌顶（俯视厚度面）
-                    SDL_Rect topBone = {tx, ty, tw, 11};
-                    SDL_SetRenderDrawColor(ren, 248, 246, 236, 255); SDL_RenderFillRect(ren, &topBone);
-                    SDL_SetRenderDrawColor(ren, 165, 158, 142, 255); SDL_RenderDrawRect(ren, &topBone);
-                    // 挺拔向下的翠绿玉背立面（32px高，明显立起于桌面）
-                    SDL_Rect frontJade = {tx, ty + 10, tw, 32};
+
+                    // 2. 顶部象牙白棱形/梯形牌顶（向灭点自然斜切收敛）
+                    drawQuad(tx + skewL, ty, tx + w + skewR, ty,
+                             tx + w, ty + topH, tx, ty + topH, {248, 246, 236, 255});
+                    SDL_SetRenderDrawColor(ren, 165, 158, 142, 255);
+                    SDL_RenderDrawLine(ren, (int)(tx + skewL), (int)ty, (int)(tx + w + skewR), (int)ty);
+                    SDL_RenderDrawLine(ren, (int)(tx + skewL), (int)ty, (int)tx, (int)(ty + topH));
+                    SDL_RenderDrawLine(ren, (int)(tx + w + skewR), (int)ty, (int)(tx + w), (int)(ty + topH));
+
+                    // 3. 正面朝向玩家的翠绿玉背立面
+                    SDL_Rect frontJade = {(int)tx, (int)(ty + topH), (int)w, (int)backH};
                     SDL_SetRenderDrawColor(ren, 18, 138, 72, 255); SDL_RenderFillRect(ren, &frontJade);
-                    SDL_SetRenderDrawColor(ren, 82, 202, 132, 255);
-                    SDL_RenderDrawLine(ren, tx + 1, ty + 11, tx + tw - 2, ty + 11);
+                    SDL_SetRenderDrawColor(ren, 85, 205, 135, 255);
+                    SDL_RenderDrawLine(ren, frontJade.x + 1, frontJade.y + 1, frontJade.x + frontJade.w - 2, frontJade.y + 1);
                     SDL_SetRenderDrawColor(ren, 10, 68, 36, 255); SDL_RenderDrawRect(ren, &frontJade);
                 }
             }
@@ -4055,37 +4067,37 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     drawSlantedSideTile(ais.at(2).hand.at(k), px, py, 42.0f, stepY, isWinCard, true);
                 }
             } else {
-                // 俯视竖立牌墙：左侧斜立翠绿牌背 + 顶部窄象牙白牌顶（隐藏内侧牌面）+ 最后一张实心封底
+                // 上家俯视立体牌墙：白色棱形牌顶在靠角色外侧，翠绿牌背在靠牌河内侧 + 最后一张实心封底
                 float stepY = 17.0f, startY = leftHandCenterY - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float y1 = startY + k * stepY, y2 = y1 + stepY - 1.0f;
                     float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
                     float xOut1 = 236.0f - 208.0f * t1, xOut2 = 236.0f - 208.0f * t2;
-                    float greenW = 24.0f + 6.0f * t1; // 外侧翠绿牌背宽面
-                    float topW   = 7.0f + 2.0f * t1;  // 顶部象牙白窄边
-                    float hLift  = 14.0f;             // 竖立抬高高度
+                    float whiteW = 9.0f + 2.5f * t1;  // 靠角色外侧的象牙白棱形牌顶
+                    float greenW = 22.0f + 5.5f * t1; // 靠牌河内侧的翠绿牌背立面
+                    float hLift  = 15.0f;
 
                     // 1. 桌面接触阴影
-                    drawQuad(xOut1 + 2, y1 + 2, xOut1 + greenW + topW + 6, y1 + 4,
-                             xOut2 + greenW + topW + 6, y2 + 4, xOut2 + 2, y2 + 2, {6, 18, 12, 175});
-                    // 2. 外侧翠绿牌背（面向AI角色的大绿背）
-                    drawQuad(xOut1, y1 - hLift, xOut1 + greenW, y1 - hLift + 2,
-                             xOut2 + greenW, y2 - hLift + 2, xOut2, y2 - hLift, {18, 138, 72, 255});
-                    // 3. 顶部象牙白牌顶厚度窄条
-                    drawQuad(xOut1 + greenW, y1 - hLift + 2, xOut1 + greenW + topW, y1 - hLift + 3,
-                             xOut2 + greenW + topW, y2 - hLift + 3, xOut2 + greenW, y2 - hLift + 2, {246, 244, 234, 255});
+                    drawQuad(xOut1 + 2, y1 + 2, xOut1 + whiteW + greenW + 6, y1 + 5,
+                             xOut2 + whiteW + greenW + 6, y2 + 5, xOut2 + 2, y2 + 2, {6, 18, 12, 175});
+                    // 2. 靠角色外侧的象牙白棱形牌顶（随透视线倾斜成平行四边形棱形）
+                    drawQuad(xOut1, y1 - hLift, xOut1 + whiteW, y1 - hLift + 2,
+                             xOut2 + whiteW, y2 - hLift + 2, xOut2, y2 - hLift, {248, 246, 236, 255});
+                    // 3. 靠牌河内侧的翠绿玉背斜立面
+                    drawQuad(xOut1 + whiteW, y1 - hLift + 2, xOut1 + whiteW + greenW, y1 - hLift + 5,
+                             xOut2 + whiteW + greenW, y2 - hLift + 5, xOut2 + whiteW, y2 - hLift + 2, {18, 138, 72, 255});
                     // 4. 牌缝清晰分隔线
-                    SDL_SetRenderDrawColor(ren, 10, 70, 38, 255);
-                    SDL_RenderDrawLine(ren, (int)xOut1, (int)(y1 - hLift), (int)(xOut1 + greenW), (int)(y1 - hLift + 2));
                     SDL_SetRenderDrawColor(ren, 165, 158, 142, 255);
-                    SDL_RenderDrawLine(ren, (int)(xOut1 + greenW), (int)(y1 - hLift + 2), (int)(xOut1 + greenW + topW), (int)(y1 - hLift + 3));
+                    SDL_RenderDrawLine(ren, (int)xOut1, (int)(y1 - hLift), (int)(xOut1 + whiteW), (int)(y1 - hLift + 2));
+                    SDL_SetRenderDrawColor(ren, 10, 70, 38, 255);
+                    SDL_RenderDrawLine(ren, (int)(xOut1 + whiteW), (int)(y1 - hLift + 2), (int)(xOut1 + whiteW + greenW), (int)(y1 - hLift + 5));
 
-                    // 5. 最后一张牌封实南侧端面立壁，彻底杜绝镂空！
+                    // 5. 最后一张牌封实南侧端面立壁，绝不镂空
                     if (k == cnt - 1) {
-                        drawQuad(xOut2, y2 - hLift, xOut2 + greenW, y2 - hLift + 2,
-                                 xOut2 + greenW, y2 + 2, xOut2, y2, {13, 102, 54, 255});
-                        drawQuad(xOut2 + greenW, y2 - hLift + 2, xOut2 + greenW + topW, y2 - hLift + 3,
-                                 xOut2 + greenW + topW, y2 + 3, xOut2 + greenW, y2 + 2, {218, 212, 194, 255});
+                        drawQuad(xOut2, y2 - hLift, xOut2 + whiteW, y2 - hLift + 2,
+                                 xOut2 + whiteW, y2 + 2, xOut2, y2, {218, 212, 194, 255});
+                        drawQuad(xOut2 + whiteW, y2 - hLift + 2, xOut2 + whiteW + greenW, y2 - hLift + 5,
+                                 xOut2 + whiteW + greenW, y2 + 5, xOut2 + whiteW, y2 + 2, {13, 102, 54, 255});
                     }
                 }
             }
@@ -4103,7 +4115,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             drawTextWrapped(ren, fontSmall, ais.at(0).bubble, rBub.x + 8, rBub.y + 8, rBub.w - 16, cDark);
 
             drawRoundAvatar(1202, 184, 42, getAiAvatar(0));
-            SDL_Rect tagRight = {1178, 220, 48, 20};
+            SDL_Rect tagRight = {dealerSeat == 0 ? 1150 : 1178, 220, 48, 20};
             SDL_SetRenderDrawColor(ren, 146, 64, 14, 245); SDL_RenderFillRect(ren, &tagRight);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &tagRight);
             drawText(ren, fontSmall, "下家", tagRight.x + 5, tagRight.y - 1, cYellow);
@@ -4133,37 +4145,37 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     drawSlantedSideTile(ais.at(0).hand.at(k), px, py, 42.0f, stepY, isWinCard, false);
                 }
             } else {
-                // 俯视竖立牌墙：右侧斜立翠绿牌背 + 顶部窄象牙白牌顶（隐藏内侧牌面）+ 最后一张实心封底
+                // 下家俯视立体牌墙：白色棱形牌顶在靠角色外侧，翠绿牌背在靠牌河内侧 + 最后一张实心封底
                 float stepY = 17.0f, startY = 290.0f - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
-                    float y1 = startY + k * stepY, y2 = y1 + stepY - 1.5f;
+                    float y1 = startY + k * stepY, y2 = y1 + stepY - 1.0f;
                     float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
                     float xOut1 = 1044.0f + 208.0f * t1, xOut2 = 1044.0f + 208.0f * t2;
-                    float greenW = 24.0f + 6.0f * t1; // 外侧翠绿牌背宽面
-                    float topW   = 7.0f + 2.0f * t1;  // 顶部象牙白窄边
-                    float hLift  = 14.0f;             // 竖立抬高高度
+                    float whiteW = 9.0f + 2.5f * t1;  // 靠角色外侧的象牙白棱形牌顶
+                    float greenW = 22.0f + 5.5f * t1; // 靠牌河内侧的翠绿牌背立面
+                    float hLift  = 15.0f;
 
                     // 1. 桌面接触阴影
-                    drawQuad(xOut1 - greenW - topW - 6, y1 + 4, xOut1 - 2, y1 + 2,
-                             xOut2 - 2, y2 + 2, xOut2 - greenW - topW - 6, y2 + 4, {6, 18, 12, 175});
-                    // 2. 外侧翠绿牌背（面向AI角色的大绿背）
-                    drawQuad(xOut1 - greenW, y1 - hLift + 2, xOut1, y1 - hLift,
-                             xOut2, y2 - hLift, xOut2 - greenW, y2 - hLift + 2, {18, 138, 72, 255});
-                    // 3. 顶部象牙白牌顶厚度窄条
-                    drawQuad(xOut1 - greenW - topW, y1 - hLift + 3, xOut1 - greenW, y1 - hLift + 2,
-                             xOut2 - greenW, y2 - hLift + 2, xOut2 - greenW - topW, y2 - hLift + 3, {246, 244, 234, 255});
+                    drawQuad(xOut1 - whiteW - greenW - 6, y1 + 5, xOut1 - 2, y1 + 2,
+                             xOut2 - 2, y2 + 2, xOut2 - whiteW - greenW - 6, y2 + 5, {6, 18, 12, 175});
+                    // 2. 靠角色外侧的象牙白棱形牌顶（随透视线倾斜成平行四边形棱形）
+                    drawQuad(xOut1 - whiteW, y1 - hLift + 2, xOut1, y1 - hLift,
+                             xOut2, y2 - hLift, xOut2 - whiteW, y2 - hLift + 2, {248, 246, 236, 255});
+                    // 3. 靠牌河内侧的翠绿玉背斜立面
+                    drawQuad(xOut1 - whiteW - greenW, y1 - hLift + 5, xOut1 - whiteW, y1 - hLift + 2,
+                             xOut2 - whiteW, y2 - hLift + 2, xOut2 - whiteW - greenW, y2 - hLift + 5, {18, 138, 72, 255});
                     // 4. 牌缝清晰分隔线
-                    SDL_SetRenderDrawColor(ren, 10, 70, 38, 255);
-                    SDL_RenderDrawLine(ren, (int)(xOut1 - greenW), (int)(y1 - hLift + 2), (int)xOut1, (int)(y1 - hLift));
                     SDL_SetRenderDrawColor(ren, 165, 158, 142, 255);
-                    SDL_RenderDrawLine(ren, (int)(xOut1 - greenW - topW), (int)(y1 - hLift + 3), (int)(xOut1 - greenW), (int)(y1 - hLift + 2));
+                    SDL_RenderDrawLine(ren, (int)(xOut1 - whiteW), (int)(y1 - hLift + 2), (int)xOut1, (int)(y1 - hLift));
+                    SDL_SetRenderDrawColor(ren, 10, 70, 38, 255);
+                    SDL_RenderDrawLine(ren, (int)(xOut1 - whiteW - greenW), (int)(y1 - hLift + 5), (int)(xOut1 - whiteW), (int)(y1 - hLift + 2));
 
-                    // 5. 最后一张牌封实南侧端面立壁，彻底杜绝镂空！
+                    // 5. 最后一张牌封实南侧端面立壁，绝不镂空
                     if (k == cnt - 1) {
-                        drawQuad(xOut2 - greenW, y2 - hLift + 2, xOut2, y2 - hLift,
-                                 xOut2, y2, xOut2 - greenW, y2 + 2, {13, 102, 54, 255});
-                        drawQuad(xOut2 - greenW - topW, y2 - hLift + 3, xOut2 - greenW, y2 - hLift + 2,
-                                 xOut2 - greenW, y2 + 2, xOut2 - greenW - topW, y2 + 3, {218, 212, 194, 255});
+                        drawQuad(xOut2 - whiteW, y2 - hLift + 2, xOut2, y2 - hLift,
+                                 xOut2, y2, xOut2 - whiteW, y2 + 2, {218, 212, 194, 255});
+                        drawQuad(xOut2 - whiteW - greenW, y2 - hLift + 5, xOut2 - whiteW, y2 - hLift + 2,
+                                 xOut2 - whiteW, y2 + 2, xOut2 - whiteW - greenW, y2 + 5, {13, 102, 54, 255});
                     }
                 }
             }
@@ -4259,17 +4271,17 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         drawSeatRiver(2); // 上家牌河
         drawSeatRiver(0); // 下家牌河
 
-        // 四家红金【庄】字徽章显示
-        auto drawDealerBadge = [&](int bx, int by) {
-            SDL_Rect db = {bx, by, 54, 24};
+        // 四家红金【庄】字徽章显示（紧挨上家/下家徽章右侧并排；玩家坐庄时落在第一张手牌正上方）
+        auto drawDealerBadge = [&](int bx, int by, int h = 20) {
+            SDL_Rect db = {bx, by, 52, h};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &db);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &db);
-            drawText(ren, fontSmall, streakCount > 0 ? ("连" + std::to_string(streakCount) + "庄") : "庄家", bx + 6, by + 1, cGold);
+            drawText(ren, fontSmall, streakCount > 0 ? ("连" + std::to_string(streakCount) + "庄") : "庄家", bx + 5, by - 1, cGold);
         };
-        if (dealerSeat == 1) drawDealerBadge(375, 42);
-        else if (dealerSeat == 2) drawDealerBadge(152, 220);
-        else if (dealerSeat == 0) drawDealerBadge(1074, 220);
-        else if (dealerSeat == 3) drawDealerBadge(30, 496);
+        if (dealerSeat == 1) drawDealerBadge(352, 102, 20);      // 紧挨【对家】(408, 102) 左侧并排
+        else if (dealerSeat == 2) drawDealerBadge(106, 220, 20); // 紧挨【上家】(54, 220) 右侧并排
+        else if (dealerSeat == 0) drawDealerBadge(1202, 220, 20);// 紧挨【下家】(1150, 220) 右侧并排
+        else if (dealerSeat == 3) drawDealerBadge(115, 550, 22); // 玩家坐庄：稳稳落在第一张手牌正上方
         if (gameMode == 7) {
             auto drawKnockBadge = [&](int kx, int ky) {
                 SDL_Rect kb = {kx, ky, 66, 24};
