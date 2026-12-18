@@ -4055,31 +4055,38 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     drawSlantedSideTile(ais.at(2).hand.at(k), px, py, 42.0f, stepY, isWinCard, true);
                 }
             } else {
-                // 真正耸立在桌面上的 3D 麻将立牌（22px 竖直高度 + 顶部象牙白厚度 + 外侧翠绿背 + 桌面投影）
+                // 俯视竖立牌墙：左侧斜立翠绿牌背 + 顶部窄象牙白牌顶（隐藏内侧牌面）+ 最后一张实心封底
                 float stepY = 17.0f, startY = leftHandCenterY - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
-                    float y1 = startY + k * stepY, y2 = y1 + stepY - 1.5f;
+                    float y1 = startY + k * stepY, y2 = y1 + stepY - 1.0f;
                     float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
                     float xOut1 = 236.0f - 208.0f * t1, xOut2 = 236.0f - 208.0f * t2;
-                    float greenW = 18.0f + 5.0f * t1, boneW = 9.0f + 2.0f * t1;
-                    float hStand = 22.0f; // 向上耸立 22 像素高度，一眼看出牌是立着的！
-                    // 1. 桌面接触投影
-                    drawQuad(xOut1 + 2, y1 + 3, xOut1 + greenW + boneW + 8, y1 + 6,
-                             xOut2 + greenW + boneW + 8, y2 + 6, xOut2 + 2, y2 + 3, {6, 18, 12, 175});
-                    // 2. 外侧翠绿牌背竖立墙身
-                    drawQuad(xOut1, y1 - hStand, xOut1 + greenW, y1 - hStand + 2,
-                             xOut2 + greenW, y2 - hStand + 2, xOut2, y2 - hStand, {20, 144, 76, 255});
-                    // 3. 顶部象牙白骨质牌顶（俯视可见的厚实白边）
-                    drawQuad(xOut1 + greenW, y1 - hStand + 2, xOut1 + greenW + boneW, y1 - hStand + 3,
-                             xOut2 + greenW + boneW, y2 - hStand + 3, xOut2 + greenW, y2 - hStand + 2, {248, 246, 236, 255});
-                    // 4. 朝向桌心的象牙白立面墙身
-                    drawQuad(xOut1 + greenW + boneW, y1 - hStand + 3, xOut1 + greenW + boneW, y1 + 3,
-                             xOut2 + greenW + boneW, y2 + 3, xOut2 + greenW + boneW, y2 - hStand + 3, {218, 212, 194, 255});
-                    // 清晰牌缝暗线
-                    SDL_SetRenderDrawColor(ren, 12, 74, 40, 255);
-                    SDL_RenderDrawLine(ren, (int)xOut1, (int)(y1 - hStand), (int)(xOut1 + greenW), (int)(y1 - hStand + 2));
-                    SDL_SetRenderDrawColor(ren, 160, 154, 138, 255);
-                    SDL_RenderDrawLine(ren, (int)(xOut1 + greenW), (int)(y1 - hStand + 2), (int)(xOut1 + greenW + boneW), (int)(y1 - hStand + 3));
+                    float greenW = 24.0f + 6.0f * t1; // 外侧翠绿牌背宽面
+                    float topW   = 7.0f + 2.0f * t1;  // 顶部象牙白窄边
+                    float hLift  = 14.0f;             // 竖立抬高高度
+
+                    // 1. 桌面接触阴影
+                    drawQuad(xOut1 + 2, y1 + 2, xOut1 + greenW + topW + 6, y1 + 4,
+                             xOut2 + greenW + topW + 6, y2 + 4, xOut2 + 2, y2 + 2, {6, 18, 12, 175});
+                    // 2. 外侧翠绿牌背（面向AI角色的大绿背）
+                    drawQuad(xOut1, y1 - hLift, xOut1 + greenW, y1 - hLift + 2,
+                             xOut2 + greenW, y2 - hLift + 2, xOut2, y2 - hLift, {18, 138, 72, 255});
+                    // 3. 顶部象牙白牌顶厚度窄条
+                    drawQuad(xOut1 + greenW, y1 - hLift + 2, xOut1 + greenW + topW, y1 - hLift + 3,
+                             xOut2 + greenW + topW, y2 - hLift + 3, xOut2 + greenW, y2 - hLift + 2, {246, 244, 234, 255});
+                    // 4. 牌缝清晰分隔线
+                    SDL_SetRenderDrawColor(ren, 10, 70, 38, 255);
+                    SDL_RenderDrawLine(ren, (int)xOut1, (int)(y1 - hLift), (int)(xOut1 + greenW), (int)(y1 - hLift + 2));
+                    SDL_SetRenderDrawColor(ren, 165, 158, 142, 255);
+                    SDL_RenderDrawLine(ren, (int)(xOut1 + greenW), (int)(y1 - hLift + 2), (int)(xOut1 + greenW + topW), (int)(y1 - hLift + 3));
+
+                    // 5. 最后一张牌封实南侧端面立壁，彻底杜绝镂空！
+                    if (k == cnt - 1) {
+                        drawQuad(xOut2, y2 - hLift, xOut2 + greenW, y2 - hLift + 2,
+                                 xOut2 + greenW, y2 + 2, xOut2, y2, {13, 102, 54, 255});
+                        drawQuad(xOut2 + greenW, y2 - hLift + 2, xOut2 + greenW + topW, y2 - hLift + 3,
+                                 xOut2 + greenW + topW, y2 + 3, xOut2 + greenW, y2 + 2, {218, 212, 194, 255});
+                    }
                 }
             }
         }
@@ -4126,26 +4133,38 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     drawSlantedSideTile(ais.at(0).hand.at(k), px, py, 42.0f, stepY, isWinCard, false);
                 }
             } else {
-                // 真正耸立在桌面上的 3D 麻将立牌（22px 竖直高度 + 顶部象牙白厚度 + 外侧翠绿背 + 桌面投影）
+                // 俯视竖立牌墙：右侧斜立翠绿牌背 + 顶部窄象牙白牌顶（隐藏内侧牌面）+ 最后一张实心封底
                 float stepY = 17.0f, startY = 290.0f - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float y1 = startY + k * stepY, y2 = y1 + stepY - 1.5f;
                     float t1 = (y1 - 144.0f) / 576.0f, t2 = (y2 - 144.0f) / 576.0f;
                     float xOut1 = 1044.0f + 208.0f * t1, xOut2 = 1044.0f + 208.0f * t2;
-                    float greenW = 18.0f + 5.0f * t1, boneW = 9.0f + 2.0f * t1;
-                    float hStand = 22.0f;
-                    drawQuad(xOut1 - greenW - boneW - 8, y1 + 6, xOut1 - 2, y1 + 3,
-                             xOut2 - 2, y2 + 3, xOut2 - greenW - boneW - 8, y2 + 6, {6, 18, 12, 175});
-                    drawQuad(xOut1 - greenW, y1 - hStand + 2, xOut1, y1 - hStand,
-                             xOut2, y2 - hStand, xOut2 - greenW, y2 - hStand + 2, {20, 144, 76, 255});
-                    drawQuad(xOut1 - greenW - boneW, y1 - hStand + 3, xOut1 - greenW, y1 - hStand + 2,
-                             xOut2 - greenW, y2 - hStand + 2, xOut2 - greenW - boneW, y2 - hStand + 3, {248, 246, 236, 255});
-                    drawQuad(xOut1 - greenW - boneW, y1 - hStand + 3, xOut1 - greenW - boneW, y1 + 3,
-                             xOut2 - greenW - boneW, y2 + 3, xOut2 - greenW - boneW, y2 - hStand + 3, {218, 212, 194, 255});
-                    SDL_SetRenderDrawColor(ren, 12, 74, 40, 255);
-                    SDL_RenderDrawLine(ren, (int)(xOut1 - greenW), (int)(y1 - hStand + 2), (int)xOut1, (int)(y1 - hStand));
-                    SDL_SetRenderDrawColor(ren, 160, 154, 138, 255);
-                    SDL_RenderDrawLine(ren, (int)(xOut1 - greenW - boneW), (int)(y1 - hStand + 3), (int)(xOut1 - greenW), (int)(y1 - hStand + 2));
+                    float greenW = 24.0f + 6.0f * t1; // 外侧翠绿牌背宽面
+                    float topW   = 7.0f + 2.0f * t1;  // 顶部象牙白窄边
+                    float hLift  = 14.0f;             // 竖立抬高高度
+
+                    // 1. 桌面接触阴影
+                    drawQuad(xOut1 - greenW - topW - 6, y1 + 4, xOut1 - 2, y1 + 2,
+                             xOut2 - 2, y2 + 2, xOut2 - greenW - topW - 6, y2 + 4, {6, 18, 12, 175});
+                    // 2. 外侧翠绿牌背（面向AI角色的大绿背）
+                    drawQuad(xOut1 - greenW, y1 - hLift + 2, xOut1, y1 - hLift,
+                             xOut2, y2 - hLift, xOut2 - greenW, y2 - hLift + 2, {18, 138, 72, 255});
+                    // 3. 顶部象牙白牌顶厚度窄条
+                    drawQuad(xOut1 - greenW - topW, y1 - hLift + 3, xOut1 - greenW, y1 - hLift + 2,
+                             xOut2 - greenW, y2 - hLift + 2, xOut2 - greenW - topW, y2 - hLift + 3, {246, 244, 234, 255});
+                    // 4. 牌缝清晰分隔线
+                    SDL_SetRenderDrawColor(ren, 10, 70, 38, 255);
+                    SDL_RenderDrawLine(ren, (int)(xOut1 - greenW), (int)(y1 - hLift + 2), (int)xOut1, (int)(y1 - hLift));
+                    SDL_SetRenderDrawColor(ren, 165, 158, 142, 255);
+                    SDL_RenderDrawLine(ren, (int)(xOut1 - greenW - topW), (int)(y1 - hLift + 3), (int)(xOut1 - greenW), (int)(y1 - hLift + 2));
+
+                    // 5. 最后一张牌封实南侧端面立壁，彻底杜绝镂空！
+                    if (k == cnt - 1) {
+                        drawQuad(xOut2 - greenW, y2 - hLift + 2, xOut2, y2 - hLift,
+                                 xOut2, y2, xOut2 - greenW, y2 + 2, {13, 102, 54, 255});
+                        drawQuad(xOut2 - greenW - topW, y2 - hLift + 3, xOut2 - greenW, y2 - hLift + 2,
+                                 xOut2 - greenW, y2 + 2, xOut2 - greenW - topW, y2 + 3, {218, 212, 194, 255});
+                    }
                 }
             }
             for (size_t idx = 0; idx < ais.at(0).melds.size(); ++idx) {
