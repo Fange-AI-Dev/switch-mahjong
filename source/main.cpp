@@ -588,6 +588,7 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
         if (hzCnt == 4) { mult += 6; desc += " + 四红中大喜(+6倍)"; }
         else if (hzCnt == 0) { mult += 2; desc += " + 无红中硬胡(+2倍)"; }
         if (isGangBloom) { mult += 2; desc += " + 杠上开花(+2倍)"; }
+        if (isChiitoi) { mult += 2; desc += " + 七对子(+2倍)"; }
         if (isFlush) { mult += 3; desc += " + 清一色(+3倍)"; }
 
         for (int k = 0; k < 4 && !wall.empty(); ++k) {
@@ -2037,7 +2038,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     removeOneTile(ais.at(w).hand, lastDiscard.suit, lastDiscard.val);
                 }
             } else {
-                // 修复血流成河自摸胡牌后手牌多出1张(变14/15张相公)导致牌错乱丢失的Bug：移除最后自摸的胡牌张！
                 if (w == 3) {
                     if (!playerHand.empty()) playerHand.pop_back();
                     std::sort(playerHand.begin(), playerHand.end());
@@ -2045,17 +2045,15 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     if (!ais.at(w).hand.empty()) ais.at(w).hand.pop_back();
                 }
             }
-            // 安全校验：确保胡牌者手牌严格保持 3n+1 张（绝不出现12张丢牌或14张相公）
-            size_t expectedStandCnt = 13 - playerMelds.size() * 3;
-            if (w == 3 && playerHand.size() > expectedStandCnt) {
-                playerHand.resize(expectedStandCnt);
+            // 强制铁律校验：血流/血战胡牌后，手牌必须严格等于 13 - 副露数*3（否则会因多1张牌而每轮无限报自摸！）
+            if (w == 3) {
+                size_t expectedStandCnt = (playerMelds.size() <= 4) ? (13 - playerMelds.size() * 3) : 1;
+                while (playerHand.size() > expectedStandCnt) playerHand.pop_back();
                 std::sort(playerHand.begin(), playerHand.end());
             } else if (w >= 0 && w < 3) {
-                size_t aiExpected = 13 - ais.at(w).melds.size() * 3;
-                if (ais.at(w).hand.size() > aiExpected) {
-                    ais.at(w).hand.resize(aiExpected);
-                    std::sort(ais.at(w).hand.begin(), ais.at(w).hand.end());
-                }
+                size_t aiExpected = (ais.at(w).melds.size() <= 4) ? (13 - ais.at(w).melds.size() * 3) : 1;
+                while (ais.at(w).hand.size() > aiExpected) ais.at(w).hand.pop_back();
+                std::sort(ais.at(w).hand.begin(), ais.at(w).hand.end());
             }
 
             int nxt = nextActiveSeat(w);
@@ -3212,15 +3210,16 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             (gameMode == 7 && seatKnocked[3])
         );
         if (phase == 0 && isPlayerLockedAuto) {
+            bool validTileCount = (playerHand.size() + playerMelds.size() * 3 == 14);
             bool noVoid = !hasVoidTiles(playerHand, voidSuit.at(3));
-            bool canSelfHu = noVoid && canSeatWin(playerHand, allow7);
-            if (canSelfHu && gameMode == 4 && playerXueliuAuto) {
-                kDown |= HidNpadButton_Y;
-            } else if (!canSelfHu) {
-                static Uint32 lockAutoTick = 0;
-                if (lockAutoTick == 0) lockAutoTick = SDL_GetTicks();
-                if (SDL_GetTicks() - lockAutoTick >= 650) {
-                    lockAutoTick = 0;
+            bool canSelfHu = validTileCount && noVoid && canSeatWin(playerHand, allow7);
+            static Uint32 lockAutoTick = 0;
+            if (lockAutoTick == 0) lockAutoTick = SDL_GetTicks();
+            if (SDL_GetTicks() - lockAutoTick >= 650) {
+                lockAutoTick = 0;
+                if (canSelfHu && gameMode == 4 && playerXueliuAuto) {
+                    kDown |= HidNpadButton_Y;
+                } else {
                     cursor = (int)playerHand.size() - 1;
                     kDown |= HidNpadButton_A;
                 }
@@ -3405,6 +3404,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     }
 
                     bool aiNoVoid = !hasVoidTiles(ai.hand, voidSuit.at(turn));
+                    if (gameMode == 7 && !seatKnocked[turn] && aiNoVoid && canSeatWin(ai.hand, allow7)) {
+                        seatKnocked[turn] = true;
+                        ai.bubble = ai.knockLine;
+                    }
                     if (aiNoVoid && (gameMode != 7 || seatKnocked[turn]) && canSeatWin(ai.hand, allow7)) {
                         ai.bubble = ai.huLine;
                         playAiActionVoice(ai, ai.huVoice, "hu", gSfxHu, true);
@@ -4227,6 +4230,18 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             if (seatKnocked[2]) drawKnockBadge(140, 184);
             if (seatKnocked[0]) drawKnockBadge(1074, 184);
             if (seatKnocked[3]) drawKnockBadge(92, 496);
+        }
+        if (gameMode == 2 || gameMode == 4) {
+            auto drawWonBadge = [&](int wx, int wy) {
+                SDL_Rect wb = {wx, wy, 66, 24};
+                SDL_SetRenderDrawColor(ren, 180, 83, 9, 255); SDL_RenderFillRect(ren, &wb);
+                SDL_SetRenderDrawColor(ren, 254, 240, 138, 255); SDL_RenderDrawRect(ren, &wb);
+                drawText(ren, fontSmall, gameMode == 4 ? "连胡中" : "已胡牌", wx + 6, wy + 1, cYellow);
+            };
+            if (hasWonSeat[1] || (gameMode == 4 && std::find_if(xuezhanLogs.begin(), xuezhanLogs.end(), [&](const std::string& s){ return s.find(ais[1].name) != std::string::npos; }) != xuezhanLogs.end())) drawWonBadge(375, 70);
+            if (hasWonSeat[2] || (gameMode == 4 && std::find_if(xuezhanLogs.begin(), xuezhanLogs.end(), [&](const std::string& s){ return s.find(ais[2].name) != std::string::npos; }) != xuezhanLogs.end())) drawWonBadge(165, 226);
+            if (hasWonSeat[0] || (gameMode == 4 && std::find_if(xuezhanLogs.begin(), xuezhanLogs.end(), [&](const std::string& s){ return s.find(ais[0].name) != std::string::npos; }) != xuezhanLogs.end())) drawWonBadge(1055, 226);
+            if (hasWonSeat[3] || playerXueliuAuto) drawWonBadge(92, 496);
         }
 
         if (phase == 5) {
