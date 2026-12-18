@@ -1678,7 +1678,12 @@ int main(int argc, char* argv[]) {
             std::string path = "voices/ai" + std::to_string(ai.charId) + "_" + suffix + ".wav";
             slot = Mix_LoadWAV(getAssetPath(path).c_str());
         }
-        playVoice(slot, fallback, interrupt);
+        if (slot) {
+            playVoice(slot, nullptr, interrupt);
+        } else if (fallback) {
+            // 若该角色暂无独立人声，改播中性牌桌落牌音效，绝不播成玩家自己的自摸/吃碰人声
+            playSfx(gSfxPlay);
+        }
     };
 
     auto playAiTileVoice = [&](AIPlayer& ai, const Tile& out) {
