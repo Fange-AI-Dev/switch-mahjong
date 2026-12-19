@@ -1,0 +1,27 @@
+CXX = clang++
+FRAMEWORK_PATHS = -F/Library/Frameworks -F$(HOME)/Library/Frameworks
+INCLUDE_PATHS = -I/Library/Frameworks/SDL2.framework/Headers \
+                -I/Library/Frameworks/SDL2_image.framework/Headers \
+                -I/Library/Frameworks/SDL2_ttf.framework/Headers \
+                -I/Library/Frameworks/SDL2_mixer.framework/Headers \
+                -I$(HOME)/Library/Frameworks/SDL2.framework/Headers \
+                -I$(HOME)/Library/Frameworks/SDL2_image.framework/Headers \
+                -I$(HOME)/Library/Frameworks/SDL2_ttf.framework/Headers \
+                -I$(HOME)/Library/Frameworks/SDL2_mixer.framework/Headers
+
+CXXFLAGS = -std=c++17 -O2 -Wall $(FRAMEWORK_PATHS) $(INCLUDE_PATHS)
+LDFLAGS = $(FRAMEWORK_PATHS) \
+          -framework SDL2 -framework SDL2_image -framework SDL2_ttf -framework SDL2_mixer \
+          -Wl,-rpath,/Library/Frameworks -Wl,-rpath,$(HOME)/Library/Frameworks -Wl,-rpath,@loader_path/Frameworks
+
+TARGET = mahjong_mac
+SRC = source/main.cpp
+
+all: $(TARGET)
+
+$(TARGET): $(SRC)
+	$(CXX) $(CXXFLAGS) $(SRC) $(LDFLAGS) -o $(TARGET)
+
+clean:
+	rm -f $(TARGET)
+
