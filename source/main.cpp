@@ -4168,7 +4168,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 254, 243, 175, 245); SDL_RenderFillRect(ren, &rBub);
             SDL_SetRenderDrawColor(ren, 217, 155, 38, 255); SDL_RenderDrawRect(ren, &rBub);
-            drawQuad(1210, 136, 1202, 128, 1216, 128, 1210, 136, {254, 243, 175, 255});
+            // 尖角从气泡正下方指向右下方自己的头像 (1202, 184)
+            drawQuad(1202, 128, 1194, 136, 1210, 136, 1202, 128, {254, 243, 175, 255});
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
             drawTextWrapped(ren, fontSmall, ais.at(0).bubble, rBub.x + 8, rBub.y + 8, rBub.w - 16, cDark);
 
@@ -4337,7 +4338,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             drawText(ren, fontSmall, streakCount > 0 ? ("连" + std::to_string(streakCount) + "庄") : "庄家", bx + 5, by - 1, cGold);
         };
         if (dealerSeat == 1) drawDealerBadge(352, 102, 20);      // 紧挨【对家】(408, 102) 左侧并排
-        else if (dealerSeat == 2) drawDealerBadge(106, 220, 20); // 紧挨【上家】(54, 220) 右侧并排
+        else if (dealerSeat == 2) drawDealerBadge(102, 219, 20); // 紧挨【上家】(54, 220) 右侧并排，x微调至102，完全不压下方名字框边框
         else if (dealerSeat == 0) drawDealerBadge(1202, 220, 20);// 紧挨【下家】(1150, 220) 右侧并排
         else if (dealerSeat == 3) drawDealerBadge(115, 534, 22); // 玩家坐庄：稳稳落在第一张手牌正上方
         if (gameMode == 7) {
