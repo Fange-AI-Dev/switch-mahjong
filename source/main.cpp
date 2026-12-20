@@ -3745,30 +3745,15 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             float fyTop = yTop - liftY;
             float fyBot = yBot - liftY;
 
-            // 2. 朝向桌心内侧的立体侧壁（上半部分象牙白骨质 + 下半部分翡翠绿玉背，形成明确的菱形侧面厚度！）
-            if (isLeft) {
-                float xEdgeTop = xTop + w;
-                float xEdgeBot = xBot + w;
-                // 象牙白上层侧壁
-                fillPoly4(xEdgeTop, fyTop, xEdgeTop + thickX, fyTop + 3.5f,
-                          xEdgeBot + thickX, fyBot + 3.5f, xEdgeBot, fyBot, {236, 230, 214, 255});
-                // 翡翠绿下层底座侧壁
-                fillPoly4(xEdgeTop + thickX, fyTop + 3.5f, xEdgeTop + thickX, yTop,
-                          xEdgeBot + thickX, yBot, xEdgeBot + thickX, fyBot + 3.5f, {16, 124, 68, 255});
-                // 南侧底端面立体厚度（封实每张牌下沿，彻底告别纸片！）
-                fillPoly4(xBot, fyBot, xEdgeBot, fyBot,
-                          xEdgeBot + thickX, yBot, xBot, yBot, {205, 198, 180, 255});
-            } else {
-                float xEdgeTop = xTop;
-                float xEdgeBot = xBot;
-                fillPoly4(xEdgeTop + thickX, fyTop + 3.5f, xEdgeTop, fyTop,
-                          xEdgeBot, fyBot, xEdgeBot + thickX, fyBot + 3.5f, {236, 230, 214, 255});
-                fillPoly4(xEdgeTop + thickX, fyTop + 3.5f, xEdgeTop + thickX, yTop,
-                          xEdgeBot + thickX, yBot, xEdgeBot + thickX, fyBot + 3.5f, {16, 124, 68, 255});
-                fillPoly4(xBot, fyBot, xBot + w, fyBot,
-                          xBot + w, yBot, xBot + thickX, yBot, {205, 198, 180, 255});
-            }
-
+            // 2. 浑然一体实体3D侧壁与底端面
+            float ox = isLeft ? 4.5f : -4.5f;
+            float xET = isLeft ? (xTop + w) : xTop, xEB = isLeft ? (xBot + w) : xBot;
+            fillPoly4(xET, fyTop, xET + ox, fyTop + 3.5f, xEB + ox, fyBot + 3.5f, xEB, fyBot, {234, 228, 212, 255});
+            fillPoly4(xET + ox, fyTop + 3.5f, xET + ox, fyTop + 7.5f, xEB + ox, fyBot + 7.5f, xEB + ox, fyBot + 3.5f, {16, 132, 68, 255});
+            fillPoly4(xBot, fyBot, xBot + w, fyBot, xBot + w + ox, fyBot + 3.8f, xBot + ox, fyBot + 3.8f, {224, 218, 202, 255});
+            fillPoly4(xBot + ox, fyBot + 3.8f, xBot + w + ox, fyBot + 3.8f, xBot + w + ox, fyBot + 7.5f, xBot + ox, fyBot + 7.5f, {14, 114, 58, 255});
+            SDL_SetRenderDrawColor(ren, 10, 72, 38, 255);
+            SDL_RenderDrawLine(ren, (int)(xBot + ox), (int)(fyBot + 7.5f), (int)(xBot + w + ox), (int)(fyBot + 7.5f));
             // 3. 顶层斜切抛光牌面贴图
             SDL_Color c{255, 255, 255, 255};
             float vMax = 52.0f / 58.0f;
@@ -4001,7 +3986,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             for (int k = 0; k < perSide; ++k) {
                 int idx = 1 * perSide + k;
                 int yP = 338 + (perSide * 14) / 2 - (k + 1) * 14;
-                int xP = (int)std::round(932.0f + (yP - 180.0f) * 0.145f);
+                int xP = 965 + (perSide - 1 - k) * 2;
                 drawRealisticStack(xP, yP, 25, 13, stackPresent[idx][0], stackPresent[idx][1], false);
             }
             for (int k = 0; k < perSide; ++k) {
@@ -4012,7 +3997,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             for (int k = 0; k < perSide; ++k) {
                 int idx = 3 * perSide + k;
                 int yP = 338 - (perSide * 14) / 2 + k * 14;
-                int xP = (int)std::round(322.0f - (yP - 180.0f) * 0.145f);
+                int xP = 290 - k * 2;
                 drawRealisticStack(xP, yP, 25, 13, stackPresent[idx][0], stackPresent[idx][1], false);
             }
         }
@@ -4029,7 +4014,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         };
         auto drawSideBubble = [&](SDL_Rect b, const std::string& msg, bool pointLeft) {
-            int r = 12;
+            int r = 16;
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 254, 243, 175, 245);
             SDL_Rect bodyH = {b.x + r, b.y, b.w - 2 * r, b.h};
@@ -4169,7 +4154,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 const auto& m = ais.at(2).melds.at(idx);
                 float baseY = 152.0f + idx * 82.0f;
                 for (size_t k = 0; k < m.tiles.size(); ++k) {
-                    float ty = baseY + k * 24.0f;
+                    float ty = baseY + k * 24.5f;
                     float tx = 236.0f - (ty - 144.0f) * 0.36f;
                     if (m.type == 3 && (k == 0 || k == 3)) drawTileBack3D(ren, {(int)tx, (int)ty, 36, 16}, 1);
                     else {
@@ -4188,7 +4173,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
             float leftHandCenterY = ais.at(2).melds.empty() ? 335.0f : (365.0f + ais.at(2).melds.size() * 28.0f);
             if (phase == 3) {
-                float stepY = std::min(21.0f, 265.0f / std::max(1, cnt));
+                float stepY = std::min(24.5f, 310.0f / std::max(1, cnt));
                 float startY = 318.0f - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float py = startY + k * stepY;
@@ -4267,7 +4252,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 cnt = (el < 1400) ? 0 : std::min(cnt, ((int)((el - 1400) / 220) + 1) * 4);
             }
             if (phase == 3) {
-                float stepY = std::min(21.0f, 265.0f / std::max(1, cnt));
+                float stepY = std::min(24.5f, 310.0f / std::max(1, cnt));
                 float startY = 318.0f - (cnt * stepY) * 0.5f;
                 for (int k = 0; k < cnt; ++k) {
                     float py = startY + (cnt - 1 - k) * stepY;
