@@ -2129,7 +2129,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         if (gameMode == 4 && w == 3) playerXueliuAuto = true;
         xuezhanLogs.push_back(res.title + " (+" + std::to_string(totalWin) + ") [" + res.details + "]");
 
-        if ((gameMode == 2 && activeUnwonCount() <= 1) || wall.empty()) {
+        bool anyBrokeMid = (playerScore <= 0 || ais.at(0).score <= 0 || ais.at(1).score <= 0 || ais.at(2).score <= 0);
+        if (anyBrokeMid || (gameMode == 2 && activeUnwonCount() <= 1) || wall.empty()) {
             lastWinResult = res;
             std::string mTag = (gameMode == 4) ? "四川血流成河" : "四川血战到底";
             lastWinResult.title = mTag + "・本局总结算 (共 " + std::to_string(xuezhanLogs.size()) + " 次胡/杠)";
@@ -3131,7 +3132,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_RenderPresent(ren);
             continue;
         }
-        if (kDown & HidNpadButton_Minus) { hasPausedGame = true; inMenu = true; playSfx(gSfxPlay); continue; }
+        if (kDown & HidNpadButton_Minus) { hasPausedGame = !matchOverByBankrupt; inMenu = true; playSfx(gSfxPlay); continue; }
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         if (gameTopFocus >= 0) {
             if (btnLeft || btnRight) {
@@ -3144,7 +3145,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
             if (kDown & HidNpadButton_A) {
                 if (gameTopFocus == 0) { showSettings = true; settingsCursor = 0; confirmExitMode = false; }
-                else { hasPausedGame = true; inMenu = true; menuTopFocus = -1; }
+                else { hasPausedGame = !matchOverByBankrupt; inMenu = true; menuTopFocus = -1; }
                 gameTopFocus = -1;
                 playSfx(gSfxPlay);
                 continue;
