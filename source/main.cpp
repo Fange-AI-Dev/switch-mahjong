@@ -613,7 +613,6 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
         if (isSelfDraw) { mult += 1; desc += " + 自摸(+1倍)"; }
         if (isGangBloom) { mult += 2; desc += " + 杠上开花(+2倍)"; }
         if (isChiitoi) { mult += 2; desc += " + 七对子(+2倍)"; }
-        else if (isToitoi) { mult += 1; desc += " + 碰碰胡(+1倍)"; }
         if (isFlush) { mult += 3; desc += " + 清一色(+3倍)"; }
         else if (isHalfFlush) { mult += 1; desc += " + 混一色(+1倍)"; }
 
@@ -675,7 +674,15 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
         if (hzCnt == 4) { mult += 6; desc += " + 四红中大喜(+6倍)"; }
         else if (hzCnt == 0) { mult += 2; desc += " + 无红中硬胡(+2倍)"; }
         if (isGangBloom) { mult += 2; desc += " + 杠上开花(+2倍)"; }
-        if (isChiitoi) { mult += 2; desc += " + 七对子(+2倍)"; }
+        bool isHzSevenPairs = isChiitoi;
+        if (!isHzSevenPairs && melds.empty() && hand.size() == 14) {
+            std::map<int, int> pCnt;
+            int oddC = 0;
+            for (const auto& t : hand) if (!(t.suit == 3 && t.val == 5)) pCnt[t.suit * 100 + t.val]++;
+            for (const auto& kv : pCnt) if (kv.second % 2 != 0) oddC++;
+            if (hzCnt >= oddC) isHzSevenPairs = true;
+        }
+        if (isHzSevenPairs) { mult += 2; desc += " + 七对子(+2倍)"; }
         if (isFlush) { mult += 3; desc += " + 清一色(+3倍)"; }
 
         for (int k = 0; k < 4 && !wall.empty(); ++k) {
@@ -727,26 +734,50 @@ WinResult evaluateWinFull(int winnerSeat, const std::string& winnerName, const s
         int hunCnt = 0;
         for (const auto& t : hand) if (t == doraTile) hunCnt++;
 
-        // 检测一条龙 (同花色1~9齐全)
+        // 严谨检测一条龙：必须从立牌 hand 中真实扣除同花色 1~9（缺张可用混儿牌补），且剩余手牌仍能合法胡牌！
         bool hasDragonLine = false;
         int dragonSuit = -1;
         for (int s = 0; s < 3; ++s) {
-            int covered = 0;
+            std::vector<Tile> rem = hand;
+            int needHun = 0;
             for (int v = 1; v <= 9; ++v) {
-                bool found = false;
-                for (const auto& t : hand) if (t.suit == s && t.val == v) { found = true; break; }
-                if (!found) {
-                    for (const auto& m : melds) for (const auto& t : m.tiles) if (t.suit == s && t.val == v) { found = true; break; }
+                bool removed = false;
+                for (auto it = rem.begin(); it != rem.end(); ++it) {
+                    if (it->suit == s && it->val == v && !(*it == doraTile)) {
+                        rem.erase(it);
+                        removed = true;
+                        break;
+                    }
                 }
-                if (found) covered++;
+                if (!removed) needHun++;
             }
-            if (covered + hunCnt >= 9 && covered >= 7) { hasDragonLine = true; dragonSuit = s; break; }
+            if (needHun <= hunCnt) {
+                for (int k = 0; k < needHun; ++k) {
+                    for (auto it = rem.begin(); it != rem.end(); ++it) {
+                        if (*it == doraTile) { rem.erase(it); break; }
+                    }
+                }
+                if (canWinWithLaizi(rem, doraTile.suit, doraTile.val)) {
+                    hasDragonLine = true;
+                    dragonSuit = s;
+                    break;
+                }
+            }
         }
 
-        // 检测捉五魁 (胡牌张为五万且手牌含4万、6万)
+        // 严谨检测捉五魁：胡牌张为五万，且从立牌中剥离 4万+5万+6万 顺子后剩余手牌依然能合法胡牌
         Tile lastT = hand.empty() ? Tile{-1, -1, ""} : hand.back();
-        bool isZhuoWuKui = (lastT.suit == 0 && lastT.val == 5 && !(doraTile.suit == 0 && doraTile.val == 5) &&
-                            hasTileVal(hand, 0, 4) && hasTileVal(hand, 0, 6));
+        bool isZhuoWuKui = false;
+        if (lastT.suit == 0 && lastT.val == 5 && !(doraTile.suit == 0 && doraTile.val == 5) &&
+            hasTileVal(hand, 0, 4) && hasTileVal(hand, 0, 6)) {
+            std::vector<Tile> remZ = hand;
+            for (int vTarget : {4, 5, 6}) {
+                for (auto it = remZ.begin(); it != remZ.end(); ++it) {
+                    if (it->suit == 0 && it->val == vTarget) { remZ.erase(it); break; }
+                }
+            }
+            if (canWinWithLaizi(remZ, doraTile.suit, doraTile.val)) isZhuoWuKui = true;
+        }
         // 检测混儿吊 (最后一张胡牌本身就是混儿牌)
         bool isHunDiao = (!hand.empty() && lastT == doraTile);
 
@@ -1711,13 +1742,13 @@ int main(int argc, char* argv[]) {
         for (int v = 1; v <= maxV; ++v) {
             Tile bt{s, v, makeTileLabel(s, v)};
             for (int hi = 0; hi <= 1; ++hi) {
-                SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 44, 58);
+                SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 88, 116);
                 if (tex) {
                     SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
                     SDL_SetRenderTarget(ren, tex);
                     SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
                     SDL_RenderClear(ren);
-                    drawMahjongTile(ren, fontBig, fontSmall, bt, {0, 0, 44, 52}, hi == 1, 0);
+                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, bt, {0, 0, 88, 104}, hi == 1, 0);
                     SDL_SetRenderTarget(ren, nullptr);
                     gBakedTiles[(s * 100 + v) * 2 + hi] = tex;
                 }
@@ -1767,7 +1798,9 @@ int main(int argc, char* argv[]) {
         bool hasHeldTile = false;
     } gHandAnim;
 
-    int gLastSelectedCardX = 640; // 记录玩家当前选牌光标的屏幕X坐标
+    int gLastSelectedCardX = 640;
+    int gRecommendedIdx = -1;
+ // 记录玩家当前选牌光标的屏幕X坐标
 
     auto triggerHandDrawPeek = [&](const Tile& drawn) {
         gHandAnim.active = true;
@@ -1948,14 +1981,33 @@ int main(int argc, char* argv[]) {
         }
     };
 
-    Mix_Chunk* gDealerTileVoices[5][10] = {};
+    Mix_Chunk* gPlayerTileVoices[2][5][10] = {};
+    Mix_Chunk* gPlayerActVoices[2][10] = {}; // 0:chi, 1:peng, 2:gang, 3:hu, 4:riichi, 5:knock, 6~9:taunt1~4
+
+    auto playPlayerActionVoice = [&](int actIdx, Mix_Chunk* fallback) {
+        if (!gAudioReady || actIdx < 0 || actIdx >= 10) return;
+        int gd = (gPlayerGender == 1) ? 1 : 0;
+        const char* actKeys[10] = {"chi", "peng", "gang", "hu", "riichi", "knock", "taunt1", "taunt2", "taunt3", "taunt4"};
+        if (!gPlayerActVoices[gd][actIdx]) {
+            std::string pfx = (gd == 1) ? "voices/p_female_" : "voices/p_male_";
+            gPlayerActVoices[gd][actIdx] = loadVoiceSmart(pfx + actKeys[actIdx]);
+        }
+        Mix_Chunk* target = gPlayerActVoices[gd][actIdx] ? gPlayerActVoices[gd][actIdx] : fallback;
+        if (target) playVoice(target, fallback, true);
+    };
+
     auto playDealerTileVoice = [&](const Tile& out) {
         if (!gAudioReady || out.suit < 0 || out.suit > 4 || out.val < 1 || out.val > 9) return;
-        if (!gDealerTileVoices[out.suit][out.val]) {
-            std::string sv = std::to_string(out.suit) + "_" + std::to_string(out.val);
-            gDealerTileVoices[out.suit][out.val] = loadVoiceSmart("voices/tile_" + sv);
+        int gd = (gPlayerGender == 1) ? 1 : 0;
+        std::string sv = std::to_string(out.suit) + "_" + std::to_string(out.val);
+        if (!gPlayerTileVoices[gd][out.suit][out.val]) {
+            std::string pfx = (gd == 1) ? "voices/p_female_tile_" : "voices/p_male_tile_";
+            gPlayerTileVoices[gd][out.suit][out.val] = loadVoiceSmart(pfx + sv);
+            if (!gPlayerTileVoices[gd][out.suit][out.val]) {
+                gPlayerTileVoices[gd][out.suit][out.val] = loadVoiceSmart("voices/tile_" + sv);
+            }
         }
-        Mix_Chunk* tv = gDealerTileVoices[out.suit][out.val];
+        Mix_Chunk* tv = gPlayerTileVoices[gd][out.suit][out.val];
         if (tv) {
             Mix_HaltChannel(1);
             Mix_VolumeChunk(tv, (gVolVoice * MIX_MAX_VOLUME) / 100);
@@ -2077,15 +2129,28 @@ int main(int argc, char* argv[]) {
                 SDL_SetRenderDrawColor(ren, sel ? 22 : 251, sel ? 163 : 191, sel ? 74 : 36, 255);
                 SDL_RenderFillRect(ren, &barFg);
                 drawText(ren, fontBig, std::to_string(vals[i]) + "%", barBg.x + 175, rowRect.y + 10, sel ? cDark : cGold);
-            } else if (i == 3) {
-                std::string thName = (gThemeMode == 1) ? "◀ 新中式紫檀玉璧 ▶" : "◀ 经典翡翠绿桌 ▶";
-                drawText(ren, fontBig, thName, rowRect.x + 215, rowRect.y + 10, sel ? cDark : cGold);
-            } else if (i == 4) {
-                std::string gdName = (gPlayerGender == 1) ? "◀ 女侠 (翡翠玉手) ▶" : "◀ 少侠 (白玉扳指) ▶";
-                drawText(ren, fontBig, gdName, rowRect.x + 215, rowRect.y + 10, sel ? cDark : cCyan);
             } else {
-                std::string spName = (gPlaySpeedMode == 0) ? "◀ 长辈慢速 (2.3s) ▶" : ((gPlaySpeedMode == 2) ? "◀ 极速出牌 (0.9s) ▶" : "◀ 标准从容 (1.5s) ▶");
-                drawText(ren, fontBig, spName, rowRect.x + 215, rowRect.y + 10, sel ? cDark : cGold);
+                std::string optTxt = "";
+                SDL_Color optCol = cGold;
+                if (i == 3) { optTxt = (gThemeMode == 1) ? "新中式紫檀玉璧" : "经典翡翠绿桌"; optCol = sel ? cDark : cGold; }
+                else if (i == 4) { optTxt = (gPlayerGender == 1) ? "女侠 (翡翠玉手)" : "少侠 (白玉扳指)"; optCol = sel ? cDark : cCyan; }
+                else { optTxt = (gPlaySpeedMode == 0) ? "长辈慢速 (2.3s)" : ((gPlaySpeedMode == 2) ? "极速出牌 (0.9s)" : "标准从容 (1.5s)"); optCol = sel ? cDark : cGold; }
+
+                int tw = 0, th = 0;
+                TTF_SizeUTF8(fontBig, optTxt.c_str(), &tw, &th);
+                int centerX = rowRect.x + 340;
+                int midY = rowRect.y + rowRect.h / 2;
+                int leftTriX = rowRect.x + 218;
+                int rightTriX = rowRect.x + rowRect.w - 14;
+
+                auto drawSolidTri = [&](float x1, float y1, float x2, float y2, float x3, float y3, SDL_Color col) {
+                    SDL_Vertex v[3] = {{{x1, y1}, col, {0, 0}}, {{x2, y2}, col, {0, 0}}, {{x3, y3}, col, {0, 0}}};
+                    SDL_RenderGeometry(ren, nullptr, v, 3, nullptr, 0);
+                };
+                // 左右硬件绘制实心三角形（锐利饱满，100% 跨平台零缺字）
+                drawSolidTri((float)leftTriX, (float)midY, (float)(leftTriX + 10), (float)(midY - 7), (float)(leftTriX + 10), (float)(midY + 7), optCol);
+                drawSolidTri((float)rightTriX, (float)midY, (float)(rightTriX - 10), (float)(midY - 7), (float)(rightTriX - 10), (float)(midY + 7), optCol);
+                drawText(ren, fontBig, optTxt, centerX - tw / 2, rowRect.y + 10, optCol);
             }
         }
 
@@ -2151,7 +2216,7 @@ int main(int argc, char* argv[]) {
     int cursor = 0, turn = 3, phase = 0; // phase: 0=玩家出牌 1=AI思考 2=玩家抢牌 3=本局总结算 4=四川开局定缺选择
     Tile lastDiscard{0, 1, ""};
     int lastDiscardFrom = -1;
-    bool justDidGang = false, justChiOrPeng = false, pendingPlayerDraw = false, playerRiichiDeclared = false, playerIppatsu = false, hasWinPanel = false;
+    bool justDidGang = false, justChiOrPeng = false, pendingPlayerDraw = false, aiSkipDrawNextTurn = false, playerRiichiDeclared = false, playerIppatsu = false, hasWinPanel = false;
     bool lastWinIsSelfDraw = false;
     bool showWallReview = false;
     WinResult lastWinResult{3, "本局流局结算", "牌墙已摸完", {0, 0, 0, 0}, {}, 0};
@@ -2375,6 +2440,18 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         }
     };
 
+    auto updatePlayerDiscardHint = [&]() {
+        gRecommendedIdx = -1;
+        if (!playerHand.empty()) {
+            int lS = (gameMode == 6) ? 3 : ((gameMode == 8) ? tjHunTile.suit : ((gameMode == 9) ? ncUpJing.suit : -1));
+            int lV = (gameMode == 6) ? 5 : ((gameMode == 8) ? tjHunTile.val  : ((gameMode == 9) ? ncUpJing.val  : -1));
+            gRecommendedIdx = pickAIDiscard(playerHand, (gameMode == 2 || gameMode == 4) ? voidSuit.at(3) : -1, lS, lV);
+            cursor = std::max(0, std::min((int)playerHand.size() - 1, gRecommendedIdx));
+        } else {
+            cursor = 0;
+        }
+    };
+
     auto playerDrawAndEnterTurn = [&](bool fromGang) {
         hideSelfActionBtn = false;
         selfBtnFocus = -1;
@@ -2395,6 +2472,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             return;
         }
         cursor = std::max(0, (int)playerHand.size() - 1);
+        gRecommendedIdx = -1;
+        if (!playerHand.empty()) {
+            int lS = (gameMode == 6) ? 3 : ((gameMode == 8) ? tjHunTile.suit : ((gameMode == 9) ? ncUpJing.suit : -1));
+            int lV = (gameMode == 6) ? 5 : ((gameMode == 8) ? tjHunTile.val  : ((gameMode == 9) ? ncUpJing.val  : -1));
+            gRecommendedIdx = pickAIDiscard(playerHand, (gameMode == 2 || gameMode == 4) ? voidSuit.at(3) : -1, lS, lV);
+            cursor = std::max(0, std::min((int)playerHand.size() - 1, gRecommendedIdx));
+        }
         if (!playerHand.empty()) triggerHandDrawPeek(playerHand.back());
         turn = 3; phase = 0; justDidGang = fromGang; justChiOrPeng = false;
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
@@ -2480,7 +2564,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         playerHand.clear(); playerMelds.clear(); xuezhanLogs.clear();
         for (int s = 0; s < 4; ++s) { seatDiscards[s].clear(); seatFlowers[s].clear(); seatKnocked[s] = false; }
         lastDiscardSeat = -1;
-        gParticles.clear(); winLogScroll = 0; hasWinPanel = false; justDidGang = false; pendingPlayerDraw = false; justChiOrPeng = false; hideSelfActionBtn = false; showWallReview = false;
+        gParticles.clear(); winLogScroll = 0; hasWinPanel = false; justDidGang = false; pendingPlayerDraw = false; aiSkipDrawNextTurn = false; justChiOrPeng = false; hideSelfActionBtn = false; showWallReview = false;
         playerRiichiDeclared = false; playerIppatsu = false; playerXueliuAuto = false; singleWaitAuto = false;
         voidSuit = {-1, -1, -1, -1};
         hasWonSeat = {false, false, false, false};
@@ -2568,15 +2652,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                                                   false, false, (gameMode == 9 ? ncUpJing : (gameMode == 8 ? tjHunTile : actualDora)), -1, ((gameMode == 7) ? (int)seatFlowers[seat].size() : 0), wall), true, -1);
                     return true;
                 }
-                int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
-                Tile out = ai.hand.at(dropIdx);
-                ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat, &out);
-                turn = nextActiveSeat(seat);
-                if (!checkPlayerReactions(out, seat)) {
-                    if (turn == 3) playerDrawAndEnterTurn(false);
-                    else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = ai.name + " 抢杠并打出 (" + out.label + ")"; }
-                }
+                turn = seat; phase = 1; aiSkipDrawNextTurn = true;
+                Uint32 stdDelay = (gPlaySpeedMode == 0 ? 2300 : (gPlaySpeedMode == 2 ? 900 : 1500));
+                aiTimer = SDL_GetTicks() - stdDelay + 750;
+                statusMsg = ai.name + " 明杠补牌，准备出牌...";
                 return true;
             }
             if (same >= 2 && ai.hand.size() >= 4) {
@@ -2589,16 +2668,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 playerIppatsu = false; ai.melds.push_back({1, {t, t, t}});
                 ai.bubble = ai.pengLine;
                 playAiActionVoice(ai, ai.pengVoice, "peng", gSfxPeng ? gSfxPeng : gSfxPlay, true);
-                int dropIdx = pickAIDiscard(ai.hand, voidSuit.at(seat), (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
-                Tile out = ai.hand.at(dropIdx);
-                ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[seat].push_back(out); lastDiscardSeat = seat; triggerHandSlap(seat, &out);
-                turn = nextActiveSeat(seat);
-          if (!checkPlayerReactions(out, seat)) {
-          if (turn == 3) playerDrawAndEnterTurn(false);
-          else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = ai.name + " 碰牌后打出 (" + out.label + ")"; }
-
-                  }
+                turn = seat; phase = 1; aiSkipDrawNextTurn = true;
+                Uint32 stdDelay = (gPlaySpeedMode == 0 ? 2300 : (gPlaySpeedMode == 2 ? 900 : 1500));
+                aiTimer = SDL_GetTicks() - stdDelay + 750;
+                statusMsg = ai.name + " 碰了【" + t.label + "】，准备出牌...";
                 return true;
             }
         }
@@ -2627,15 +2700,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 playerIppatsu = false; ai.melds.push_back({0, mt});
                 ai.bubble = ai.chiLine;
                 playAiActionVoice(ai, ai.chiVoice, "chi", gSfxChi ? gSfxChi : gSfxPlay, true);
-                int dropIdx = pickAIDiscard(ai.hand, -1, (gameMode == 6 ? 3 : (gameMode == 8 ? tjHunTile.suit : -1)), (gameMode == 6 ? 5 : (gameMode == 8 ? tjHunTile.val : -1)));
-                Tile out = ai.hand.at(dropIdx);
-                ai.hand.erase(ai.hand.begin() + dropIdx);
-                seatDiscards[nextSeat].push_back(out); lastDiscardSeat = nextSeat; triggerHandSlap(nextSeat, &out);
-                turn = nextActiveSeat(nextSeat);
-                if (!checkPlayerReactions(out, nextSeat)) {
-                    if (turn == 3) playerDrawAndEnterTurn(false);
-                    else { phase = 1; aiTimer = SDL_GetTicks(); statusMsg = ai.name + " 吃牌后打出 (" + out.label + ")"; }
-                }
+                turn = nextSeat; phase = 1; aiSkipDrawNextTurn = true;
+                Uint32 stdDelay = (gPlaySpeedMode == 0 ? 2300 : (gPlaySpeedMode == 2 ? 900 : 1500));
+                aiTimer = SDL_GetTicks() - stdDelay + 750;
+                statusMsg = ai.name + " 吃了【" + t.label + "】，准备出牌...";
                 return true;
             }
         }
@@ -2661,7 +2729,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         ais.at(fromSeat).bubble = ais.at(fromSeat).loseLine;
                         playAiActionVoice(ais.at(fromSeat), ais.at(fromSeat).loseVoice, "lose", gSfxHu, true);
                     } else {
-                        playVoice(gSfxHu, nullptr, true);
+                        playPlayerActionVoice(3, gSfxHu);
                     }
                     WinResult xlRes = evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, false, false,
                                                       false, false, (gameMode == 9 ? ncUpJing : (gameMode == 8 ? tjHunTile : actualDora)), fromSeat, streakCount, wall);
@@ -2897,14 +2965,21 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             static Uint32 sLastTauntTick = 0;
             if (SDL_GetTicks() - sLastTauntTick >= 1500) {
                 sLastTauntTick = SDL_GetTicks();
-                std::vector<std::string> myTaunts = {
-                    "你喊道：快点出牌啊，花儿都谢了！",
-                    "你喊道：这把牌我已经听啦，谁敢点炮？",
-                    "你喊道：别算了，赶紧打一张出来吧！",
-                    "你喊道：今晚谁也别想胡，这把归我了！"
+                std::vector<std::string> maleTaunts = {
+                    "少侠：各位别急，慢慢斟酌出牌便是。",
+                    "少侠：这局手气不错，我也快听牌了。",
+                    "少侠：茶已备好，且看下一张如何。",
+                    "少侠：承让承让，今晚我可要赢一局啦。"
                 };
-                statusMsg = myTaunts[std::rand() % myTaunts.size()];
-                playSfx(gSfxPlay);
+                std::vector<std::string> femaleTaunts = {
+                    "女侠：好牌不怕晚，痛快出牌便是！",
+                    "女侠：风向已变，诸位可别轻易点炮！",
+                    "女侠：牌局正酣，莫要犹豫，出牌吧！",
+                    "女侠：今晚手感极佳，这局我就不客气啦！"
+                };
+                int tIdx = std::rand() % 4;
+                statusMsg = (gPlayerGender == 1) ? femaleTaunts[tIdx] : maleTaunts[tIdx];
+                playPlayerActionVoice(6 + tIdx, gSfxTaunt ? gSfxTaunt : gSfxPlay);
                 int targetAi = (turn >= 0 && turn < 3) ? turn : (std::rand() % 3);
                 int rLine = std::rand() % 3;
                 ais.at(targetAi).bubble = ais.at(targetAi).tauntReplyLine;
@@ -3194,7 +3269,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         break;
                     }
                 }
-                if (touchX >= 1139 && touchX <= 1217 && touchY >= 546 && touchY <= 582) {
+                if (touchX >= 1123 && touchX <= 1217 && touchY >= 546 && touchY <= 582) {
                     gModeSaves[menuCursor] = {30000, 1, 0, 0, 0};
                     saveModeRecords();
                     playSfx(gSfxPlay);
@@ -3370,7 +3445,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             drawText(ren, fontBig, "【玩法规则与算分图鉴】", detailBox.x + 24, detailBox.y + 86, cCyan);
             TTF_Font* rf = fontTag ? fontTag : fontSmall;
-            drawText(ren, rf, "滚轮/点击上下可滚动", detailBox.x + detailBox.w - 172, detailBox.y + 92, cGold);
+            drawText(ren, rf, "右摇杆/滚轮滚动", detailBox.x + detailBox.w - 152, detailBox.y + 92, cGold);
 
             // 一体化圆角暗绿内框视口 (y: 274 ~ 536, 高 262px)
             SDL_Rect scrollBox = {detailBox.x + 24, detailBox.y + 122, detailBox.w - 48, 262};
@@ -3445,19 +3520,20 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             // 底部高对比度鎏金存档条与【清零】按钮 (y: 546 ~ 582，醒目清晰)
             const auto& rec = gModeSaves[menuCursor];
-            SDL_Rect saveBar = {detailBox.x + 24, detailBox.y + 394, 442, 36};
+            SDL_Rect saveBar = {detailBox.x + 24, detailBox.y + 394, 426, 36};
             SDL_SetRenderDrawColor(ren, 58, 24, 32, 255); SDL_RenderFillRect(ren, &saveBar);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 240); SDL_RenderDrawRect(ren, &saveBar);
             std::string scStr = (rec.score <= 0) ? "已破产(0分)" : (std::to_string(rec.score) + " 分");
             std::string saveInfo = "★ 当前存档：" + scStr + "  |  战绩：" + std::to_string(rec.wins) + "胜 " + std::to_string(rec.losses) + "负";
             drawText(ren, fontSmall, saveInfo, saveBar.x + 12, saveBar.y + 7, cGold);
 
-            SDL_Rect btnResetSave = {detailBox.x + 474, detailBox.y + 394, 78, 36};
+            SDL_Rect btnResetSave = {detailBox.x + 458, detailBox.y + 394, 94, 36};
             SDL_SetRenderDrawColor(ren, 153, 27, 27, 255); SDL_RenderFillRect(ren, &btnResetSave);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &btnResetSave);
-            drawText(ren, fontSmall, "清零", btnResetSave.x + 20, btnResetSave.y + 7, cWhite);
+            drawText(ren, fontSmall, "清零(X)", btnResetSave.x + 12, btnResetSave.y + 7, cWhite);
 
-            // 最底部红色开局主按钮 (y: 592 ~ 658)
+            // 最底部红色开局主按钮 (y: 592 ~ 658)，智能显示续玩或新开局 + 硬件绘制金黄实心播放三角
+            bool hasSavedProg = (rec.wins > 0 || rec.losses > 0 || rec.score != 30000);
             SDL_Rect btnStart = {740, 592, 425, 66};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 255);
             SDL_RenderFillRect(ren, &btnStart);
@@ -3465,7 +3541,20 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_RenderDrawRect(ren, &btnStart);
             SDL_Rect btnStartIn = {btnStart.x + 3, btnStart.y + 3, btnStart.w - 6, btnStart.h - 6};
             SDL_RenderDrawRect(ren, &btnStartIn);
-            drawText(ren, fontTitle, "▶ 立即开始对局", btnStart.x + 95, btnStart.y + 13, cWhite);
+
+            std::string startLbl = hasSavedProg ? "继续存档对局 (A)" : "立即开始对局 (A)";
+            int stw = 0, sth = 0;
+            TTF_SizeUTF8(fontTitle, startLbl.c_str(), &stw, &sth);
+            int groupW = 26 + stw;
+            int gx = btnStart.x + (btnStart.w - groupW) / 2;
+            int gcy = btnStart.y + btnStart.h / 2;
+            SDL_Vertex playTri[3] = {
+                {(float)gx, (float)(gcy - 11), cGold, {0, 0}},
+                {(float)gx, (float)(gcy + 11), cGold, {0, 0}},
+                {(float)(gx + 18), (float)gcy, cGold, {0, 0}}
+            };
+            SDL_RenderGeometry(ren, nullptr, playTri, 3, nullptr, 0);
+            drawText(ren, fontTitle, startLbl, gx + 26, btnStart.y + (btnStart.h - sth) / 2, cWhite);
 
             SDL_RenderPresent(ren);
             continue;
@@ -3667,6 +3756,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             if (btnRight) { dingQueCursor = (dingQueCursor + 1) % 3; playSfx(gSfxPlay); }
          if (kDown & HidNpadButton_A) {
              voidSuit.at(3) = dingQueCursor;
+             kDown &= ~HidNpadButton_A;
+             touchTapped = false;
              playSfx(gSfxPlay);
              if (dealerSeat == 3) {
                  playerDrawAndEnterTurn(false);
@@ -3753,7 +3844,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 tempHand.erase(tempHand.begin() + cursor);
                 if (menQing && playerScore >= 1000 && !getTenpaiTiles(tempHand, true).empty()) {
                     playerRiichiDeclared = true; playerIppatsu = true; playerScore -= 1000;
-                    playVoice(gSfxRiichi, gSfxPlay, true);
+                    playPlayerActionVoice(4, gSfxRiichi);
                     Tile out = playerHand.at(cursor);
                     playerHand.erase(playerHand.begin() + cursor);
                     seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3, &out, gLastSelectedCardX);
@@ -3770,7 +3861,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 tempHand.erase(tempHand.begin() + cursor);
                 if (!getTenpaiTiles(tempHand, false).empty()) {
                     seatKnocked[3] = true;
-                    playVoice(gSfxKnock, gSfxPlay, true);
+                    playPlayerActionVoice(5, gSfxKnock);
                     Tile out = playerHand.at(cursor);
                     playerHand.erase(playerHand.begin() + cursor);
                     seatDiscards[3].push_back(out); lastDiscardSeat = 3; triggerHandSlap(3, &out, gLastSelectedCardX);
@@ -3783,7 +3874,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     statusMsg = "无法敲牌(打出当前牌后必须处于听牌状态)";
                 }
             } else if (!justChiOrPeng && (kDown & HidNpadButton_Y) && noVoidLeft && (gameMode != 7 || seatKnocked[3]) && canSeatWin(playerHand, allow7)) {
-                playVoice(gSfxHu, nullptr, true);
+                playPlayerActionVoice(3, gSfxHu);
                 int paramExtra = (gameMode == 7) ? (int)seatFlowers[3].size() : streakCount;
                 Tile selfWinTile = playerHand.empty() ? Tile{0,1,""} : playerHand.back();
                 WinResult myRes = evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, true, justDidGang,
@@ -3822,7 +3913,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     }
                 }
                 if (didGang) {
-                    playVoice(gSfxGang, gSfxPlay, true);
+                    playPlayerActionVoice(2, gSfxGang);
                     applySichuanGangMoney(3, isAnGang);
                     playerDrawAndEnterTurn(true);
                     statusMsg = ((gameMode == 2 || gameMode == 4) ? "刮风下雨收税成功！" : "开杠补牌成功！") + std::string("请选择一张打出");
@@ -3857,9 +3948,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 else aiTimer = SDL_GetTicks();
             } else if (SDL_GetTicks() - aiTimer >= (Uint32)(gPlaySpeedMode == 0 ? 2300 : (gPlaySpeedMode == 2 ? 900 : 1500))) {
                 AIPlayer& ai = ais.at(turn);
-                size_t expectedStand = (ai.melds.size() <= 4) ? (13 - ai.melds.size() * 3) : 1;
-                while (ai.hand.size() > expectedStand) ai.hand.pop_back();
-                if (!drawWithFlowerReplace(ai.hand, turn)) {
+                bool wasSkipDraw = aiSkipDrawNextTurn;
+                aiSkipDrawNextTurn = false;
+                if (!wasSkipDraw) {
+                    size_t expectedStand = (ai.melds.size() <= 4) ? (13 - ai.melds.size() * 3) : 1;
+                    while (ai.hand.size() > expectedStand) ai.hand.pop_back();
+                }
+                if (!wasSkipDraw && !drawWithFlowerReplace(ai.hand, turn)) {
                     phase = 3;
                     hasWinPanel = true; winBtnFocus = 1;
                     if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
@@ -3931,7 +4026,15 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                             playAiActionVoice(ai, ai.knockVoice, "knock", gSfxKnock ? gSfxKnock : gSfxPlay, true);
                         }
 
-                        if (!aiDidSelfGang) {
+                        if (aiDidSelfGang) {
+                            ai.hand.insert(ai.hand.begin() + dropIdx, out);
+                            seatDiscards[turn].pop_back();
+                            gHandAnim.active = false;
+                            aiSkipDrawNextTurn = true;
+                            Uint32 stdDelay = (gPlaySpeedMode == 0 ? 2300 : (gPlaySpeedMode == 2 ? 900 : 1500));
+                            aiTimer = SDL_GetTicks() - stdDelay + 750;
+                            statusMsg = ai.name + " 开杠补牌，准备出牌...";
+                        } else {
                             playAiTileVoice(ai, out);
 
                             static Uint32 sLastAiChatTick = 0;
@@ -4014,7 +4117,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     ais.at(lastDiscardFrom).bubble = ais.at(lastDiscardFrom).loseLine;
                     playAiActionVoice(ais.at(lastDiscardFrom), ais.at(lastDiscardFrom).loseVoice, "lose", gSfxHu, true);
                 } else {
-                    playVoice(gSfxHu, nullptr, true);
+                    playPlayerActionVoice(3, gSfxHu);
                 }
                 handleSeatWin(evaluateWinFull(3, "你", playerHand, playerMelds, gameMode, false, false,
                                               playerRiichiDeclared, playerIppatsu, (gameMode == 9 ? ncUpJing : (gameMode == 8 ? tjHunTile : actualDora)), lastDiscardFrom, ((gameMode == 7) ? (int)seatFlowers[3].size() : streakCount), wall), false, lastDiscardFrom);
@@ -4025,7 +4128,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
                 for (int k = 0; k < 3; ++k) removeOneTile(playerHand, lastDiscard.suit, lastDiscard.val);
                 playerMelds.push_back({2, {lastDiscard, lastDiscard, lastDiscard, lastDiscard}});
-                playVoice(gSfxGang, gSfxPlay, true);
+                playPlayerActionVoice(2, gSfxGang);
                 applySichuanGangMoney(3, false);
                 playerDrawAndEnterTurn(true);
                 statusMsg = ((gameMode == 2 || gameMode == 4) ? "刮风明杠收税并补牌！" : "明杠成功并补牌！") + std::string("请打出一张牌");
@@ -4037,9 +4140,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 removeOneTile(playerHand, lastDiscard.suit, lastDiscard.val);
                 removeOneTile(playerHand, lastDiscard.suit, lastDiscard.val);
                 playerMelds.push_back({1, {lastDiscard, lastDiscard, lastDiscard}});
-                playVoice(gSfxPeng, gSfxPlay, true);
+                playPlayerActionVoice(1, gSfxPeng);
                 std::sort(playerHand.begin(), playerHand.end());
-                cursor = 0; turn = 3; phase = 0; justDidGang = false; justChiOrPeng = true;
+                updatePlayerDiscardHint(); turn = 3; phase = 0; justDidGang = false; justChiOrPeng = true;
                 statusMsg = "碰牌成功！请选择一张牌打出";
             } else if (chosenAct >= 10 && !optChis.empty()) {
                 int ci = std::min(chosenAct - 10, (int)optChis.size() - 1);
@@ -4057,9 +4160,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 };
                 std::sort(meldTiles.begin(), meldTiles.end());
                 playerMelds.push_back({0, meldTiles});
-                playVoice(gSfxChi, gSfxPlay, true);
+                playPlayerActionVoice(0, gSfxChi);
                 std::sort(playerHand.begin(), playerHand.end());
-                cursor = 0; turn = 3; phase = 0; justDidGang = false; justChiOrPeng = true;
+                updatePlayerDiscardHint(); turn = 3; phase = 0; justDidGang = false; justChiOrPeng = true;
                 statusMsg = "吃牌成功！请选择一张牌打出";
             } else if (chosenAct == 0) {
                 if (!tryAIReactions(lastDiscard, lastDiscardFrom)) {
@@ -4106,13 +4209,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 tex = it->second;
             } else {
                 // 按需懒加载单张烘焙牌面（开屏零耗时，安卓也 100% 拥有高清旋转贴图）
-                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 44, 58);
+                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 88, 116);
                 if (tex) {
                     SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
                     SDL_SetRenderTarget(ren, tex);
                     SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
                     SDL_RenderClear(ren);
-                    drawMahjongTile(ren, fontBig, fontSmall, t, {0, 0, 44, 52}, isLatest, 0);
+                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, t, {0, 0, 88, 104}, isLatest, 0);
                     SDL_SetRenderTarget(ren, nullptr);
                     gBakedTiles[key] = tex;
                 }
@@ -4135,13 +4238,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             auto it = gBakedTiles.find(key);
             if (it != gBakedTiles.end() && it->second) tex = it->second;
             else {
-                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 44, 58);
+                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 88, 116);
                 if (tex) {
                     SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
                     SDL_SetRenderTarget(ren, tex);
                     SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
                     SDL_RenderClear(ren);
-                    drawMahjongTile(ren, fontBig, fontSmall, t, {0, 0, 44, 52}, isLatest, 0);
+                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, t, {0, 0, 88, 104}, isLatest, 0);
                     SDL_SetRenderTarget(ren, nullptr);
                     gBakedTiles[key] = tex;
                 }
@@ -4206,13 +4309,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             auto it = gBakedTiles.find(key);
             if (it != gBakedTiles.end() && it->second) tex = it->second;
             else {
-                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 44, 58);
+                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 88, 116);
                 if (tex) {
                     SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
                     SDL_SetRenderTarget(ren, tex);
                     SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
                     SDL_RenderClear(ren);
-                    drawMahjongTile(ren, fontBig, fontSmall, t, {0, 0, 44, 52}, isLatest, 0);
+                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, t, {0, 0, 88, 104}, isLatest, 0);
                     SDL_SetRenderTarget(ren, nullptr);
                     gBakedTiles[key] = tex;
                 }
@@ -4593,7 +4696,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 Uint32 el = SDL_GetTicks() - diceAnimStart;
                 cnt = (el < 1400) ? 0 : std::min(cnt, ((int)((el - 1400) / 220) + 1) * 4);
             }
-            int tw = (phase == 3) ? 28 : 24, th = (phase == 3) ? 40 : 36;
+            int tw = (phase == 3) ? 35 : 24, th = (phase == 3) ? 49 : 36;
             int startX = 640 - (cnt * (tw + 1)) / 2 - (ais.at(1).melds.empty() ? 0 : 48);
             for (int k = 0; k < cnt; ++k) {
                 if (phase == 3) {
@@ -4701,7 +4804,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     float py = startY + k * stepY;
                     float px = 260.0f - (py - 144.0f) * 0.36111f;
                     bool isWinCard = (lastWinResult.winnerSeat == 2 && k == cnt - 1);
-                    drawSlantedSideTile(ais.at(2).hand.at(k), px, py, 38.0f, std::min(20.5f, stepY - 2.0f), isWinCard, true);
+                    drawSlantedSideTile(ais.at(2).hand.at(k), px, py, 46.0f, std::min(25.0f, stepY - 1.5f), isWinCard, true);
                 }
             } else {
                 float leftHandCenterY = ais.at(2).melds.empty() ? 355.0f : std::max(375.0f, curLeftY + cnt * 8.8f + 12.0f);
@@ -4808,7 +4911,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     float py = startY + k * stepY;
                     float px = 978.0f + (py - 144.0f) * 0.36111f;
                     bool isWinCard = (lastWinResult.winnerSeat == 0 && k == 0);
-                    drawSlantedSideTile(ais.at(0).hand.at(k), px, py, 38.0f, std::min(20.5f, stepY - 2.0f), isWinCard, false);
+                    drawSlantedSideTile(ais.at(0).hand.at(k), px, py, 46.0f, std::min(25.0f, stepY - 1.5f), isWinCard, false);
                 }
             } else {
                 float rightHandCenterY = ais.at(0).melds.empty() ? 335.0f : std::min(315.0f, rightMeldStartY - cnt * 8.8f - 12.0f);
@@ -4888,9 +4991,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         } else if (gameMode == 1) {
             hubLines = {"日本立直", "宝牌:" + actualDora.label, "指:" + doraIndicator.label, "余" + std::to_string(wall.size()) + "张"};
         } else if (gameMode == 2 || gameMode == 4) {
-            hubLines = {gameMode == 4 ? "四川血流" : "四川血战", "你缺【" + suitNameCN(voidSuit.at(3)) + "】",
-                        "上" + suitNameCN(voidSuit.at(2)) + "对" + suitNameCN(voidSuit.at(1)) + "下" + suitNameCN(voidSuit.at(0)),
-                        "余" + std::to_string(wall.size()) + "张"};
+            hubLines = {gameMode == 4 ? "四川血流" : "四川血战", "刮风下雨", "余" + std::to_string(wall.size()) + "张"};
         } else if (gameMode == 3) {
             hubLines = {"广东推倒", "翻4买马", "余" + std::to_string(wall.size()) + "张"};
         } else if (gameMode == 6) {
@@ -4929,28 +5030,28 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             auto getTilePos = [&](int idx, float& rx, float& ry, float& rw, float& rh, double& ang, bool& showBot) {
                 if (seat == 3) {
                     int col = idx % 6, row = idx / 6;
-                    rw = 35.0f; rh = 39.0f; ang = 0.0;
-                    rx = 532.0f + col * 36.0f;
-                    ry = 414.0f + row * 39.0f;
+                    rw = 38.0f; rh = 42.0f; ang = 0.0;
+                    rx = 524.0f + col * 39.0f;
+                    ry = 412.0f + row * 42.0f;
                     showBot = (row == 1 || idx + 6 >= curCount);
                 } else if (seat == 1) {
                     int col = idx % 6, row = idx / 6;
-                    rw = 34.0f; rh = 37.0f; ang = 180.0;
-                    rx = 535.0f + (5 - col) * 35.0f;
-                    ry = 244.0f - row * 37.0f;
+                    rw = 37.0f; rh = 40.0f; ang = 180.0;
+                    rx = 527.0f + (5 - col) * 38.0f;
+                    ry = 240.0f - row * 40.0f;
                     showBot = (row == 0);
                 } else if (seat == 2) {
                     int row = idx % 5, col = idx / 5;
-                    rw = 41.0f; rh = 31.0f; ang = 90.0;
-                    ry = 270.0f + row * 31.0f;
-                    rx = 486.0f - col * 43.0f - (ry - 270.0f) * 0.24f;
+                    rw = 44.0f; rh = 34.0f; ang = 90.0;
+                    ry = 264.0f + row * 34.0f;
+                    rx = 480.0f - col * 46.0f - (ry - 264.0f) * 0.24f;
                     showBot = (row == 4 || idx == curCount - 1);
                 } else {
                     int row = idx % 5, col = idx / 5;
-                    rw = 41.0f; rh = 31.0f; ang = 270.0;
+                    rw = 44.0f; rh = 34.0f; ang = 270.0;
                     int rVis = 4 - row;
-                    ry = 270.0f + rVis * 31.0f;
-                    rx = 752.0f + col * 43.0f + (ry - 270.0f) * 0.24f;
+                    ry = 264.0f + rVis * 34.0f;
+                    rx = 756.0f + col * 46.0f + (ry - 264.0f) * 0.24f;
                     showBot = (rVis == 4 || row == 0);
                 }
             };
@@ -4997,6 +5098,19 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             if (seatKnocked[2]) drawKnockBadge(140, 184);
             if (seatKnocked[0]) drawKnockBadge(1074, 184);
             if (seatKnocked[3]) drawKnockBadge(92, 496);
+        }
+        if ((gameMode == 2 || gameMode == 4) && phase != 4 && phase != 5) {
+            auto drawVoidBadge = [&](int vx, int vy, int vSuit) {
+                if (vSuit < 0 || vSuit > 2) return;
+                SDL_Rect vb = {vx, vy, 54, 24};
+                SDL_SetRenderDrawColor(ren, 153, 27, 27, 245); SDL_RenderFillRect(ren, &vb);
+                SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &vb);
+                drawText(ren, fontSmall, "缺" + suitNameCN(vSuit), vx + 7, vy + 1, cYellow);
+            };
+            drawVoidBadge(338, 44, voidSuit.at(1));   // 对家头像左上旁
+            drawVoidBadge(126, 168, voidSuit.at(2));  // 上家头像右侧旁
+            drawVoidBadge(1100, 168, voidSuit.at(0)); // 下家头像左侧旁
+            drawVoidBadge(32, 534, voidSuit.at(3));   // 玩家左下区域上方
         }
         if (gameMode == 2 || gameMode == 4) {
             auto drawWonBadge = [&](int wx, int wy) {
@@ -5159,6 +5273,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int extraGap = (hasDrawnTile && i == (int)playerHand.size() - 1) ? 18 : 0;
                 SDL_Rect card = {drawX + i * (cardW + cardGap) + extraGap, 581, cardW, 105};
                 drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, playerHand.at(i), card, false, 1);
+                if (phase == 0 && i == gRecommendedIdx && !playerRiichiDeclared) {
+                    SDL_Rect recTag = {card.x + card.w / 2 - 12, card.y - 18, 24, 18};
+                    SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &recTag);
+                    SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &recTag);
+                    TTF_Font* rf = fontTag ? fontTag : fontSmall;
+                    drawText(ren, rf, "荐", recTag.x + 4, recTag.y, cYellow);
+                }
             }
         }
         if (selIdx >= 0) {
@@ -5167,6 +5288,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 int extraGap = (hasDrawnTile && selIdx == (int)playerHand.size() - 1) ? 18 : 0;
                 SDL_Rect card = {drawX + selIdx * (cardW + cardGap) + extraGap, 551, cardW, 105};
                 drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, playerHand.at(selIdx), card, true, 1);
+                if (phase == 0 && selIdx == gRecommendedIdx && !playerRiichiDeclared) {
+                    SDL_Rect recTag = {card.x + card.w / 2 - 12, card.y - 18, 24, 18};
+                    SDL_SetRenderDrawColor(ren, 185, 28, 28, 255); SDL_RenderFillRect(ren, &recTag);
+                    SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &recTag);
+                    TTF_Font* rf = fontTag ? fontTag : fontSmall;
+                    drawText(ren, rf, "荐", recTag.x + 4, recTag.y, cYellow);
+                }
             }
         }
         auto drawCapsuleV = [&](int cx, int yTop, int yBot, int r, SDL_Color col, SDL_Color shade) {
@@ -5249,7 +5377,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         }
         if (phase == 3 && hasWinPanel) {
             // 紧凑居中悬浮框 (x: 315~965, y: 184~424)，四家摊牌全部完整露在框外
-            SDL_Rect panel = {305, 168, 670, 258};
+            SDL_Rect panel = {270, 158, 740, 268};
             SDL_SetRenderDrawColor(ren, lastWinResult.winnerSeat == 3 ? 115 : 32, 22, 24, 246);
             SDL_RenderFillRect(ren, &panel);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
@@ -5295,8 +5423,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                                       " | 对家 " + fmtDelta(netDeltas.at(1)) +
                                       " | 上家 " + fmtDelta(netDeltas.at(2));
 
-                TTF_Font* wf = fontSmall;
-                int wLineH = std::max(23, TTF_FontLineSkip(wf));
+                TTF_Font* wf = fontBig;
+                int wLineH = std::max(28, TTF_FontLineSkip(wf));
                 SDL_RenderSetClipRect(ren, &panel);
                 if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                     int totLogs = (int)xuezhanLogs.size();
@@ -5332,7 +5460,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         SDL_RenderFillRect(ren, &sbThumb);
                         drawText(ren, wf, "↑↓滚动 (" + std::to_string(winLogScroll + 1) + "-" + std::to_string(endLog) + "/" + std::to_string(totLogs) + ")", panel.x + panel.w - 155, panel.y + 18, cCyan);
                     }
-                    drawTextWrapped(ren, wf, netLine, panel.x + 24, panel.y + 188, panel.w - 48, cGold);
+                    drawTextWrapped(ren, wf, netLine, panel.x + 24, panel.y + 202, panel.w - 48, cGold);
                 } else {
                     std::string detStr = "番型明细：" + lastWinResult.details;
                     int tw = 0, th = 0;
@@ -5340,7 +5468,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     int linesNeeded = std::max(1, (tw + (panel.w - 52)) / (panel.w - 48));
                     drawTextWrapped(ren, wf, detStr, panel.x + 24, panel.y + 48, panel.w - 48, cWhite);
                     int dynamicNetY = panel.y + 52 + linesNeeded * wLineH;
-                    int netY = lastWinResult.horseTiles.empty() ? std::max(dynamicNetY, panel.y + 150) : std::min(dynamicNetY, panel.y + 115);
+                    int netY = lastWinResult.horseTiles.empty() ? std::max(dynamicNetY, panel.y + 168) : std::min(dynamicNetY, panel.y + 124);
                     drawTextWrapped(ren, wf, netLine, panel.x + 24, netY, panel.w - 48, cGold);
                 }
                 SDL_RenderSetClipRect(ren, nullptr);
