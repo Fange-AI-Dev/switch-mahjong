@@ -1,7 +1,7 @@
 TOPDIR ?= $(CURDIR)
 include $(DEVKITPRO)/libnx/switch_rules
 
-TARGET      := switch-mahjong
+TARGET		:=	TonightNoWin
 BUILD       := build
 SOURCES     := source
 INCLUDES    := include
