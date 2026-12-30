@@ -1,3 +1,4 @@
 
 mahjong_mac
 *.o
+.DS_Store
