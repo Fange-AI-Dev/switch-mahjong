@@ -127,6 +127,8 @@ Mix_Chunk* gPlayerGang = nullptr;
 Mix_Chunk* gPlayerHu = nullptr;
 
 bool gAudioReady = false;
+TTF_Font* gGlTileFontHand = nullptr;
+TTF_Font* gGlTileFontBake = nullptr;
 int gVolBgm = 45;
 int gVolVoice = 100;
 int gVolSfx = 80;
@@ -1009,27 +1011,20 @@ void drawCircle(SDL_Renderer* ren, int cx, int cy, int r, SDL_Color col) {
 }
 
 void drawPip(SDL_Renderer* ren, int cx, int cy, int r, SDL_Color outerCol) {
-    drawCircle(ren, cx, cy, r + 1, {28, 32, 38, 255});
     drawCircle(ren, cx, cy, r, outerCol);
-    int rIn = std::max(2, r - 2);
-    drawCircle(ren, cx, cy, rIn, {252, 250, 244, 255});
-    if (r >= 5) {
-        int petalOff = std::max(2, rIn * 48 / 100);
-        int petalR = std::max(1, rIn * 36 / 100);
-        drawCircle(ren, cx, cy - petalOff, petalR, outerCol);
-        drawCircle(ren, cx, cy + petalOff, petalR, outerCol);
-        drawCircle(ren, cx - petalOff, cy, petalR, outerCol);
-        drawCircle(ren, cx + petalOff, cy, petalR, outerCol);
-        drawCircle(ren, cx, cy, std::max(1, petalR - 1), {252, 250, 244, 255});
+    if (r >= 4) {
+        drawCircle(ren, cx, cy, std::max(2, r - 2), {252, 251, 247, 255});
+        drawCircle(ren, cx, cy, std::max(1, r - 4), outerCol);
+        if (r >= 6) drawCircle(ren, cx, cy, std::max(1, r / 4), {252, 251, 247, 255});
     } else {
-        drawCircle(ren, cx, cy, std::max(1, r / 2), outerCol);
+        drawCircle(ren, cx, cy, std::max(1, r / 2), {252, 251, 247, 255});
     }
 }
 
 void drawBamboo(SDL_Renderer* ren, int x, int y, int w, int h, SDL_Color col) {
     int rad = std::max(2, w / 2);
     int cx = x + w / 2;
-    auto drawSolidSeg = [&](int yTop, int segH) {
+    auto drawSeg = [&](int yTop, int segH) {
         if (segH <= 2) return;
         int cy1 = yTop + rad;
         int cy2 = std::max(cy1, yTop + segH - rad);
@@ -1038,15 +1033,15 @@ void drawBamboo(SDL_Renderer* ren, int x, int y, int w, int h, SDL_Color col) {
         SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, 255);
         SDL_Rect body = {cx - rad, cy1, rad * 2 + 1, cy2 - cy1};
         SDL_RenderFillRect(ren, &body);
-        // 仅在竹节上下两端点缀微鼓节环，保持竹身色彩纯粹饱满
         SDL_Rect knot1 = {cx - rad - 1, cy1, rad * 2 + 3, 2};
         SDL_Rect knot2 = {cx - rad - 1, std::max(cy1, cy2 - 1), rad * 2 + 3, 2};
         SDL_RenderFillRect(ren, &knot1);
         SDL_RenderFillRect(ren, &knot2);
+
     };
     int halfH = h / 2 - 1;
-    drawSolidSeg(y, halfH);
-    drawSolidSeg(y + h / 2 + 1, halfH);
+    drawSeg(y, halfH);
+    drawSeg(y + h / 2 + 1, halfH);
 }
 void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, const Tile& t, SDL_Rect rect, bool selected, int perspSide = 0) {
     auto fillTrap = [&](float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, SDL_Color col) {
@@ -1152,10 +1147,115 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
         SDL_RenderDrawLine(ren, rect.x + rect.w - 2, rect.y + 1, rect.x + rect.w - 2, rect.y + rect.h - 2);
     }
 
+    if (gGlTileFontHand && !(t.suit == 3 && t.val == 7)) {
+        static std::map<int, SDL_Texture*> sGlColorCache;
+        int key = t.suit * 100 + t.val;
+        SDL_Texture* cachedTx = nullptr;
+        auto it = sGlColorCache.find(key);
+        if (it != sGlColorCache.end()) {
+            cachedTx = it->second;
+        } else {
+            uint32_t cp = 0;
+            if (t.suit == 0 && t.val >= 1 && t.val <= 9) cp = 0x1F007 + (t.val - 1);
+            else if (t.suit == 2 && t.val >= 1 && t.val <= 9) cp = 0x1F010 + (t.val - 1);
+            else if (t.suit == 1 && t.val >= 1 && t.val <= 9) cp = 0x1F019 + (t.val - 1);
+            else if (t.suit == 3 && t.val >= 1 && t.val <= 7) cp = 0x1F000 + (t.val - 1);
+            else if (t.suit == 4 && t.val >= 1 && t.val <= 8) {
+                uint32_t fCps[8] = {0x1F026, 0x1F027, 0x1F028, 0x1F029, 0x1F022, 0x1F023, 0x1F025, 0x1F024};
+                cp = fCps[t.val - 1];
+            }
+            if (cp != 0) {
+                char u8[5] = {0};
+                u8[0] = (char)(0xF0 | ((cp >> 18) & 0x07));
+                u8[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+                u8[2] = (char)(0x80 | ((cp >> 6) & 0x3F));
+                u8[3] = (char)(0x80 | (cp & 0x3F));
+                SDL_Surface* rawSf = TTF_RenderUTF8_Blended(gGlTileFontHand, u8, {255, 255, 255, 255});
+                if (rawSf) {
+                    SDL_Surface* sf = SDL_ConvertSurfaceFormat(rawSf, SDL_PIXELFORMAT_RGBA32, 0);
+                    SDL_FreeSurface(rawSf);
+                    if (sf) {
+                        // 裁掉字体自带外框线（约12%边缘），让雕刻主图案饱满放大且消除重框
+                        int cropX = sf->w * 7 / 100;
+                        int cropY = sf->h * 7 / 100;
+                        int cw = std::max(1, sf->w - cropX * 2);
+                        int ch = std::max(1, sf->h - cropY * 2);
+                        SDL_Surface* sub = SDL_CreateRGBSurfaceWithFormat(0, cw, ch, 32, SDL_PIXELFORMAT_RGBA32);
+                        SDL_Rect sRect = {cropX, cropY, cw, ch};
+                        SDL_BlitSurface(sf, &sRect, sub, nullptr);
+                        SDL_FreeSurface(sf);
+
+                        // 逐像素精准传统国风红/蓝/绿三色套印
+                        Uint32* px = (Uint32*)sub->pixels;
+                        SDL_Color cB = {16, 48, 142, 255};  // 经典宝蓝
+                        SDL_Color cR = {198, 22, 26, 255};  // 经典朱红
+                        SDL_Color cG = {14, 118, 52, 255};  // 经典翠绿
+                        for (int y = 0; y < ch; ++y) {
+                            float ry = (float)y / (float)ch;
+                            for (int x = 0; x < cw; ++x) {
+                                float rx = (float)x / (float)cw;
+                                Uint32 p = px[y * cw + x];
+                                Uint8 r0, g0, b0, a0;
+                                SDL_GetRGBA(p, sub->format, &r0, &g0, &b0, &a0);
+                                if (a0 == 0) continue;
+                                SDL_Color col = cB;
+                                if (rx < 0.062f || rx > 0.938f || ry < 0.055f || ry > 0.942f) {
+                                    col = {168, 162, 152, 255}; // 完整四边石刻内框统一雅致浅灰褐
+                                } else
+                                if (t.suit == 0) {
+                                    // 万字：上半数字宝蓝，下半「萬」字朱红
+                                    col = (ry < 0.445f) ? cB : cR;
+                                } else if (t.suit == 1) {
+                                    // 筒子经典套色
+                                    if (t.val == 1) {
+                                        float dx = rx - 0.5f, dy = ry - 0.5f, dist = std::sqrt(dx*dx + dy*dy);
+                                        col = (dist < 0.17f) ? cR : ((dist < 0.30f) ? cG : cB);
+                                    } else if (t.val == 2 || t.val == 4) col = (ry < 0.5f) ? cB : cG;
+                                    else if (t.val == 3 || t.val == 5) col = (ry < 0.36f) ? cB : ((ry < 0.64f) ? cR : cG);
+                                    else if (t.val == 6) col = (ry < 0.44f) ? cG : cR;
+                                    else if (t.val == 7) col = (ry < 0.405f + rx * 0.125f) ? cG : cR;
+                                    else if (t.val == 8) col = cB;
+                                    else if (t.val == 9) col = (ry < 0.35f) ? cB : ((ry < 0.66f) ? cR : cG);
+                                } else if (t.suit == 2) {
+                                    // 条子经典套色
+                                    if (t.val == 1) col = (ry < 0.33f) ? cR : ((ry < 0.68f) ? cG : cB);
+                                    else if (t.val == 2 || t.val == 3 || t.val == 4) col = (ry < 0.5f) ? cB : cG;
+                                    else if (t.val == 5) col = (rx > 0.38f && rx < 0.62f && ry > 0.28f && ry < 0.72f) ? cR : cG;
+                                    else if (t.val == 7) col = (ry < 0.375f) ? cR : cG;
+                                    else if (t.val == 9) col = (rx < 0.36f) ? cB : ((rx < 0.64f) ? cR : cG);
+                                    else col = cG;
+                                } else if (t.suit == 3) {
+                                    if (t.val == 5) col = cR;       // 红中
+                                    else if (t.val == 6) col = cG;  // 绿发
+                                    else col = cB;                  // 蓝风/白板
+                                } else if (t.suit == 4) {
+                                    col = (t.val <= 4) ? cR : cG;   // 春夏秋冬红 / 梅兰竹菊绿
+                                }
+                                px[y * cw + x] = SDL_MapRGBA(sub->format, col.r, col.g, col.b, a0);
+                            }
+                        }
+                        cachedTx = SDL_CreateTextureFromSurface(ren, sub);
+                        if (cachedTx) {
+                            SDL_SetTextureBlendMode(cachedTx, SDL_BLENDMODE_BLEND);
+                            SDL_SetTextureScaleMode(cachedTx, SDL_ScaleModeLinear);
+                        }
+                        SDL_FreeSurface(sub);
+                    }
+                }
+            }
+            sGlColorCache[key] = cachedTx;
+        }
+        if (cachedTx) {
+            SDL_Rect dst = {rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6};
+            SDL_RenderCopy(ren, cachedTx, nullptr, &dst);
+            return;
+        }
+    }
+
     SDL_Color cRed = {205, 30, 30, 255};
-    SDL_Color cBlue = {25, 80, 195, 255};
+    SDL_Color cBlue = {18, 48, 138, 255};
     SDL_Color cGreen = {18, 128, 48, 255};
-    SDL_Color cBlack = {25, 30, 40, 255};
+    SDL_Color cBlack = {18, 48, 138, 255};
 
     int cx = rect.x + rect.w / 2;
     int cy = rect.y + rect.h / 2;
@@ -1176,15 +1276,16 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
     if (t.suit == 0) {
         std::vector<std::string> nums = {"一", "二", "三", "四", "五", "六", "七", "八", "九"};
         if (isHandLarge) {
-            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 8, cBlack);
-            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 9, cBlack);
-            drawCenteredText(fontBig, "萬", rect.y + 44, cRed);
-            drawCenteredText(fontBig, "萬", rect.y + 45, cRed);
+            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 8, cBlue);
+            drawCenteredText(fontBig, "萬", rect.y + 49, cRed);
+        } else if (rect.w >= 120) {
+            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 14, cBlue);
+            drawCenteredText(fontBig, "萬", rect.y + 96, cRed);
         } else if (rect.w < 38) {
-            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 1, cBlack);
+            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + 1, cBlue);
             drawCenteredText(fontSmall, "萬", rect.y + rect.h - 21, cRed);
         } else {
-            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + rect.h * 10 / 100, cBlack);
+            drawCenteredText(fontSmall, nums.at(t.val - 1), rect.y + rect.h * 8 / 100, cBlue);
             drawCenteredText(fontBig, "萬", rect.y + rect.h * 48 / 100, cRed);
         }
     } else if (t.suit == 1) {
@@ -1194,17 +1295,14 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
 
         if (t.val == 1) {
             int bigR = std::min(rect.w, rect.h) * 38 / 100;
-            drawCircle(ren, cx, cy, bigR, cGreen);
-            drawCircle(ren, cx, cy, std::max(3, bigR - 3), {252, 250, 244, 255});
-            for (int deg = 0; deg < 360; deg += 30) {
-                float rad = deg * 3.14159f / 180.0f;
-                drawCircle(ren, cx + (int)(std::cos(rad) * (bigR - 2)), cy + (int)(std::sin(rad) * (bigR - 2)), 2, cRed);
-            }
-            drawPip(ren, cx, cy, std::max(4, bigR * 58 / 100), cRed);
-            drawCircle(ren, cx, cy, std::max(2, bigR / 5), cGreen);
+            drawCircle(ren, cx, cy, bigR, cBlue);
+            drawCircle(ren, cx, cy, std::max(3, bigR - 2), {252, 251, 247, 255});
+            drawCircle(ren, cx, cy, std::max(3, bigR * 76 / 100), cGreen);
+            drawCircle(ren, cx, cy, std::max(2, bigR * 64 / 100), {252, 251, 247, 255});
+            drawPip(ren, cx, cy, std::max(4, bigR * 48 / 100), cRed);
         } else if (t.val == 2) {
-            drawPip(ren, cx, rect.y + rect.h * 3 / 10, r + 2, cGreen);
-            drawPip(ren, cx, rect.y + rect.h * 7 / 10, r + 2, cBlue);
+            drawPip(ren, cx, rect.y + rect.h * 3 / 10, r + 2, cBlue);
+            drawPip(ren, cx, rect.y + rect.h * 7 / 10, r + 2, cGreen);
         } else if (t.val == 3) {
             drawPip(ren, xL - 2, yT, r, cBlue);
             drawPip(ren, cx, cy, r, cRed);
@@ -1363,10 +1461,10 @@ void drawMahjongTile(SDL_Renderer* ren, TTF_Font* fontBig, TTF_Font* fontSmall, 
                     SDL_RenderDrawLine(ren, x1 + dx, y1, x2 + dx, y2);
                 }
             };
-            drawSlant(cx - 1, topY1 + 2, midL, topY2 - 2, cRed);
+            drawSlant(cx - 1, topY1 + 2, midL, topY2 - 2, cGreen);
             drawSlant(cx + 1, topY1 + 2, midR, topY2 - 2, cGreen);
             drawSlant(midL, botY1 + 2, cx - 1, botY2 - 2, cGreen);
-            drawSlant(midR, botY1 + 2, cx + 1, botY2 - 2, cRed);
+            drawSlant(midR, botY1 + 2, cx + 1, botY2 - 2, cGreen);
         } else if (t.val == 9) {
             for (int row = 0; row < 3; ++row) {
                 int by = rect.y + 8 + row * (bh3 + 4);
@@ -1651,8 +1749,48 @@ int main(int argc, char* argv[]) {
     TTF_Font* fontBig = TTF_OpenFont(fontPath.c_str(), 24);
     TTF_Font* fontSmall = TTF_OpenFont(fontPath.c_str(), 19);
     TTF_Font* fontTag = TTF_OpenFont(fontPath.c_str(), 15);
-    TTF_Font* fontTileLg = TTF_OpenFont(fontPath.c_str(), 38);
-    TTF_Font* fontTileMd = TTF_OpenFont(fontPath.c_str(), 31);
+    TTF_Font* fontTileLg = nullptr;
+    TTF_Font* fontTileMd = nullptr;
+    TTF_Font* fontBakeLg = nullptr;
+    TTF_Font* fontBakeMd = nullptr;
+    {
+        auto tryLoadTileFont = [&](const std::string& p, int faceIdx) -> bool {
+            FILE* fp = fopen(p.c_str(), "rb");
+            if (!fp) return false;
+            fclose(fp);
+            TTF_Font* fLg = TTF_OpenFontIndex(p.c_str(), 33, faceIdx);
+            if (!fLg) return false;
+            // 严格检测是否包含繁體「萬」(0x842C) 与「發」(0x767C)，纯英文字体自动跳过
+            if (!TTF_GlyphIsProvided32(fLg, 0x842C) || !TTF_GlyphIsProvided32(fLg, 0x767C)) {
+                TTF_CloseFont(fLg);
+                return false;
+            }
+            fontTileLg = fLg;
+            fontTileMd = TTF_OpenFontIndex(p.c_str(), 25, faceIdx);
+            fontBakeLg = TTF_OpenFontIndex(p.c_str(), 72, faceIdx);
+            fontBakeMd = TTF_OpenFontIndex(p.c_str(), 54, faceIdx);
+            return true;
+        };
+
+        bool ok = tryLoadTileFont(getAssetPath("mahjong_tile.ttf"), 0);
+        if (!ok) ok = tryLoadTileFont(fontPath, 0);
+        if (!ok) {
+            fontTileLg = TTF_OpenFont(fontPath.c_str(), 33);
+            fontTileMd = TTF_OpenFont(fontPath.c_str(), 25);
+            fontBakeLg = TTF_OpenFont(fontPath.c_str(), 72);
+            fontBakeMd = TTF_OpenFont(fontPath.c_str(), 54);
+        }
+    }
+    {
+        std::string glPath = getAssetPath("gl_mahjong.otf");
+        FILE* gfp = fopen(glPath.c_str(), "rb");
+        if (gfp) {
+            fclose(gfp);
+            gGlTileFontHand = TTF_OpenFont(glPath.c_str(), 220);
+            gGlTileFontBake = TTF_OpenFont(glPath.c_str(), 260);
+            if (fLog) { fprintf(fLog, "INFO: GL-MahjongTile loaded: %s\n", glPath.c_str()); fflush(fLog); }
+        }
+    }
     logStep("6: font ok");
 
     auto renderSplash = [&](int progressPct, const std::string& tipText) {
@@ -1745,13 +1883,13 @@ int main(int argc, char* argv[]) {
         for (int v = 1; v <= maxV; ++v) {
             Tile bt{s, v, makeTileLabel(s, v)};
             for (int hi = 0; hi <= 1; ++hi) {
-                SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 88, 116);
+                SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 68, 92);
                 if (tex) {
-                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
                     SDL_SetRenderTarget(ren, tex);
                     SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
                     SDL_RenderClear(ren);
-                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, bt, {0, 0, 88, 104}, hi == 1, 0);
+                    drawMahjongTile(ren, fontBig, fontSmall, bt, {0, 0, 68, 84}, hi == 1, 0);
                     SDL_SetRenderTarget(ren, nullptr);
                     gBakedTiles[(s * 100 + v) * 2 + hi] = tex;
                 }
@@ -4269,13 +4407,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 tex = it->second;
             } else {
                 // 按需懒加载单张烘焙牌面（开屏零耗时，安卓也 100% 拥有高清旋转贴图）
-                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 88, 116);
+                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 68, 92);
                 if (tex) {
-                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
                     SDL_SetRenderTarget(ren, tex);
                     SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
                     SDL_RenderClear(ren);
-                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, t, {0, 0, 88, 104}, isLatest, 0);
+                    drawMahjongTile(ren, fontBig, fontSmall, t, {0, 0, 68, 84}, isLatest, 0);
                     SDL_SetRenderTarget(ren, nullptr);
                     gBakedTiles[key] = tex;
                 }
@@ -4298,13 +4436,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             auto it = gBakedTiles.find(key);
             if (it != gBakedTiles.end() && it->second) tex = it->second;
             else {
-                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 88, 116);
+                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 68, 92);
                 if (tex) {
-                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
                     SDL_SetRenderTarget(ren, tex);
                     SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
                     SDL_RenderClear(ren);
-                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, t, {0, 0, 88, 104}, isLatest, 0);
+                    drawMahjongTile(ren, fontBig, fontSmall, t, {0, 0, 68, 84}, isLatest, 0);
                     SDL_SetRenderTarget(ren, nullptr);
                     gBakedTiles[key] = tex;
                 }
@@ -4382,13 +4520,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             auto it = gBakedTiles.find(key);
             if (it != gBakedTiles.end() && it->second) tex = it->second;
             else {
-                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 88, 116);
+                tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 68, 92);
                 if (tex) {
-                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
                     SDL_SetRenderTarget(ren, tex);
                     SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
                     SDL_RenderClear(ren);
-                    drawMahjongTile(ren, fontTileLg ? fontTileLg : fontBig, fontTileMd ? fontTileMd : fontSmall, t, {0, 0, 88, 104}, isLatest, 0);
+                    drawMahjongTile(ren, fontBig, fontSmall, t, {0, 0, 68, 84}, isLatest, 0);
                     SDL_SetRenderTarget(ren, nullptr);
                     gBakedTiles[key] = tex;
                 }
@@ -5103,28 +5241,28 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             auto getTilePos = [&](int idx, float& rx, float& ry, float& rw, float& rh, double& ang, bool& showBot) {
                 if (seat == 3) {
                     int col = idx % 6, row = idx / 6;
-                    rw = 38.0f; rh = 42.0f; ang = 0.0;
-                    rx = 524.0f + col * 39.0f;
-                    ry = 412.0f + row * 42.0f;
+                    rw = 33.0f; rh = 45.0f; ang = 0.0;
+                    rx = 538.0f + col * 34.0f;
+                    ry = 410.0f + row * 45.0f;
                     showBot = (row == 1 || idx + 6 >= curCount);
                 } else if (seat == 1) {
                     int col = idx % 6, row = idx / 6;
-                    rw = 37.0f; rh = 40.0f; ang = 180.0;
-                    rx = 527.0f + (5 - col) * 38.0f;
-                    ry = 240.0f - row * 40.0f;
+                    rw = 32.0f; rh = 44.0f; ang = 180.0;
+                    rx = 541.0f + (5 - col) * 33.0f;
+                    ry = 236.0f - row * 44.0f;
                     showBot = (row == 0);
                 } else if (seat == 2) {
                     int row = idx % 5, col = idx / 5;
-                    rw = 44.0f; rh = 34.0f; ang = 90.0;
-                    ry = 264.0f + row * 34.0f;
-                    rx = 480.0f - col * 46.0f - (ry - 264.0f) * 0.24f;
+                    rw = 44.0f; rh = 30.0f; ang = 90.0;
+                    ry = 272.0f + row * 30.0f;
+                    rx = 484.0f - col * 46.0f - (ry - 272.0f) * 0.24f;
                     showBot = (row == 4 || idx == curCount - 1);
                 } else {
                     int row = idx % 5, col = idx / 5;
-                    rw = 44.0f; rh = 34.0f; ang = 270.0;
+                    rw = 44.0f; rh = 30.0f; ang = 270.0;
                     int rVis = 4 - row;
-                    ry = 264.0f + rVis * 34.0f;
-                    rx = 756.0f + col * 46.0f + (ry - 264.0f) * 0.24f;
+                    ry = 272.0f + rVis * 30.0f;
+                    rx = 750.0f + col * 46.0f + (ry - 272.0f) * 0.24f;
                     showBot = (rVis == 4 || row == 0);
                 }
             };
