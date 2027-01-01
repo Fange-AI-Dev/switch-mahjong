@@ -1042,11 +1042,11 @@ void drawTextWrapped(SDL_Renderer* ren, TTF_Font* font, const std::string& text,
 }
 
 void drawCircle(SDL_Renderer* ren, int cx, int cy, int r, SDL_Color col) {
+    if (r <= 0) return;
     SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, 255);
     for (int dy = -r; dy <= r; ++dy) {
-        for (int dx = -r; dx <= r; ++dx) {
-            if (dx * dx + dy * dy <= r * r) SDL_RenderDrawPoint(ren, cx + dx, cy + dy);
-        }
+        int dx = (int)std::sqrt((double)(r * r - dy * dy));
+        SDL_RenderDrawLine(ren, cx - dx, cy + dy, cx + dx, cy + dy);
     }
 }
 
@@ -1988,6 +1988,14 @@ int main(int argc, char* argv[]) {
         while (SDL_PollEvent(&bakeEv)) {}
     }
 #endif
+    for (int s = 0; s <= 4; ++s) {
+        int maxV = (s < 3) ? 9 : (s == 3 ? 7 : 8);
+        for (int v = 1; v <= maxV; ++v) {
+            Tile pt{s, v, makeTileLabel(s, v)};
+            drawMahjongTile(ren, fontBig, fontSmall, pt, {-200, -200, 60, 96}, false, 0);
+            drawMahjongTile(ren, fontBig, fontSmall, pt, {-200, -200, 36, 48}, false, 0);
+        }
+    }
     const char* prewarmChars[] = {"1","2","3","4","5","6","7","8","9","0","万","筒","条","东","南","西","北","中","发","白","+","-"};
     for (const char* ch : prewarmChars) {
         drawText(ren, fontBig, ch, -200, -200, {255,255,255,255});
