@@ -1842,8 +1842,8 @@ int main(int argc, char* argv[]) {
 
     TTF_Font* fontTitle = TTF_OpenFont(titleFontPath.c_str(), 72);
     TTF_Font* fontBig = TTF_OpenFont(titleFontPath.c_str(), 50);
-    TTF_Font* fontSmall = TTF_OpenFont(bodyFontPath.c_str(), 38);
-    TTF_Font* fontTag = TTF_OpenFont(bodyFontPath.c_str(), 30);
+    TTF_Font* fontSmall = TTF_OpenFont(bodyFontPath.c_str(), 44);
+    TTF_Font* fontTag = TTF_OpenFont(bodyFontPath.c_str(), 34);
     TTF_Font* fontCompassSm = TTF_OpenFont(bodyFontPath.c_str(), 26);
     std::string fbPath = getAssetPath("font.ttf");
 #ifdef __APPLE__
@@ -1852,8 +1852,8 @@ int main(int argc, char* argv[]) {
     }
 #endif
     gFallbackBig = TTF_OpenFont(fbPath.c_str(), 50);
-    gFallbackSmall = TTF_OpenFont(fbPath.c_str(), 28);
-    gFallbackTag = TTF_OpenFont(fbPath.c_str(), 21);
+    gFallbackSmall = TTF_OpenFont(fbPath.c_str(), 33);
+    gFallbackTag = TTF_OpenFont(fbPath.c_str(), 24);
     TTF_Font* fontTileLg = nullptr;
     TTF_Font* fontTileMd = nullptr;
     TTF_Font* fontBakeLg = nullptr;
