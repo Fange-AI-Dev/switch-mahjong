@@ -1786,137 +1786,96 @@ int main(int argc, char* argv[]) {
     }
 #ifdef __APPLE__
     {
-        // 1. 招牌大标题优选古风魏碑/楷体（苍劲国潮牌匾质感）
         if (titleFontPath.empty()) {
-            std::vector<std::string> titleCands = {
-                "/System/Library/Fonts/Supplemental/WeibeiSC-Bold.otf",
-                "/Library/Fonts/WeibeiSC-Bold.otf",
-                "/System/Library/Fonts/Supplemental/Kaiti.ttc",
-                "/System/Library/Fonts/Supplemental/Songti.ttc"
-            };
-            for (const auto& tc : titleCands) {
-                FILE* fp = fopen(tc.c_str(), "rb");
-                if (fp) { fclose(fp); titleFontPath = tc; break; }
+            for (const char* tc : {"/System/Library/Fonts/Supplemental/WeibeiSC-Bold.otf", "/System/Library/Fonts/Supplemental/Kaiti.ttc"}) {
+                FILE* fp = fopen(tc, "rb"); if (fp) { fclose(fp); titleFontPath = tc; break; }
             }
         }
-        // 2. 正文与气泡优选温润圆体/苹方（清晰现代、与麻将雕刻体形成层次反差）
-        std::vector<std::string> bodyCands = {
-            getAssetPath("ui_body.ttf"), getAssetPath("ui_title.ttf"),
-            "/System/Library/Fonts/Supplemental/Kaiti.ttc",
-            "/System/Library/Fonts/Supplemental/STYuanti.ttc",
-            "/System/Library/Fonts/Supplemental/Songti.ttc",
-            "/System/Library/Fonts/PingFang.ttc"
-        };
-        for (const auto& bc : bodyCands) {
-            FILE* fp = fopen(bc.c_str(), "rb");
-            if (fp) { fclose(fp); bodyFontPath = bc; break; }
+        for (const char* bc : {getAssetPath("ui_title.ttf").c_str(), "/System/Library/Fonts/Supplemental/Kaiti.ttc", "/System/Library/Fonts/PingFang.ttc"}) {
+            FILE* fp = fopen(bc, "rb"); if (fp) { fclose(fp); bodyFontPath = bc; break; }
         }
     }
-#else
+#elif !defined(__ANDROID__)
     {
         std::string customBody = getAssetPath("ui_title.ttf");
         FILE* bf = fopen(customBody.c_str(), "rb");
         if (bf) { fclose(bf); bodyFontPath = customBody; }
     }
 #endif
+
+    TTF_Font* fontTitle = nullptr;
+    TTF_Font* fontBig = nullptr;
+    TTF_Font* fontSmall = nullptr;
+    TTF_Font* fontTag = nullptr;
+    TTF_Font* fontCompassSm = nullptr;
+    TTF_Font* fontTileLg = nullptr;
+    TTF_Font* fontTileMd = nullptr;
+    TTF_Font* fontBakeLg = nullptr;
+    TTF_Font* fontBakeMd = nullptr;
+
 #ifdef __ANDROID__
-    std::string localFont = getSavePath("font_cache.ttf");
-    FILE* fChk = fopen(localFont.c_str(), "rb");
-    if (!fChk) {
-        SDL_RWops* src = SDL_RWFromFile("font.ttf", "rb");
-        if (src) {
-            FILE* dst = fopen(localFont.c_str(), "wb");
-            if (dst) {
-                char buf[32768];
-                size_t n;
-                while ((n = SDL_RWread(src, buf, 1, sizeof(buf))) > 0) fwrite(buf, 1, n, dst);
-                fclose(dst);
-            }
-            SDL_RWclose(src);
+    // 一次性将 APK assets 中的字体读入常驻内存，多字号共享同一份内存解析，彻底消灭 30 秒黑屏！
+    auto loadAssetToVec = [](const char* assetName) -> std::vector<unsigned char> {
+        std::vector<unsigned char> out;
+        SDL_RWops* rw = SDL_RWFromFile(assetName, "rb");
+        if (!rw) return out;
+        Sint64 sz = SDL_RWsize(rw);
+        if (sz > 0) {
+            out.resize((size_t)sz);
+            SDL_RWread(rw, out.data(), 1, (size_t)sz);
+        } else {
+            char buf[32768]; size_t n;
+            while ((n = SDL_RWread(rw, buf, 1, sizeof(buf))) > 0) out.insert(out.end(), buf, buf + n);
         }
-    } else {
-        fclose(fChk);
+        SDL_RWclose(rw);
+        return out;
+    };
+    static std::vector<unsigned char> sMemBaseFont = loadAssetToVec("font.ttf");
+    static std::vector<unsigned char> sMemTitleFont = loadAssetToVec("ui_title.ttf");
+    static std::vector<unsigned char> sMemGlFont = loadAssetToVec("gl_mahjong.otf");
+    const auto& mainFontBuf = sMemTitleFont.empty() ? sMemBaseFont : sMemTitleFont;
+    if (!mainFontBuf.empty()) {
+        fontTitle = TTF_OpenFontRW(SDL_RWFromConstMem(mainFontBuf.data(), (int)mainFontBuf.size()), 1, 72);
+        fontBig   = TTF_OpenFontRW(SDL_RWFromConstMem(mainFontBuf.data(), (int)mainFontBuf.size()), 1, 50);
+        fontSmall = TTF_OpenFontRW(SDL_RWFromConstMem(mainFontBuf.data(), (int)mainFontBuf.size()), 1, 44);
+        fontTag   = TTF_OpenFontRW(SDL_RWFromConstMem(mainFontBuf.data(), (int)mainFontBuf.size()), 1, 34);
     }
-    bodyFontPath = localFont;
-#endif
+    if (!sMemBaseFont.empty()) {
+        gFallbackBig   = TTF_OpenFontRW(SDL_RWFromConstMem(sMemBaseFont.data(), (int)sMemBaseFont.size()), 1, 50);
+        gFallbackSmall = TTF_OpenFontRW(SDL_RWFromConstMem(sMemBaseFont.data(), (int)sMemBaseFont.size()), 1, 33);
+        gFallbackTag   = TTF_OpenFontRW(SDL_RWFromConstMem(sMemBaseFont.data(), (int)sMemBaseFont.size()), 1, 24);
+    }
+    if (!sMemGlFont.empty()) {
+        gGlTileFontHand = TTF_OpenFontRW(SDL_RWFromConstMem(sMemGlFont.data(), (int)sMemGlFont.size()), 1, 220);
+    }
+#else
     std::string fontPath = bodyFontPath;
     if (titleFontPath.empty()) titleFontPath = bodyFontPath;
-
-    TTF_Font* fontTitle = TTF_OpenFont(titleFontPath.c_str(), 72);
-    TTF_Font* fontBig = TTF_OpenFont(titleFontPath.c_str(), 50);
-    TTF_Font* fontSmall = TTF_OpenFont(bodyFontPath.c_str(), 44);
-    TTF_Font* fontTag = TTF_OpenFont(bodyFontPath.c_str(), 34);
-    TTF_Font* fontCompassSm = nullptr;
+    fontTitle = TTF_OpenFont(titleFontPath.c_str(), 72);
+    fontBig   = TTF_OpenFont(titleFontPath.c_str(), 50);
+    fontSmall = TTF_OpenFont(bodyFontPath.c_str(), 44);
+    fontTag   = TTF_OpenFont(bodyFontPath.c_str(), 34);
     std::string fbPath = getAssetPath("font.ttf");
 #ifdef __APPLE__
     for (const char* sysFb : {"/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/Supplemental/Songti.ttc"}) {
         FILE* fbp = fopen(sysFb, "rb"); if (fbp) { fclose(fbp); fbPath = sysFb; break; }
     }
 #endif
-    gFallbackBig = TTF_OpenFont(fbPath.c_str(), 50);
+    gFallbackBig   = TTF_OpenFont(fbPath.c_str(), 50);
     gFallbackSmall = TTF_OpenFont(fbPath.c_str(), 33);
-    gFallbackTag = TTF_OpenFont(fbPath.c_str(), 24);
-    TTF_Font* fontTileLg = nullptr;
-    TTF_Font* fontTileMd = nullptr;
-    TTF_Font* fontBakeLg = nullptr;
-    TTF_Font* fontBakeMd = nullptr;
-    {
-        auto tryLoadTileFont = [&](const std::string& p, int faceIdx) -> bool {
-            FILE* fp = fopen(p.c_str(), "rb");
-            if (!fp) return false;
-            fclose(fp);
-            TTF_Font* fLg = TTF_OpenFontIndex(p.c_str(), 33, faceIdx);
-            if (!fLg) return false;
-            // 严格检测是否包含繁體「萬」(0x842C) 与「發」(0x767C)，纯英文字体自动跳过
-            if (!TTF_GlyphIsProvided32(fLg, 0x842C) || !TTF_GlyphIsProvided32(fLg, 0x767C)) {
-                TTF_CloseFont(fLg);
-                return false;
-            }
-            fontTileLg = fLg;
-            fontTileMd = TTF_OpenFontIndex(p.c_str(), 25, faceIdx);
-            fontBakeLg = TTF_OpenFontIndex(p.c_str(), 72, faceIdx);
-            fontBakeMd = TTF_OpenFontIndex(p.c_str(), 54, faceIdx);
-            return true;
-        };
-
-        bool ok = tryLoadTileFont(getAssetPath("mahjong_tile.ttf"), 0);
-        if (!ok) ok = tryLoadTileFont(fontPath, 0);
-        if (!ok) {
-            fontTileLg = TTF_OpenFont(fontPath.c_str(), 33);
-            fontTileMd = TTF_OpenFont(fontPath.c_str(), 25);
-            fontBakeLg = TTF_OpenFont(fontPath.c_str(), 72);
-            fontBakeMd = TTF_OpenFont(fontPath.c_str(), 54);
-        }
-    }
+    gFallbackTag   = TTF_OpenFont(fbPath.c_str(), 24);
     {
         std::string glPath = getAssetPath("gl_mahjong.otf");
-#ifdef __ANDROID__
-        std::string localGl = getSavePath("gl_mahjong_cache.otf");
-        FILE* fGlChk = fopen(localGl.c_str(), "rb");
-        if (!fGlChk) {
-            SDL_RWops* srcGl = SDL_RWFromFile("gl_mahjong.otf", "rb");
-            if (srcGl) {
-                FILE* dstGl = fopen(localGl.c_str(), "wb");
-                if (dstGl) {
-                    char buf[32768];
-                    size_t n;
-                    while ((n = SDL_RWread(srcGl, buf, 1, sizeof(buf))) > 0) fwrite(buf, 1, n, dstGl);
-                    fclose(dstGl);
-                }
-                SDL_RWclose(srcGl);
-            }
-        } else {
-            fclose(fGlChk);
-        }
-        glPath = localGl;
-#endif
         FILE* gfp = fopen(glPath.c_str(), "rb");
         if (gfp) {
             fclose(gfp);
             gGlTileFontHand = TTF_OpenFont(glPath.c_str(), 220);
-            gGlTileFontBake = TTF_OpenFont(glPath.c_str(), 260);
-            if (fLog) { fprintf(fLog, "INFO: GL-MahjongTile loaded: %s\n", glPath.c_str()); fflush(fLog); }
         }
+    }
+#endif
+    if (!gGlTileFontHand) {
+        fontTileLg = TTF_OpenFont(bodyFontPath.c_str(), 33);
+        fontTileMd = TTF_OpenFont(bodyFontPath.c_str(), 25);
     }
     logStep("6: font ok");
 
@@ -1971,11 +1930,13 @@ int main(int argc, char* argv[]) {
         getAssetPath("bgm.ogg"), getAssetPath("bgm1.ogg"), getAssetPath("bgm2.ogg"),
         getAssetPath("bgm3.ogg"), getAssetPath("bgm4.ogg"), getAssetPath("bgm5.ogg")
     };
-    for (const auto& path : bgmPaths) {
-        Mix_Music* m = Mix_LoadMUS(path.c_str());
-        if (m) gBgmList.push_back(m);
-        SDL_Event bEv;
-        while (SDL_PollEvent(&bEv)) {}
+    if (!bgmPaths.empty()) {
+        int firstIdx = std::rand() % (int)bgmPaths.size();
+        for (int k = 0; k < (int)bgmPaths.size(); ++k) {
+            int idx = (firstIdx + k) % (int)bgmPaths.size();
+            Mix_Music* m = Mix_LoadMUS(bgmPaths[idx].c_str());
+            if (m) { gBgmList.push_back(m); break; }
+        }
     }
     renderSplash(35, "正在加载背景音乐曲库...");
     playRandomBgm();
@@ -2306,19 +2267,6 @@ int main(int argc, char* argv[]) {
     SDL_Delay(350);
     logStep("8.5: character voices ok");
 
-    const char* warmTexts[] = {
-        "1. 台湾 16 张麻将", "2. 日本 13 张立直", "3. 四川血战到底",
-        "4. 广东推倒胡", "5. 四川血流成河", "6. 经典大众麻将",
-                "继续牌局", "切换BGM", "音量设置", "游戏设置", "返回大厅", "保存并返回",
-        "退出游戏", "再次点击确认退出", "宣言立直 (-1000点)"
-    };
-    for (const char* wt : warmTexts) {
-        drawText(ren, fontBig, wt, -500, -500, {251, 191, 36, 255});
-        drawText(ren, fontBig, wt, -500, -500, {255, 255, 255, 255});
-        drawText(ren, fontBig, wt, -500, -500, {20, 20, 20, 255});
-        drawText(ren, fontSmall, wt, -500, -500, {255, 255, 255, 255});
-        SDL_PumpEvents();
-    }
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
         SDL_SetRenderDrawColor(ren, 10, 36, 22, 255);
