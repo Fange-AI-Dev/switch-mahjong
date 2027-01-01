@@ -2922,6 +2922,31 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         }
    };
     std::function<bool(const Tile&, int)> checkPlayerReactions;
+    auto tryAIHuOnly = [&](const Tile& t, int fromSeat) -> bool {
+        bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
+        for (int step = 1; step <= 3; ++step) {
+            int seat = (fromSeat + step) % 4;
+            if (seat == 3 || seat == fromSeat || hasWonSeat.at(seat)) continue;
+            if ((gameMode == 2 || gameMode == 4) && hasVoidTiles(ais.at(seat).hand, voidSuit.at(seat))) continue;
+            auto aiTest = ais.at(seat).hand;
+            aiTest.push_back(t);
+            if ((gameMode != 7 || seatKnocked[seat]) && canSeatWin(aiTest, allow7)) {
+                if (gameMode != 1 || checkHasValidRiichiYaku(aiTest, ais.at(seat).melds, false, false)) {
+                    std::sort(ais.at(seat).hand.begin(), ais.at(seat).hand.end());
+                    ais.at(seat).hand.push_back(t);
+                    lastDiscard = t;
+                    lastDiscardFrom = fromSeat;
+                    ais.at(seat).bubble = "【点炮胡！】" + ais.at(seat).huLine;
+                    playAiActionVoice(ais.at(seat), ais.at(seat).huVoice, "hu", gSfxHu, true);
+                    handleSeatWin(evaluateWinFull(seat, ais.at(seat).name, aiTest, ais.at(seat).melds, gameMode, false, false,
+                                                  false, false, (gameMode == 9 ? ncUpJing : (gameMode == 8 ? tjHunTile : actualDora)), fromSeat, ((gameMode == 7) ? (int)seatFlowers[seat].size() : 0), wall), false, fromSeat);
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+
     auto tryAIReactions = [&](const Tile& t, int fromSeat) -> bool {
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
         for (int step = 1; step <= 3; ++step) {
@@ -4412,7 +4437,18 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         }
                         int whoDiscarded = turn;
                         turn = nextActiveSeat(turn);
-                        if (!checkPlayerReactions(out, whoDiscarded)) {
+                        bool playerCanHuNow = false;
+                        if (!hasWonSeat.at(3)) {
+                            bool a7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
+                            bool noV = !hasVoidTiles(playerHand, voidSuit.at(3));
+                            auto tw = playerHand; tw.push_back(out);
+                            if (noV && (gameMode != 7 || seatKnocked[3]) && canSeatWin(tw, a7)) {
+                                if (gameMode != 1 || checkHasValidRiichiYaku(tw, playerMelds, false, playerRiichiDeclared)) playerCanHuNow = true;
+                            }
+                        }
+                        if (!playerCanHuNow && tryAIHuOnly(out, whoDiscarded)) {
+                            // AI 截胡优先于玩家碰/杠/吃，直接触发 AI 胡牌
+                        } else if (!checkPlayerReactions(out, whoDiscarded)) {
                             if (!tryAIReactions(out, whoDiscarded)) {
                                 if (turn == 3) {
                                     pendingPlayerDraw = true;
