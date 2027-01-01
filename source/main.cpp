@@ -1015,8 +1015,7 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
         size_t clen = (c0 < 0x80) ? 1 : ((c0 & 0xE0) == 0xC0 ? 2 : ((c0 & 0xF0) == 0xE0 ? 3 : 4));
         if (clen == 0 || idx + clen > text.size()) clen = 1;
         uint32_t cp = (clen == 1) ? c0 : ((clen == 2) ? (((c0 & 0x1F) << 6) | (text[idx+1] & 0x3F)) : ((clen == 3) ? (((c0 & 0x0F) << 12) | ((text[idx+1] & 0x3F) << 6) | (text[idx+2] & 0x3F)) : 0x1F000));
-        int gAdv = 0;
-        bool hasGlyph = (cp >= 0x4E00 && cp <= 0x9FFF && TTF_GlyphIsProvided32(font, cp) && TTF_GlyphMetrics32(font, cp, nullptr, nullptr, nullptr, nullptr, &gAdv) == 0 && gAdv > 4);
+        bool hasGlyph = (cp >= 0x4E00 && cp <= 0x9FFF);
         if (runStr.empty()) { runUsePrimary = hasGlyph; runStr = text.substr(idx, clen); }
         else if (hasGlyph == runUsePrimary) { runStr += text.substr(idx, clen); }
         else {
@@ -1772,6 +1771,9 @@ int main(int argc, char* argv[]) {
     }
     if (ren) {
         SDL_RenderSetLogicalSize(ren, 1280, 720);
+        SDL_SetRenderDrawColor(ren, 12, 48, 28, 255);
+        SDL_RenderClear(ren);
+        SDL_RenderPresent(ren);
         logStep("5: renderer ok");
     }
 
@@ -1844,7 +1846,7 @@ int main(int argc, char* argv[]) {
     TTF_Font* fontBig = TTF_OpenFont(titleFontPath.c_str(), 50);
     TTF_Font* fontSmall = TTF_OpenFont(bodyFontPath.c_str(), 44);
     TTF_Font* fontTag = TTF_OpenFont(bodyFontPath.c_str(), 34);
-    TTF_Font* fontCompassSm = TTF_OpenFont(bodyFontPath.c_str(), 26);
+    TTF_Font* fontCompassSm = nullptr;
     std::string fbPath = getAssetPath("font.ttf");
 #ifdef __APPLE__
     for (const char* sysFb : {"/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/Supplemental/Songti.ttc"}) {
@@ -2316,46 +2318,6 @@ int main(int argc, char* argv[]) {
         drawText(ren, fontBig, wt, -500, -500, {20, 20, 20, 255});
         drawText(ren, fontSmall, wt, -500, -500, {255, 255, 255, 255});
         SDL_PumpEvents();
-    }
-    const char* warmWrappedModes[] = {
-        "・起手 16 张牌，凑齐 5 组顺刻 + 1 对将眼即可胡牌",
-        "・经典台数制：底台、门清、自摸、三元刻、碰碰胡、一色",
-        "・支持庄家连庄加台，连庄次数越高结算翻倍越爽快",
-        "・初始筹码：50,000 分（任意一家负分即破产结算）",
-        "・起手 13 张牌，支持七对子、宝牌指示牌翻倍加成",
-        "・门前清听牌时可点击【宣言立直】投入 1000 点拍棒立直",
-        "・支持一发、断幺九、役牌、满贯、跳满、倍满至累计役满",
-        "・初始点数：50,000 点（负分击飞结束比赛）",
-        "・108 张纯万筒条（无字牌），开局必须选定一门定缺花色",
-        "・支持刮风下雨（明暗杠实时收税）、暗七对、清一色、带根加番",
-        "・一家胡牌不散场，直到三家胡牌或摸光牌墙才结束本局！",
-        "・初始筹码：50,000 分（负分破产结算）",
-        "・起手 13 张快节奏规则（可碰可杠不可吃），支持七对子、混/清一色",
-        "・每次胡牌后自动从牌墙尾部翻开 4 张【买马牌】",
-        "・翻出 1、5、9 或东风即算中马，每中 1 马总倍数直接叠加！",
-        "・108 张万筒条，开局定缺、刮风下雨实时收税",
-        "・胡牌后不离场，自动进入托管摸切并支持无限次连续胡牌！",
-        "・直到整副牌墙全部摸光才进行最终总算账，极度刺激！",
-        "・136 张全国通用标准规则，支持吃牌、碰牌、明暗杠与七对子",
-        "・无起胡番数限制，平胡、门清、箭刻、碰碰胡、清一色经典算番",
-        "・规则直观易上手，适合全家老少随时开一局休闲娱乐",
-        "・112 张极速牌局：108 张万筒条 + 4 张【红中】万能百搭赖子",
-        "・红中可替代任意一张牌凑顺刻或七对子（不可打出，起手4红中天胡）",
-        "・仅限自摸胡牌，胡牌后自动翻开 4 张奖马牌（1/5/9及红中中马翻倍）",
-        "・144 张全副牌（含春夏秋冬梅兰竹菊 8 张花牌），摸花自动补牌",
-        "・独创【敲牌报听】机制：听牌后点击宣言敲牌锁定手牌，无敲不胡",
-        "・底花 1 花起算，叠加门清、自摸、清一色与补花，设 20 花勒子封顶",
-        "・136 张全副牌，开局翻出指示牌，下一张即为本局万能【混儿牌】",
-        "・支持天津招牌大胡：捉五魁(单吊五万)、混儿吊、一条龙、本混儿龙",
-        "・没混儿硬胡翻倍，自摸、杠开、清一色、碰碰胡全番型倍数叠加",
-        "・136 张全副牌，开局翻出指示牌顺推【上精、下精】双万能百搭赖子",
-        "・支持江西招牌规则：德国(无精硬胡翻倍)、精吊(单吊精牌)、十三烂",
-        "・持精亮分(正精2分/副精1分)，满5精触发【冲关】精分直接翻倍！"
-    };
-    for (const char* ww : warmWrappedModes) {
-        drawTextWrapped(ren, fontSmall, ww, -600, -600, 520, {255, 255, 255, 255});
-        drawTextWrapped(ren, fontSmall, ww, -600, -600, 520, {251, 191, 36, 255});
-        SDL_Event wEv; while (SDL_PollEvent(&wEv)) {}
     }
     auto drawSettingsOverlay = [&]() {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
@@ -6331,7 +6293,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
     if (fontBig)    TTF_CloseFont(fontBig);
     if (fontSmall)  TTF_CloseFont(fontSmall);
     if (fontTag)    TTF_CloseFont(fontTag);
-    if (fontCompassSm) TTF_CloseFont(fontCompassSm);
+    
     if (fontTileLg) TTF_CloseFont(fontTileLg);
     if (fontTileMd) TTF_CloseFont(fontTileMd);
     if (gFallbackBig) TTF_CloseFont(gFallbackBig);
