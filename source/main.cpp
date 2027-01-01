@@ -4003,7 +4003,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                      playSfx(gSfxPlay);
                      touchTapped = false;
                  }
-                 if (touchTapped && hideWinPanelForReview && touchY >= 332 && touchY <= 378) {
+                 if (touchTapped && hideWinPanelForReview && touchY >= 672 && touchY <= 714) {
                      if (touchX >= 370 && touchX <= 610) {
                          hideWinPanelForReview = false;
                          playSfx(gSfxPlay);
@@ -5772,15 +5772,15 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             drawText(ren, fontTitle, stampTxt, sx - tw / 2, stampBg.y + (stampBg.h - th) / 2, cYellow);
         }
         if (phase == 3 && hasWinPanel && hideWinPanelForReview) {
-            SDL_Rect gBtnRestore = {385, 332, 240, 46};
+            SDL_Rect gBtnRestore = {410, 674, 215, 38};
             SDL_SetRenderDrawColor(ren, 21, 128, 61, 245); SDL_RenderFillRect(ren, &gBtnRestore);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnRestore);
-            drawText(ren, fontBig, "显示结算明细 (B)", gBtnRestore.x + 28, gBtnRestore.y + 9, cWhite);
+            drawText(ren, fontSmall, "显示结算明细 (B)", gBtnRestore.x + 32, gBtnRestore.y + 8, cWhite);
 
-            SDL_Rect gBtnNextMin = {655, 332, 240, 46};
+            SDL_Rect gBtnNextMin = {655, 674, 215, 38};
             SDL_SetRenderDrawColor(ren, 185, 28, 28, 245); SDL_RenderFillRect(ren, &gBtnNextMin);
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &gBtnNextMin);
-            drawText(ren, fontBig, matchOverByBankrupt ? "重新开始比赛" : "下一局 / 继续", gBtnNextMin.x + 42, gBtnNextMin.y + 9, cWhite);
+            drawText(ren, fontSmall, matchOverByBankrupt ? "重新开始比赛" : "下一局 / 继续", gBtnNextMin.x + 44, gBtnNextMin.y + 8, cWhite);
         }
         if (phase == 3 && hasWinPanel && !hideWinPanelForReview) {
             // 紧凑居中悬浮框，四家摊牌全部完整露在框外
