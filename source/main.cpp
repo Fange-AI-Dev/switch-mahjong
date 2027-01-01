@@ -1849,6 +1849,26 @@ int main(int argc, char* argv[]) {
     }
     {
         std::string glPath = getAssetPath("gl_mahjong.otf");
+#ifdef __ANDROID__
+        std::string localGl = getSavePath("gl_mahjong_cache.otf");
+        FILE* fGlChk = fopen(localGl.c_str(), "rb");
+        if (!fGlChk) {
+            SDL_RWops* srcGl = SDL_RWFromFile("gl_mahjong.otf", "rb");
+            if (srcGl) {
+                FILE* dstGl = fopen(localGl.c_str(), "wb");
+                if (dstGl) {
+                    char buf[32768];
+                    size_t n;
+                    while ((n = SDL_RWread(srcGl, buf, 1, sizeof(buf))) > 0) fwrite(buf, 1, n, dstGl);
+                    fclose(dstGl);
+                }
+                SDL_RWclose(srcGl);
+            }
+        } else {
+            fclose(fGlChk);
+        }
+        glPath = localGl;
+#endif
         FILE* gfp = fopen(glPath.c_str(), "rb");
         if (gfp) {
             fclose(gfp);
