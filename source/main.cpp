@@ -2951,7 +2951,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             }
         }
         int nextSeat = (fromSeat + 1) % 4;
-        if (gameMode != 2 && gameMode != 3 && gameMode != 4 && !(gameMode == 7 && seatKnocked[nextSeat]) && nextSeat != 3 && !hasWonSeat.at(nextSeat) && t.suit < 3 && ais.at(nextSeat).hand.size() >= 4) {
+        if (gameMode != 2 && gameMode != 3 && gameMode != 4 && gameMode != 6 && !(gameMode == 7 && seatKnocked[nextSeat]) && nextSeat != 3 && !hasWonSeat.at(nextSeat) && t.suit < 3 && ais.at(nextSeat).hand.size() >= 4) {
             AIPlayer& ai = ais.at(nextSeat);
             int v = t.val;
             int p1 = -1, p2 = -1;
@@ -2985,7 +2985,6 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
     };
 
     checkPlayerReactions = [&](const Tile& t, int fromSeat) -> bool {
-        if (gameMode == 6) return false;
         if (hasWonSeat.at(3)) return false;
         optHu = false; optGang = false; optPeng = false; optChis.clear();
         bool allow7 = (gameMode == 1 || gameMode == 2 || gameMode == 3 || gameMode == 4 || gameMode == 5);
@@ -3019,7 +3018,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             int same = countTile(playerHand, t);
             if (same >= 3) optGang = true;
             if (same >= 2) optPeng = true;
-            if (gameMode != 2 && gameMode != 3 && gameMode != 4 && fromSeat == 2 && t.suit < 3) {
+            if (gameMode != 2 && gameMode != 3 && gameMode != 4 && gameMode != 6 && fromSeat == 2 && t.suit < 3) {
                 int v = t.val;
                 if (hasTileVal(playerHand, t.suit, v - 2) && hasTileVal(playerHand, t.suit, v - 1)) optChis.push_back({v - 2, v - 1});
                 if (hasTileVal(playerHand, t.suit, v - 1) && hasTileVal(playerHand, t.suit, v + 1)) optChis.push_back({v - 1, v + 1});
