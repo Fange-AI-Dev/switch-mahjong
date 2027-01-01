@@ -129,6 +129,9 @@ Mix_Chunk* gPlayerHu = nullptr;
 bool gAudioReady = false;
 TTF_Font* gGlTileFontHand = nullptr;
 TTF_Font* gGlTileFontBake = nullptr;
+TTF_Font* gFallbackBig = nullptr;
+TTF_Font* gFallbackSmall = nullptr;
+TTF_Font* gFallbackTag = nullptr;
 int gVolBgm = 45;
 int gVolVoice = 100;
 int gVolSfx = 80;
@@ -963,7 +966,7 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
                 std::string ch = text.substr(i, charLen);
                 std::string testLine = curLine + ch;
                 int w = 0, h = 0;
-                if (TTF_SizeUTF8(font, testLine.c_str(), &w, &h) != 0) w = (int)testLine.size() * 10;
+                if (TTF_SizeUTF8(font, testLine.c_str(), &w, &h) != 0) w = (int)testLine.size() * 20; w /= 2;
                 if (!curLine.empty() && w > maxW) {
                     lines.push_back(curLine);
                     curLine = ch;
@@ -976,7 +979,7 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
             if (sWrapCache.size() > 1000) sWrapCache.clear();
             wit = sWrapCache.emplace(wKey, std::move(lines)).first;
         }
-        int lineH = std::max(16, TTF_FontLineSkip(font));
+        int lineH = std::max(16, TTF_FontLineSkip(font) / 2);
         for (size_t idx = 0; idx < wit->second.size(); ++idx) {
             if (!wit->second[idx].empty()) {
                 drawTextImpl(ren, font, wit->second[idx], x, y + (int)idx * lineH, 0, color);
@@ -985,22 +988,49 @@ void drawTextImpl(SDL_Renderer* ren, TTF_Font* font, const std::string& text, in
         return;
     }
 
-    std::string key = std::to_string((uintptr_t)font) + "|0|" +
-                      std::to_string(color.r) + "_" + std::to_string(color.g) + "_" + std::to_string(color.b) + "|" + text;
-    auto it = gTextCache.find(key);
-    if (it == gTextCache.end()) {
-        if (gTextCache.size() > 6000) return;
-        SDL_Surface* surf = TTF_RenderUTF8_Blended(font, text.c_str(), color);
-        if (!surf) return;
-        SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, surf);
-        CachedText ct{tex, surf->w, surf->h};
-        SDL_FreeSurface(surf);
-        if (!tex) return;
-        it = gTextCache.emplace(key, ct).first;
+    auto renderSeg = [&](TTF_Font* fUse, const std::string& seg, int sx, int sy) {
+        if (!fUse || seg.empty()) return 0;
+        std::string key = std::to_string((uintptr_t)fUse) + "|0|" + std::to_string(color.r) + "_" + std::to_string(color.g) + "_" + std::to_string(color.b) + "|" + seg;
+        auto it = gTextCache.find(key);
+        if (it == gTextCache.end()) {
+            if (gTextCache.size() > 8000) return 0;
+            SDL_Surface* surf = TTF_RenderUTF8_Blended(fUse, seg.c_str(), color);
+            if (!surf) return 0;
+            SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, surf);
+            SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
+            CachedText ct{tex, surf->w / 2, surf->h / 2};
+            SDL_FreeSurface(surf);
+            if (!tex) return 0;
+            it = gTextCache.emplace(key, ct).first;
+        }
+        if (it->second.tex) { SDL_Rect dst = {sx, sy, it->second.w, it->second.h}; SDL_RenderCopy(ren, it->second.tex, nullptr, &dst); return it->second.w; }
+        return 0;
+    };
+    int fh = TTF_FontHeight(font);
+    TTF_Font* fbFont = (fh >= 56) ? gFallbackBig : ((fh >= 34) ? gFallbackSmall : gFallbackTag);
+    if (!fbFont || fbFont == font) { renderSeg(font, text, x, y); return; }
+    int curX = x; std::string runStr; bool runUsePrimary = true; size_t idx = 0;
+    while (idx < text.size()) {
+        unsigned char c0 = (unsigned char)text[idx];
+        size_t clen = (c0 < 0x80) ? 1 : ((c0 & 0xE0) == 0xC0 ? 2 : ((c0 & 0xF0) == 0xE0 ? 3 : 4));
+        if (clen == 0 || idx + clen > text.size()) clen = 1;
+        uint32_t cp = (clen == 1) ? c0 : ((clen == 2) ? (((c0 & 0x1F) << 6) | (text[idx+1] & 0x3F)) : ((clen == 3) ? (((c0 & 0x0F) << 12) | ((text[idx+1] & 0x3F) << 6) | (text[idx+2] & 0x3F)) : 0x1F000));
+        int gAdv = 0;
+        bool hasGlyph = (cp >= 0x4E00 && cp <= 0x9FFF && TTF_GlyphIsProvided32(font, cp) && TTF_GlyphMetrics32(font, cp, nullptr, nullptr, nullptr, nullptr, &gAdv) == 0 && gAdv > 4);
+        if (runStr.empty()) { runUsePrimary = hasGlyph; runStr = text.substr(idx, clen); }
+        else if (hasGlyph == runUsePrimary) { runStr += text.substr(idx, clen); }
+        else {
+            TTF_Font* fActive = runUsePrimary ? font : fbFont;
+            int dy = runUsePrimary ? 0 : std::max(0, (TTF_FontAscent(font) - TTF_FontAscent(fbFont)) / 2 - 1);
+            curX += renderSeg(fActive, runStr, curX, y + dy);
+            runUsePrimary = hasGlyph; runStr = text.substr(idx, clen);
+        }
+        idx += clen;
     }
-    if (it->second.tex) {
-        SDL_Rect dst = {x, y, it->second.w, it->second.h};
-        SDL_RenderCopy(ren, it->second.tex, nullptr, &dst);
+    if (!runStr.empty()) {
+        TTF_Font* fActive = runUsePrimary ? font : fbFont;
+        int dy = runUsePrimary ? 0 : std::max(0, (TTF_FontAscent(font) - TTF_FontAscent(fbFont)) / 2 - 1);
+        renderSeg(fActive, runStr, curX, y + dy);
     }
 }
 
@@ -1721,7 +1751,7 @@ int main(int argc, char* argv[]) {
 #elif defined(__ANDROID__)
     SDL_Window* win = SDL_CreateWindow("今晚别想胡", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_FULLSCREEN);
 #else
-    SDL_Window* win = SDL_CreateWindow("今晚别想胡 - PC版", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+    SDL_Window* win = SDL_CreateWindow("今晚别想胡 - PC版", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
 #endif
     SDL_Renderer* ren = nullptr;
     if (!win) {
@@ -1769,7 +1799,7 @@ int main(int argc, char* argv[]) {
         }
         // 2. 正文与气泡优选温润圆体/苹方（清晰现代、与麻将雕刻体形成层次反差）
         std::vector<std::string> bodyCands = {
-            getAssetPath("ui_body.ttf"),
+            getAssetPath("ui_body.ttf"), getAssetPath("ui_title.ttf"),
             "/System/Library/Fonts/Supplemental/Kaiti.ttc",
             "/System/Library/Fonts/Supplemental/STYuanti.ttc",
             "/System/Library/Fonts/Supplemental/Songti.ttc",
@@ -1782,7 +1812,7 @@ int main(int argc, char* argv[]) {
     }
 #else
     {
-        std::string customBody = getAssetPath("ui_body.ttf");
+        std::string customBody = getAssetPath("ui_title.ttf");
         FILE* bf = fopen(customBody.c_str(), "rb");
         if (bf) { fclose(bf); bodyFontPath = customBody; }
     }
@@ -1810,11 +1840,20 @@ int main(int argc, char* argv[]) {
     std::string fontPath = bodyFontPath;
     if (titleFontPath.empty()) titleFontPath = bodyFontPath;
 
-    TTF_Font* fontTitle = TTF_OpenFont(titleFontPath.c_str(), 36);
-    TTF_Font* fontBig = TTF_OpenFont(titleFontPath.c_str(), 25);
-    TTF_Font* fontSmall = TTF_OpenFont(bodyFontPath.c_str(), 19);
-    TTF_Font* fontTag = TTF_OpenFont(bodyFontPath.c_str(), 15);
-    TTF_Font* fontCompassSm = TTF_OpenFont(bodyFontPath.c_str(), 13);
+    TTF_Font* fontTitle = TTF_OpenFont(titleFontPath.c_str(), 72);
+    TTF_Font* fontBig = TTF_OpenFont(titleFontPath.c_str(), 50);
+    TTF_Font* fontSmall = TTF_OpenFont(bodyFontPath.c_str(), 38);
+    TTF_Font* fontTag = TTF_OpenFont(bodyFontPath.c_str(), 30);
+    TTF_Font* fontCompassSm = TTF_OpenFont(bodyFontPath.c_str(), 26);
+    std::string fbPath = getAssetPath("font.ttf");
+#ifdef __APPLE__
+    for (const char* sysFb : {"/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/Supplemental/Songti.ttc"}) {
+        FILE* fbp = fopen(sysFb, "rb"); if (fbp) { fclose(fbp); fbPath = sysFb; break; }
+    }
+#endif
+    gFallbackBig = TTF_OpenFont(fbPath.c_str(), 50);
+    gFallbackSmall = TTF_OpenFont(fbPath.c_str(), 28);
+    gFallbackTag = TTF_OpenFont(fbPath.c_str(), 21);
     TTF_Font* fontTileLg = nullptr;
     TTF_Font* fontTileMd = nullptr;
     TTF_Font* fontBakeLg = nullptr;
@@ -1951,6 +1990,7 @@ int main(int argc, char* argv[]) {
     renderSplash(55, "正在调试吃碰杠胡立体音效...");
     logStep("7: base audio ok");
 
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     std::vector<SDL_Texture*> aiNormal(6, nullptr), aiWin(6, nullptr), aiLose(6, nullptr);
     for (int id = 0; id < 6; ++id) {
         std::string pfx = "ai" + std::to_string(id);
@@ -2371,7 +2411,7 @@ int main(int argc, char* argv[]) {
                 else { optTxt = (gEnableDiscardHint == 1) ? "开启 (显示【荐】)" : "关闭 (纯粹手打)"; optCol = sel ? cDark : (gEnableDiscardHint == 1 ? cCyan : cGold); }
 
                 int tw = 0, th = 0;
-                TTF_SizeUTF8(fontBig, optTxt.c_str(), &tw, &th);
+                TTF_SizeUTF8(fontBig, optTxt.c_str(), &tw, &th); tw /= 2; th /= 2;
                 int centerX = rowRect.x + 340;
                 int midY = rowRect.y + rowRect.h / 2;
                 int leftTriX = rowRect.x + 218;
@@ -2417,7 +2457,7 @@ int main(int argc, char* argv[]) {
         std::string repoUrl = "https://github.com/Fange-AI-Dev/switch-mahjong";
         TTF_Font* rf = fontTag ? fontTag : fontSmall;
         int repoW = 0, repoH = 0;
-        TTF_SizeUTF8(rf, repoUrl.c_str(), &repoW, &repoH);
+        TTF_SizeUTF8(rf, repoUrl.c_str(), &repoW, &repoH); repoW /= 2; repoH /= 2;
         drawText(ren, rf, repoUrl, infoBox.x + std::max(10, (infoBox.w - repoW) / 2), infoBox.y + 277, cCyan);
 
         // 底部双按钮并排：左侧【退出游戏】(cursor=4) + 右侧【保存并返回】(cursor=3)
@@ -3691,7 +3731,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 drawText(ren, fontBig, cards[i].shortName, bRect.x + 12, bRect.y + 15, sel ? cDark : cWhite);
                 TTF_Font* tf = fontTag ? fontTag : fontSmall;
                 int tw = 0, th = 0;
-                TTF_SizeUTF8(tf, cards[i].tag.c_str(), &tw, &th);
+                TTF_SizeUTF8(tf, cards[i].tag.c_str(), &tw, &th); tw /= 2; th /= 2;
                 int boxW = std::max(96, tw + 14);
                 SDL_Rect tagBox = {bRect.x + bRect.w - boxW - 8, bRect.y + 16, boxW, 26};
                 SDL_SetRenderDrawColor(ren, cards[i].tagCol.r, cards[i].tagCol.g, cards[i].tagCol.b, 255);
@@ -3752,7 +3792,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             int wrapW = scrollBox.w - 34;
             auto hIt = sCachedDocH.find(menuCursor);
             if (hIt == sCachedDocH.end()) {
-                int lineH = std::max(24, TTF_FontLineSkip(fontSmall));
+                int lineH = std::max(24, TTF_FontLineSkip(fontSmall) / 2);
                 int totalLines = 1;
                 std::string curSeg;
                 for (size_t i = 0; i < mergedDoc.size(); ) {
@@ -3762,7 +3802,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     if (i + clen > mergedDoc.size()) clen = mergedDoc.size() - i;
                     std::string oneCh = mergedDoc.substr(i, clen);
                     int sw = 0, sh = 0;
-                    TTF_SizeUTF8(fontSmall, (curSeg + oneCh).c_str(), &sw, &sh);
+                    TTF_SizeUTF8(fontSmall, (curSeg + oneCh).c_str(), &sw, &sh); sw /= 2;
                     if (!curSeg.empty() && sw > wrapW) { totalLines++; curSeg = oneCh; }
                     else curSeg += oneCh;
                     i += clen;
@@ -3836,7 +3876,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
             std::string startLbl = hasSavedProg ? "继续存档对局 (A)" : "立即开始对局 (A)";
             int stw = 0, sth = 0;
-            TTF_SizeUTF8(fontTitle, startLbl.c_str(), &stw, &sth);
+            TTF_SizeUTF8(fontTitle, startLbl.c_str(), &stw, &sth); stw /= 2; sth /= 2;
             int groupW = 26 + stw;
             int gx = btnStart.x + (btnStart.w - groupW) / 2;
             int gcy = btnStart.y + btnStart.h / 2;
@@ -4800,22 +4840,37 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         // 4. 2.5D 俯视透视中央罗盘（精巧缩小 + 东西贴边斜框）
         int compassCx = 640, compassCy = 348;
         {
+            auto drawAALine = [&](float x1, float y1, float x2, float y2, float thickness, SDL_Color col) {
+                float dx = x2 - x1, dy = y2 - y1, len = std::sqrt(dx * dx + dy * dy);
+                if (len < 0.5f) return;
+                float nx = -dy / len, ny = dx / len, hw = thickness * 0.5f, feather = 0.85f;
+                SDL_Color cIn{col.r, col.g, col.b, col.a}, cOut{col.r, col.g, col.b, 0};
+                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+                SDL_Vertex vCore[4] = {{{x1+nx*hw,y1+ny*hw},cIn,{0,0}},{{x2+nx*hw,y2+ny*hw},cIn,{0,0}},{{x2-nx*hw,y2-ny*hw},cIn,{0,0}},{{x1-nx*hw,y1-ny*hw},cIn,{0,0}}};
+                SDL_Vertex vL[4] = {{{x1+nx*(hw+feather),y1+ny*(hw+feather)},cOut,{0,0}},{{x2+nx*(hw+feather),y2+ny*(hw+feather)},cOut,{0,0}},{{x2+nx*hw,y2+ny*hw},cIn,{0,0}},{{x1+nx*hw,y1+ny*hw},cIn,{0,0}}};
+                SDL_Vertex vR[4] = {{{x1-nx*hw,y1-ny*hw},cIn,{0,0}},{{x2-nx*hw,y2-ny*hw},cIn,{0,0}},{{x2-nx*(hw+feather),y2-ny*(hw+feather)},cOut,{0,0}},{{x1-nx*(hw+feather),y1-ny*(hw+feather)},cOut,{0,0}}};
+                int ix[6] = {0, 1, 2, 0, 2, 3};
+                SDL_RenderGeometry(ren, nullptr, vCore, 4, ix, 6);
+                SDL_RenderGeometry(ren, nullptr, vL, 4, ix, 6);
+                SDL_RenderGeometry(ren, nullptr, vR, 4, ix, 6);
+                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+            };
             auto projC = [&](float dx, float dy) -> SDL_FPoint { return {compassCx + dx * (1.0f + (dy / 90.0f) * 0.13f), compassCy + dy * 0.60f}; };
             float rOut = 78.0f, rIn = 69.0f;
             for (int i = 0; i < 8; ++i) {
                 float a1 = (i * 45.0f + 22.5f) * 3.14159f / 180.0f, a2 = ((i + 1) * 45.0f + 22.5f) * 3.14159f / 180.0f;
                 SDL_FPoint p1O = projC(std::cos(a1)*rOut, std::sin(a1)*rOut), p2O = projC(std::cos(a2)*rOut, std::sin(a2)*rOut);
-                SDL_FPoint p1I = projC(std::cos(a1)*rIn, std::sin(a1)*rIn), p2I = projC(std::cos(a2)*rIn, std::sin(a2)*rIn);
+                SDL_FPoint p1I = projC(std::cos(a1)*rIn,  std::sin(a1)*rIn),  p2I = projC(std::cos(a2)*rIn,  std::sin(a2)*rIn);
                 drawQuad(p1O.x, p1O.y, p2O.x, p2O.y, p2O.x, p2O.y+3, p1O.x, p1O.y+3, {24,10,8,255});
                 drawQuad(compassCx, compassCy, p1O.x, p1O.y, p2O.x, p2O.y, compassCx, compassCy, {48,20,16,255});
                 drawQuad(compassCx, compassCy, p1I.x, p1I.y, p2I.x, p2I.y, compassCx, compassCy, {22,46,36,255});
-                SDL_SetRenderDrawColor(ren, 234, 179, 8, 235);
-                SDL_RenderDrawLine(ren, p1O.x, p1O.y, p2O.x, p2O.y); SDL_RenderDrawLine(ren, p1I.x, p1I.y, p2I.x, p2I.y);
+                drawAALine(p1O.x, p1O.y, p2O.x, p2O.y, 1.4f, {234, 179, 8, 255});
+                drawAALine(p1I.x, p1I.y, p2I.x, p2I.y, 1.1f, {234, 179, 8, 240});
             }
             for (int k = 0; k < 36; ++k) {
                 float ang = k * 10.0f * 3.14159f / 180.0f; bool mj = (k % 3 == 0);
                 SDL_FPoint ps = projC(std::cos(ang)*(mj?61:64), std::sin(ang)*(mj?61:64)), pe = projC(std::cos(ang)*68, std::sin(ang)*68);
-                SDL_SetRenderDrawColor(ren, mj?254:217, mj?240:155, mj?138:38, 255); SDL_RenderDrawLine(ren, ps.x, ps.y, pe.x, pe.y);
+                drawAALine(ps.x, ps.y, pe.x, pe.y, mj ? 1.2f : 0.8f, mj ? SDL_Color{254,240,138,255} : SDL_Color{217,155,38,230});
             }
             std::vector<std::string> wCh = {"东", "南", "西", "北"};
             for (int s = 0; s < 4; ++s) {
@@ -4826,8 +4881,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 SDL_SetRenderDrawColor(ren,bgC.r,bgC.g,bgC.b,245); SDL_RenderFillRect(ren,&wb);
                 SDL_SetRenderDrawColor(ren,bdC.r,bdC.g,bdC.b,255); SDL_RenderDrawRect(ren,&wb);
                 TTF_Font* wf = fontTag ? fontTag : fontSmall;
-                int ww = 0, wh = 0; TTF_SizeUTF8(wf, wCh[wIdx].c_str(), &ww, &wh);
-                drawText(ren, wf, wCh[wIdx], wb.x + (wb.w - ww) / 2, wb.y + (wb.h - wh) / 2, wCol);
+                int ww = 0, wh = 0; TTF_SizeUTF8(wf, wCh[wIdx].c_str(), &ww, &wh); ww /= 2; wh /= 2;
+                drawText(ren, wf, wCh[wIdx], wb.x + (wb.w - ww) / 2 - 1, wb.y + (wb.h - wh) / 2 - 1, wCol);
             }
         }
         // 5. 动态四面双层 3D 牌山（掷骰子时模拟自动麻将机一墩墩码起，开局后按庄家与骰子开门逐墩减少）
@@ -5077,7 +5132,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_SetRenderDrawColor(ren, 28, 16, 22, 225); SDL_RenderFillRect(ren, &infoPill);
             SDL_SetRenderDrawColor(ren, 217, 155, 38, 225); SDL_RenderDrawRect(ren, &infoPill);
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
-            int nw = 0, nh = 0; TTF_SizeUTF8(fontSmall, ais.at(2).name.c_str(), &nw, &nh);
+            int nw = 0, nh = 0; TTF_SizeUTF8(fontSmall, ais.at(2).name.c_str(), &nw, &nh); nw /= 2; nh /= 2;
             drawText(ren, fontSmall, ais.at(2).name, infoPill.x + std::max(4, (infoPill.w - nw) / 2), infoPill.y + 4, cWhite);
             drawText(ren, fontSmall, "点:" + std::to_string(ais.at(2).score), infoPill.x + 22, infoPill.y + 26, cGold);
             drawText(ren, fontSmall, "手牌:" + std::to_string(ais.at(2).hand.size()) + "张", infoPill.x + 28, infoPill.y + 46, cCyan);
@@ -5186,12 +5241,12 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255); SDL_RenderDrawRect(ren, &tagRight);
             drawText(ren, fontTag ? fontTag : fontSmall, "下家", tagRight.x + 9, tagRight.y + 1, cYellow);
 
-            SDL_Rect infoPill = {1108, 244, 168, 76};
+            SDL_Rect infoPill = {1100, 244, 174, 76};
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, 28, 16, 22, 225); SDL_RenderFillRect(ren, &infoPill);
             SDL_SetRenderDrawColor(ren, 217, 155, 38, 225); SDL_RenderDrawRect(ren, &infoPill);
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
-            int nw = 0, nh = 0; TTF_SizeUTF8(fontSmall, ais.at(0).name.c_str(), &nw, &nh);
+            int nw = 0, nh = 0; TTF_SizeUTF8(fontSmall, ais.at(0).name.c_str(), &nw, &nh); nw /= 2; nh /= 2;
             drawText(ren, fontSmall, ais.at(0).name, infoPill.x + std::max(4, (infoPill.w - nw) / 2), infoPill.y + 4, cWhite);
             drawText(ren, fontSmall, "点:" + std::to_string(ais.at(0).score), infoPill.x + 22, infoPill.y + 26, cGold);
             drawText(ren, fontSmall, "手牌:" + std::to_string(ais.at(0).hand.size()) + "张", infoPill.x + 28, infoPill.y + 46, cCyan);
@@ -5301,8 +5356,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
         for (size_t li = 0; li < hubLines.size(); ++li) {
             SDL_Color lCol = (li == 0) ? cGold : ((li + 1 == hubLines.size()) ? cWhite : cCyan);
             int lw = 0, lh = 0;
-            TTF_SizeUTF8(hf, hubLines[li].c_str(), &lw, &lh);
-            drawText(ren, hf, hubLines[li], centerHub.x + (centerHub.w - lw) / 2, startLineY + (int)li * lineStep, lCol);
+            TTF_SizeUTF8(hf, hubLines[li].c_str(), &lw, &lh); lw /= 2; lh /= 2;
+            drawText(ren, hf, hubLines[li], centerHub.x + (centerHub.w - lw) / 2 + (li == 1 ? 5 : 0), startLineY + (int)li * lineStep, lCol);
         }
 
         // 2. 绘制四家各自门前顺序牌河（复刻《雀魂》2.5D 立体长方体透视 + 灭点斜切 + 双色厚壁）
@@ -5712,7 +5767,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_Rect stampIn = {stampBg.x + 3, stampBg.y + 3, stampBg.w - 6, stampBg.h - 6};
             SDL_RenderDrawRect(ren, &stampIn);
             int tw = 0, th = 0;
-            TTF_SizeUTF8(fontTitle, stampTxt.c_str(), &tw, &th);
+            TTF_SizeUTF8(fontTitle, stampTxt.c_str(), &tw, &th); tw /= 2; th /= 2;
             drawText(ren, fontTitle, stampTxt, sx - tw / 2, stampBg.y + (stampBg.h - th) / 2, cYellow);
         }
         if (phase == 3 && hasWinPanel && hideWinPanelForReview) {
@@ -5775,7 +5830,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                                       " | 上家 " + fmtDelta(netDeltas.at(2));
 
                 TTF_Font* wf = fontSmall;
-                int wLineH = std::max(23, TTF_FontLineSkip(wf));
+                int wLineH = std::max(23, TTF_FontLineSkip(wf) / 2);
                 SDL_RenderSetClipRect(ren, &panel);
                 if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                     int totLogs = (int)xuezhanLogs.size();
@@ -5790,7 +5845,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     for (int idx = winLogScroll; idx < endLog; ++idx) {
                         std::string itemStr = std::to_string(idx + 1) + ". " + xuezhanLogs.at(idx);
                         int tw = 0, th = 0;
-                        TTF_SizeUTF8(wf, itemStr.c_str(), &tw, &th);
+                        TTF_SizeUTF8(wf, itemStr.c_str(), &tw, &th); tw /= 2; th /= 2;
                         int linesNeeded = std::max(1, (tw + (listClip.w - 16)) / (listClip.w - 10));
                         drawTextWrapped(ren, wf, itemStr, panel.x + 22, curY, listClip.w - 10, (idx % 2 == 0) ? cWhite : cCyan);
                         curY += linesNeeded * wLineH + 3;
@@ -5815,7 +5870,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 } else {
                     std::string detStr = "番型明细：" + lastWinResult.details;
                     int tw = 0, th = 0;
-                    TTF_SizeUTF8(wf, detStr.c_str(), &tw, &th);
+                    TTF_SizeUTF8(wf, detStr.c_str(), &tw, &th); tw /= 2; th /= 2;
                     int linesNeeded = std::max(1, (tw + (panel.w - 52)) / (panel.w - 48));
                     drawTextWrapped(ren, wf, detStr, panel.x + 24, panel.y + 48, panel.w - 48, cWhite);
                     int dynamicNetY = panel.y + 52 + linesNeeded * wLineH;
@@ -5968,7 +6023,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
             SDL_SetRenderDrawColor(ren, 251, 191, 36, 255);
             SDL_RenderDrawRect(ren, &gBtnHang);
             std::string hLbl = singleWaitAuto ? "取消单吊挂机 (1.8s滞留)" : "开启单吊挂机 (自动摸切)";
-            int hw = 0, hh = 0; TTF_SizeUTF8(fontSmall, hLbl.c_str(), &hw, &hh);
+            int hw = 0, hh = 0; TTF_SizeUTF8(fontSmall, hLbl.c_str(), &hw, &hh); hw /= 2; hh /= 2;
             drawText(ren, fontSmall, hLbl, gBtnHang.x + (gBtnHang.w - hw) / 2, gBtnHang.y + 7, cYellow);
         }
         if (gameMode == 1 && phase == 0 && playerMelds.empty() && !playerRiichiDeclared) {
@@ -6183,10 +6238,10 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
 
                             std::string whoOut = (gHandAnim.seat == 3) ? "你打出" : ((gHandAnim.seat == 0) ? "下家打出" : ((gHandAnim.seat == 1) ? "对家打出" : "上家打出"));
                             TTF_Font* sf = fontTag ? fontTag : fontSmall;
-                            int ww = 0, wh = 0; TTF_SizeUTF8(sf, whoOut.c_str(), &ww, &wh);
+                            int ww = 0, wh = 0; TTF_SizeUTF8(sf, whoOut.c_str(), &ww, &wh); ww /= 2; wh /= 2;
                             drawText(ren, sf, whoOut, cx - ww / 2, spotlight.y + 4, cCyan);
 
-                            int lw = 0, lh = 0; TTF_SizeUTF8(fontSmall, gHandAnim.heldTile.label.c_str(), &lw, &lh);
+                            int lw = 0, lh = 0; TTF_SizeUTF8(fontSmall, gHandAnim.heldTile.label.c_str(), &lw, &lh); lw /= 2; lh /= 2;
                             drawText(ren, fontSmall, gHandAnim.heldTile.label, cx - lw / 2, spotlight.y + spotlight.h - 24, cGold);
                         }
 
@@ -6241,6 +6296,9 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
     if (fontCompassSm) TTF_CloseFont(fontCompassSm);
     if (fontTileLg) TTF_CloseFont(fontTileLg);
     if (fontTileMd) TTF_CloseFont(fontTileMd);
+    if (gFallbackBig) TTF_CloseFont(gFallbackBig);
+    if (gFallbackSmall) TTF_CloseFont(gFallbackSmall);
+    if (gFallbackTag) TTF_CloseFont(gFallbackTag);
 
     if (ren) SDL_DestroyRenderer(ren);
     if (win) SDL_DestroyWindow(win);
