@@ -4167,17 +4167,18 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                 }
             }
         }
-           if (touchTapped && touchY >= 530 && touchY <= 715) {
-                int calcX = 72 + (playerMelds.empty() ? 0 : (playerMelds.size() == 1 ? 182 : 365));
+           if (touchTapped && touchY >= 535 && touchY <= 705) {
+                int calcX = 118 + (playerMelds.empty() ? 0 : (playerMelds.size() == 1 ? 175 : 352));
                 bool hasDrawn = (playerHand.size() % 3 == 2);
+                int cGap = 2;
                 int avW = 1190 - calcX - (hasDrawn ? 18 : 0);
-                int cW = std::min(64, avW / std::max(1, (int)playerHand.size()) - 4);
-                int totW = (int)playerHand.size() * (cW + 4) - 4 + (hasDrawn ? 18 : 0);
+                int cW = std::min(64, avW / std::max(1, (int)playerHand.size()) - cGap);
+                int totW = (int)playerHand.size() * (cW + cGap) - cGap + (hasDrawn ? 18 : 0);
                 calcX += std::max(0, (1190 - calcX - totW) / 2);
                 for (int i = 0; i < (int)playerHand.size(); ++i) {
                     int gap = (hasDrawn && i == (int)playerHand.size() - 1) ? 18 : 0;
-                    int tx1 = calcX + i * (cW + 4) + gap;
-                    int tx2 = tx1 + cW + 4;
+                    int tx1 = calcX + i * (cW + cGap) + gap;
+                    int tx2 = tx1 + cW + (i + 1 < (int)playerHand.size() ? cGap : 4);
                     if (touchX >= tx1 && touchX <= tx2) {
                         if (cursor == i || playerRiichiDeclared) kDown |= HidNpadButton_A;
                         else { cursor = i; playSfx(gSfxPlay); }
@@ -5811,8 +5812,8 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     }
                     int diff = ranks[r].score - 30000;
                     std::string diffStr = (diff >= 0 ? "+" : "") + std::to_string(diff);
-                    drawText(ren, fontSmall, medals[r] + "  " + ranks[r].name, rowBg.x + 14, ry + 9, r == 0 ? cYellow : cWhite);
-                    drawText(ren, fontSmall, "最终: " + std::to_string(ranks[r].score) + " (" + diffStr + ")", rowBg.x + 370, ry + 9, diff >= 0 ? cGold : cCyan);
+                    drawText(ren, fontBig, medals[r] + "  " + ranks[r].name, rowBg.x + 14, ry + 9, r == 0 ? cYellow : cWhite);
+                    drawText(ren, fontBig, "最终: " + std::to_string(ranks[r].score) + " (" + diffStr + ")", rowBg.x + 370, ry + 9, diff >= 0 ? cGold : cCyan);
                 }
             } else if (!showWallReview) {
                 drawText(ren, fontBig, lastWinResult.title, panel.x + 24, panel.y + 14, cGold);
@@ -5824,13 +5825,13 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     playerScore - roundStartScores.at(3)
                 };
                 auto fmtDelta = [](int d) -> std::string { return (d >= 0 ? "+" : "") + std::to_string(d); };
-                std::string netLine = "本局盈亏：你 " + fmtDelta(netDeltas.at(3)) +
-                                      " | 下家 " + fmtDelta(netDeltas.at(0)) +
-                                      " | 对家 " + fmtDelta(netDeltas.at(1)) +
-                                      " | 上家 " + fmtDelta(netDeltas.at(2));
+                std::string netLine = "本局盈亏：你" + fmtDelta(netDeltas.at(3)) +
+                                      "  |  下家" + fmtDelta(netDeltas.at(0)) +
+                                      "  |  对家" + fmtDelta(netDeltas.at(1)) +
+                                      "  |  上家" + fmtDelta(netDeltas.at(2));
 
-                TTF_Font* wf = fontSmall;
-                int wLineH = std::max(23, TTF_FontLineSkip(wf) / 2);
+                TTF_Font* wf = fontBig;
+                int wLineH = std::max(25, TTF_FontLineSkip(wf) / 2);
                 SDL_RenderSetClipRect(ren, &panel);
                 if ((gameMode == 2 || gameMode == 4) && !xuezhanLogs.empty()) {
                     int totLogs = (int)xuezhanLogs.size();
@@ -5866,7 +5867,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                         SDL_RenderFillRect(ren, &sbThumb);
                         drawText(ren, wf, "↑↓滚动 (" + std::to_string(winLogScroll + 1) + "-" + std::to_string(endLog) + "/" + std::to_string(totLogs) + ")", panel.x + panel.w - 155, panel.y + 18, cCyan);
                     }
-                    drawTextWrapped(ren, wf, netLine, panel.x + 24, panel.y + 186, panel.w - 48, cGold);
+                    drawText(ren, wf, netLine, panel.x + 24, panel.y + 198, cGold);
                 } else {
                     std::string detStr = "番型明细：" + lastWinResult.details;
                     int tw = 0, th = 0;
@@ -5875,7 +5876,7 @@ auto canSeatWin = [&](const std::vector<Tile>& h, bool allow7) -> bool {
                     drawTextWrapped(ren, wf, detStr, panel.x + 24, panel.y + 48, panel.w - 48, cWhite);
                     int dynamicNetY = panel.y + 52 + linesNeeded * wLineH;
                     int netY = lastWinResult.horseTiles.empty() ? std::max(dynamicNetY, panel.y + 154) : std::min(dynamicNetY, panel.y + 116);
-                    drawTextWrapped(ren, wf, netLine, panel.x + 24, netY, panel.w - 48, cGold);
+                    drawText(ren, wf, netLine, panel.x + 24, std::min(netY, panel.y + 198), cGold);
                 }
                 SDL_RenderSetClipRect(ren, nullptr);
 
