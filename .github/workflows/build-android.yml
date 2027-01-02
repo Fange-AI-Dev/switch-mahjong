@@ -148,7 +148,7 @@ jobs:
           sed -i -E 's/android:name="\.?SDLActivity"/android:name="com.fange.tonightnowin.MainActivity"/g' android_build/app/src/main/AndroidManifest.xml
           sed -i 's/org.libsdl.app/com.fange.tonightnowin/g' android_build/app/build.gradle
           VER="${GITHUB_REF_NAME#v}"
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="1.3.${{ github.run_number }}"; fi
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="2.2.0-beta.${{ github.run_number }}"; fi
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android_build/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"$VER\"/g" android_build/app/build.gradle
           sed -i -E 's/minSdk(Version)?[[:space:]]*=*[[:space:]]*[0-9]+/minSdkVersion 24/g' android_build/app/build.gradle

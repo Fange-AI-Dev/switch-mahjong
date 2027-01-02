@@ -9,7 +9,7 @@ ROMFS       := romfs
 
 APP_TITLE := 今晚别想胡
 APP_AUTHOR  := 凡哥造游记
-APP_VERSION := 1.3.0
+APP_VERSION := 2.2.0-beta
 
 export ARCH     := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 export CFLAGS   := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES)
